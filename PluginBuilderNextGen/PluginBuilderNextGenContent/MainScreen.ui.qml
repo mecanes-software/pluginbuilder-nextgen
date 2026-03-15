@@ -8,13 +8,13 @@ Check out https://doc.qt.io/qtcreator/creator-quick-ui-forms.html for details on
 */
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Controls.Material
 
 Item {
     id: root
 
     Rectangle {
-        id: rectangle
-        color: Material.Dark
         anchors.fill: parent
+        color: root.Material.background
     }
 }
