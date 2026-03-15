@@ -11,12 +11,10 @@ import QtQuick.Controls
 
 Item {
     id: root
-    width: 1920
-    height: 1080
 
-    Frame {
-        id: frame_main
+    Rectangle {
+        id: rectangle
+        color: Material.Dark
         anchors.fill: parent
-        contentWidth: 24
     }
 }
