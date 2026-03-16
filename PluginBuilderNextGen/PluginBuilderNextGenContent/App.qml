@@ -13,12 +13,11 @@ ApplicationWindow {
     Material.theme: Material.Dark
 
     menuBar: MenuBar {
-        font.pixelSize: 30
+        font.pixelSize: 20
 
         // FILE
         Menu {
             title: "File"
-            font.pixelSize: 25
 
             MenuItem {
                 text: "Exit"
@@ -29,8 +28,6 @@ ApplicationWindow {
         // Queue
         Menu {
             title: "Queue"
-            font.pixelSize: 25
-            width: 250
 
             MenuItem {
                 text: "Add"
@@ -57,7 +54,6 @@ ApplicationWindow {
         //DATA
         Menu {
             title: "Data"
-            font.pixelSize: 25
 
             MenuItem {
                 text: "Export"
@@ -78,8 +74,6 @@ ApplicationWindow {
         //TOOLS
         Menu {
             title: "Tools"
-            font.pixelSize: 25
-            width: 300
 
             MenuItem {
                 text: "Open Logs Folder"
@@ -95,8 +89,6 @@ ApplicationWindow {
         //HELP
         Menu {
             title: "Help / Infos"
-            font.pixelSize: 25
-            width: 300
 
             MenuItem {
                 text: "Documentation"
