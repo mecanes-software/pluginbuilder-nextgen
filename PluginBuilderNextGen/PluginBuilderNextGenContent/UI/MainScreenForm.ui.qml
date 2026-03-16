@@ -11,14 +11,23 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
+import QtQuick.Dialogs
 
 Item {
     id: root
     width: 1920
     height: 1080
 
-    // ── Responsive breakpoints (pure bindings, no JS) ──────────────
-    readonly property bool wide: width >= 1200
+    // Partage avec le qml
+    property alias browseBtnPluginPath: browseBtnPluginPath
+    property alias pluginFilePath: pluginFilePath
+
+    // FOLDER
+    property alias browseBtnPluginDistPath: browseBtnPluginDistPath
+    property alias pluginDistPath: pluginDistPath
+
+    // ── Responsive breakpoints ──────────────
+    readonly property bool wide: width >= 1475
     readonly property bool medium: width >= 860
 
     // ── Palette ────────────────────────────────────────────────────
@@ -38,7 +47,10 @@ Item {
     readonly property color redSoft: "#3d1818"
     readonly property color txt: "#dddde8"
     readonly property color txtSub: "#7a7a90"
-    readonly property color txtHint: "#44445a"
+    readonly property color txtHint: "#656573"
+
+    // SideBar
+    property bool sidebarOpen: false
 
     // ── Background ─────────────────────────────────────────────────
     Rectangle {
@@ -58,7 +70,7 @@ Item {
         // ══════════════════════════════════════════════════════════
         Rectangle {
             id: sidebar
-            Layout.preferredWidth: root.medium ? 300 : 0
+            Layout.preferredWidth: root.medium ? 300 : (root.sidebarOpen ? 300 : 0)
             Layout.minimumWidth: 0
             Layout.fillHeight: true
             color: root.surface
@@ -73,19 +85,19 @@ Item {
 
             // right border line
             Rectangle {
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
+                anchors.right: sidebar.right
+                anchors.top: sidebar.top
+                anchors.bottom: sidebar.bottom
                 width: 1
                 color: root.line
-                visible: root.medium
+                visible: root.medium || root.sidebarOpen
             }
 
             ColumnLayout {
                 anchors.fill: parent
                 anchors.topMargin: 0
                 spacing: 0
-                visible: root.medium
+                visible: root.medium || root.sidebarOpen
 
                 // ── Sidebar header ─────────────────────────────
                 Rectangle {
@@ -273,14 +285,14 @@ Item {
                 height: 64
                 color: root.surface
 
-                Rectangle {
-                    anchors.bottom: parent.bottom
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    height: 1
-                    color: root.line
-                }
-
+                // BORDER BOTTOM DU HEADER
+                // Rectangle {
+                //     anchors.bottom: parent.bottom
+                //     anchors.left: parent.left
+                //     anchors.right: parent.right
+                //     height: 1
+                //     color: root.line
+                // }
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 24
@@ -294,31 +306,44 @@ Item {
                         width: 36
                         height: 36
                         radius: 8
-                        color: root.surfaceHi
-                        border.color: root.line
+
+                        color: hamburgerHover.hovered ? root.surfaceHov : root.surfaceHi
+                        border.color: hamburgerHover.hovered ? root.txtSub : root.line
                         border.width: 1
 
-                        // states: State {
-                        //     name: "hovered"
-                        //     when: hamburgerHover.hovered
-                        //     PropertyChanges {
-                        //         target: hamburger
-                        //         color: root.surfaceHov
-                        //         border.color: root.txtSub
-                        //     }
-                        // }
+                        Behavior on color {
+                            ColorAnimation {
+                                duration: 120
+                            }
+                        }
+
+                        Behavior on border.color {
+                            ColorAnimation {
+                                duration: 120
+                            }
+                        }
+
                         Label {
                             anchors.centerIn: parent
                             text: "☰"
                             font.pixelSize: 16
-                            color: root.txtSub
+                            color: hamburgerHover.hovered ? root.txt : root.txtSub
+
+                            Behavior on color {
+                                ColorAnimation {
+                                    duration: 120
+                                }
+                            }
                         }
+
                         HoverHandler {
                             id: hamburgerHover
                         }
+
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
+                            onClicked: root.sidebarOpen = !root.sidebarOpen
                         }
                     }
 
@@ -354,6 +379,7 @@ Item {
                         }
                     }
 
+                    // CREER L ESPACE AU HEADER
                     Item {
                         Layout.fillWidth: true
                     }
@@ -466,32 +492,39 @@ Item {
                                             radius: 7
                                             color: root.bg
                                             border.width: 1
-                                            border.color: root.line
+                                            border.color: pathHover1.hovered
+                                                          || pluginFilePath.activeFocus ? root.accent : root.line
 
-                                            // states: State {
-                                            //     name: "focused"
-                                            //     when: pathInput1.activeFocus
-                                            //     PropertyChanges {
-                                            //         target: pathField1
-                                            //         border.color: root.accent
-                                            //     }
-                                            // }
+                                            Behavior on border.color {
+                                                ColorAnimation {
+                                                    duration: 120
+                                                }
+                                            }
+
+                                            HoverHandler {
+                                                id: pathHover1
+                                            }
+
                                             RowLayout {
                                                 anchors.fill: parent
                                                 anchors.leftMargin: 12
                                                 anchors.rightMargin: 12
                                                 spacing: 8
+
                                                 Label {
                                                     text: "📁"
                                                     font.pixelSize: 12
                                                     color: root.txtHint
                                                 }
+
                                                 TextInput {
-                                                    id: pathInput1
+                                                    id: pluginFilePath
                                                     Layout.fillWidth: true
                                                     font.pixelSize: 12
                                                     color: root.txt
                                                     readOnly: true
+                                                    clip: true
+
                                                     Text {
                                                         anchors.fill: parent
                                                         text: "Select your .uplugin source file…"
@@ -505,33 +538,40 @@ Item {
                                         }
 
                                         Rectangle {
-                                            id: browseBtn1
+                                            id: browseRectanglePluginPath
                                             width: 90
                                             height: 38
                                             radius: 7
-                                            color: root.surfaceHi
-                                            border.color: root.line
+
+                                            color: browseHover1.hovered ? root.surfaceHov : root.surfaceHi
+                                            border.color: browseHover1.hovered ? root.txtSub : root.line
                                             border.width: 1
 
-                                            // states: State {
-                                            //     name: "hovered"
-                                            //     when: browseHover1.hovered
-                                            //     PropertyChanges {
-                                            //         target: browseBtn1
-                                            //         color: root.surfaceHov
-                                            //         border.color: root.txtSub
-                                            //     }
-                                            // }
+                                            Behavior on color {
+                                                ColorAnimation {
+                                                    duration: 120
+                                                }
+                                            }
+
+                                            Behavior on border.color {
+                                                ColorAnimation {
+                                                    duration: 120
+                                                }
+                                            }
+
                                             Label {
                                                 anchors.centerIn: parent
                                                 text: "Browse"
                                                 font.pixelSize: 12
-                                                color: root.txtSub
+                                                color: browseHover1.hovered ? root.txt : root.txtSub
                                             }
+
                                             HoverHandler {
                                                 id: browseHover1
                                             }
+
                                             MouseArea {
+                                                id: browseBtnPluginPath
                                                 anchors.fill: parent
                                                 cursorShape: Qt.PointingHandCursor
                                             }
@@ -589,32 +629,39 @@ Item {
                                             radius: 7
                                             color: root.bg
                                             border.width: 1
-                                            border.color: root.line
+                                            border.color: pathHover2.hovered
+                                                          || pluginDistPath.activeFocus ? root.accent : root.line
 
-                                            // states: State {
-                                            //     name: "focused"
-                                            //     when: pathInput2.activeFocus
-                                            //     PropertyChanges {
-                                            //         target: pathField2
-                                            //         border.color: root.accent
-                                            //     }
-                                            // }
+                                            HoverHandler {
+                                                id: pathHover2
+                                            }
+
+                                            Behavior on border.color {
+                                                ColorAnimation {
+                                                    duration: 120
+                                                }
+                                            }
+
                                             RowLayout {
                                                 anchors.fill: parent
                                                 anchors.leftMargin: 12
                                                 anchors.rightMargin: 12
                                                 spacing: 8
+
                                                 Label {
                                                     text: "📁"
                                                     font.pixelSize: 12
                                                     color: root.txtHint
                                                 }
+
                                                 TextInput {
-                                                    id: pathInput2
+                                                    id: pluginDistPath
                                                     Layout.fillWidth: true
                                                     font.pixelSize: 12
                                                     color: root.txt
                                                     readOnly: true
+                                                    clip: true
+
                                                     Text {
                                                         anchors.fill: parent
                                                         text: "Select output / distribution folder…"
@@ -632,29 +679,36 @@ Item {
                                             width: 90
                                             height: 38
                                             radius: 7
-                                            color: root.surfaceHi
-                                            border.color: root.line
+
+                                            color: browseHover2.hovered ? root.surfaceHov : root.surfaceHi
+                                            border.color: browseHover2.hovered ? root.txtSub : root.line
                                             border.width: 1
 
-                                            // states: State {
-                                            //     name: "hovered"
-                                            //     when: browseHover2.hovered
-                                            //     PropertyChanges {
-                                            //         target: browseBtn2
-                                            //         color: root.surfaceHov
-                                            //         border.color: root.txtSub
-                                            //     }
-                                            // }
+                                            Behavior on color {
+                                                ColorAnimation {
+                                                    duration: 120
+                                                }
+                                            }
+
+                                            Behavior on border.color {
+                                                ColorAnimation {
+                                                    duration: 120
+                                                }
+                                            }
+
                                             Label {
                                                 anchors.centerIn: parent
                                                 text: "Browse"
                                                 font.pixelSize: 12
                                                 color: root.txtSub
                                             }
+
                                             HoverHandler {
                                                 id: browseHover2
                                             }
+
                                             MouseArea {
+                                                id: browseBtnPluginDistPath
                                                 anchors.fill: parent
                                                 cursorShape: Qt.PointingHandCursor
                                             }
@@ -667,7 +721,7 @@ Item {
                         // ── PLUGIN INFO ───────────────────────────
                         Rectangle {
                             Layout.fillWidth: true
-                            height: infoInner.implicitHeight + 40
+                            implicitHeight: infoInner.implicitHeight + 44
                             radius: 10
                             color: root.surface
                             border.color: root.line
@@ -703,8 +757,9 @@ Item {
 
                                     // Plugin Name
                                     Column {
-                                        width: root.medium ? (parent.width - 16)
-                                                             * 0.65 : parent.width
+                                        width: root.medium ? Math.max(
+                                                                 (parent.width - 16) * 0.65,
+                                                                 260) : parent.width
                                         spacing: 6
                                         Label {
                                             text: "Plugin Name"
@@ -717,17 +772,15 @@ Item {
                                             height: 38
                                             radius: 7
                                             color: root.bg
-                                            border.color: root.line
                                             border.width: 1
+                                            border.color: nameInput.activeFocus ? root.accent : root.line
 
-                                            // states: State {
-                                            //     name: "focused"
-                                            //     when: nameInput.activeFocus
-                                            //     PropertyChanges {
-                                            //         target: nameField
-                                            //         border.color: root.accent
-                                            //     }
-                                            // }
+                                            Behavior on border.color {
+                                                ColorAnimation {
+                                                    duration: 120
+                                                }
+                                            }
+
                                             TextField {
                                                 id: nameInput
                                                 anchors.fill: parent
@@ -736,7 +789,7 @@ Item {
                                                 leftPadding: 12
                                                 font.pixelSize: 13
                                                 color: root.txt
-                                                placeholderText: "e.g. MyAwesomePlugin"
+                                                placeholderText: "e.g. MyPlugin"
                                                 placeholderTextColor: root.txtHint
                                             }
                                         }
@@ -744,8 +797,9 @@ Item {
 
                                     // Version
                                     Column {
-                                        width: root.medium ? (parent.width - 16)
-                                                             * 0.32 : parent.width
+                                        width: root.medium ? Math.max(
+                                                                 (parent.width - 16) * 0.32,
+                                                                 140) : parent.width
                                         spacing: 6
                                         Label {
                                             text: "Version"
@@ -758,17 +812,9 @@ Item {
                                             height: 38
                                             radius: 7
                                             color: root.bg
-                                            border.color: root.line
+                                            border.color: versionInput.activeFocus ? root.accent : root.line
                                             border.width: 1
 
-                                            // states: State {
-                                            //     name: "focused"
-                                            //     when: versionInput.activeFocus
-                                            //     PropertyChanges {
-                                            //         target: versionField
-                                            //         border.color: root.accent
-                                            //     }
-                                            // }
                                             TextField {
                                                 id: versionInput
                                                 anchors.fill: parent
@@ -777,7 +823,7 @@ Item {
                                                 leftPadding: 12
                                                 font.pixelSize: 13
                                                 color: root.txt
-                                                placeholderText: "1.0.0"
+                                                placeholderText: "ex: 1.0.0"
                                                 placeholderTextColor: root.txtHint
                                             }
                                         }
@@ -790,7 +836,7 @@ Item {
                         Flow {
                             id: optFlow
                             Layout.fillWidth: true
-                            spacing: 16
+                            spacing: 15
 
                             readonly property real cardW: root.wide ? (parent.width - 32) / 3 : root.medium ? (parent.width - 16) / 2 : parent.width
 
@@ -1039,7 +1085,7 @@ Item {
                                     }
                                     GridLayout {
                                         Layout.fillWidth: true
-                                        columns: 2
+                                        columns: root.wide ? 3 : 2
                                         rowSpacing: 6
                                         columnSpacing: 8
                                         CheckBox {
@@ -1182,34 +1228,6 @@ Item {
                                                 }
                                             }
                                         }
-                                        CheckBox {
-                                            text: "PS5"
-                                            checked: false
-                                            contentItem: Label {
-                                                text: parent.text
-                                                leftPadding: parent.indicator.width + 6
-                                                font.pixelSize: 13
-                                                color: parent.checked ? root.txt : root.txtSub
-                                                verticalAlignment: Text.AlignVCenter
-                                            }
-                                            indicator: Rectangle {
-                                                implicitWidth: 18
-                                                implicitHeight: 18
-                                                radius: 5
-                                                y: (parent.height - height) / 2
-                                                color: parent.checked ? root.accent : "transparent"
-                                                border.color: parent.checked ? root.accent : root.line
-                                                border.width: 1
-                                                Label {
-                                                    anchors.centerIn: parent
-                                                    text: "✓"
-                                                    font.pixelSize: 11
-                                                    font.bold: true
-                                                    color: "white"
-                                                    visible: parent.parent.checked
-                                                }
-                                            }
-                                        }
                                     }
                                 }
                             }
@@ -1282,7 +1300,7 @@ Item {
                                             }
                                         }
                                         CheckBox {
-                                            text: "Include debug symbols"
+                                            text: "Zip File"
                                             checked: false
                                             contentItem: Label {
                                                 text: parent.text
@@ -1310,7 +1328,7 @@ Item {
                                             }
                                         }
                                         CheckBox {
-                                            text: "Strip editor content"
+                                            text: "Delete Intermediate Folder"
                                             checked: false
                                             contentItem: Label {
                                                 text: parent.text
@@ -1338,7 +1356,7 @@ Item {
                                             }
                                         }
                                         CheckBox {
-                                            text: "Validate manifest"
+                                            text: "Delete Binaries Folder"
                                             checked: false
                                             contentItem: Label {
                                                 text: parent.text
@@ -1387,27 +1405,33 @@ Item {
                                 width: root.medium ? (addLbl.implicitWidth + 40) : undefined
                                 height: 44
                                 radius: 8
-                                color: "transparent"
-                                border.color: root.line
+
+                                color: addBtnHover.hovered ? root.surfaceHov : "transparent"
+                                border.color: addBtnHover.hovered ? root.txtSub : root.line
                                 border.width: 1
 
-                                // states: State {
-                                //     name: "hovered"
-                                //     when: addBtnHover.hovered
-                                //     PropertyChanges {
-                                //         target: addToQueueBtn
-                                //         color: root.surfaceHov
-                                //         border.color: root.txtSub
-                                //     }
-                                // }
+                                Behavior on color {
+                                    ColorAnimation {
+                                        duration: 120
+                                    }
+                                }
+
+                                Behavior on border.color {
+                                    ColorAnimation {
+                                        duration: 120
+                                    }
+                                }
+
                                 RowLayout {
                                     anchors.centerIn: parent
                                     spacing: 8
+
                                     Label {
                                         text: "+"
                                         font.pixelSize: 18
                                         color: root.txtSub
                                     }
+
                                     Label {
                                         id: addLbl
                                         text: "Add to Queue"
@@ -1416,9 +1440,11 @@ Item {
                                         color: root.txtSub
                                     }
                                 }
+
                                 HoverHandler {
                                     id: addBtnHover
                                 }
+
                                 MouseArea {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
@@ -1432,18 +1458,14 @@ Item {
                                 width: root.medium ? (buildLbl.implicitWidth + 56) : undefined
                                 height: 44
                                 radius: 8
-                                color: root.accent
+                                color: buildBtnHover.hovered ? root.accentHov : root.accent
 
-                                // states: State {
-                                //     name: "hovered"
-                                //     when: buildBtnHover.hovered
-                                //     PropertyChanges {
-                                //         target: buildNowBtn
-                                //         color: root.accentHov
-                                //     }
-                                // }
+                                Behavior on color {
+                                    ColorAnimation {
+                                        duration: 120
+                                    }
+                                }
 
-                                // inner gradient overlay
                                 Rectangle {
                                     anchors.fill: parent
                                     radius: parent.radius
@@ -1490,8 +1512,10 @@ Item {
                     // ── BUILD LOG ─────────────────────────────────
                     Rectangle {
                         Layout.fillWidth: true
-                        height: root.medium ? 240 : 200
+                        Layout.fillHeight: true
+                        implicitHeight: root.medium ? 400 : 250
                         color: root.surface
+                        Layout.topMargin: 20
 
                         Rectangle {
                             anchors.top: parent.top
@@ -1621,6 +1645,7 @@ Item {
 
                                             RowLayout {
                                                 spacing: 10
+
                                                 Label {
                                                     text: ts
                                                     font.pixelSize: 11
@@ -1632,7 +1657,7 @@ Item {
                                                     width: 56
                                                     height: 18
                                                     radius: 3
-                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    Layout.alignment: Qt.AlignVCenter
                                                     color: lvl === "WARN" ? root.orangeSoft : lvl === "ERROR" ? root.redSoft : lvl === "SUCCESS" ? root.greenSoft : Qt.rgba(1, 1, 1, 0.04)
                                                     Label {
                                                         anchors.centerIn: parent
