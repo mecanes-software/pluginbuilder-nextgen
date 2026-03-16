@@ -5,14 +5,22 @@ import PluginBuilderNextGen
 
 ApplicationWindow {
     id: main
-    width: 1920
-    height: 1080
-    minimumWidth: 1100
+    width: 800
+    height: 720
+    minimumWidth: 800
     minimumHeight: 700
     visible: true
     title: "PluginBuilderNextGen"
 
     Material.theme: Material.Dark
+
+    onWidthChanged: {
+        console.log("Width changed:", width)
+    }
+
+    onHeightChanged: {
+        console.log("Height changed:", height)
+    }
 
     menuBar: MenuBar {
 

@@ -6,7 +6,8 @@
         <file>PluginBuilderNextGen/EventListSimulator.qml</file>
         <file>PluginBuilderNextGen/qmldir</file>
         <file>PluginBuilderNextGenContent/App.qml</file>
-        <file>PluginBuilderNextGenContent/mainScreen.ui.qml</file>
+        <file>PluginBuilderNextGenContent/MainScreen.qml</file>
+        <file>PluginBuilderNextGenContent/UI/MainScreenForm.ui.qml</file>
         <file>qtquickcontrols2.conf</file>
     </qresource>
 </RCC>
