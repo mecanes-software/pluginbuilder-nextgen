@@ -113,6 +113,11 @@ ApplicationWindow {
         }
     }
 
+    Rectangle {
+        anchors.fill: parent
+        color: Material.background
+    }
+
     MainScreen {
         anchors.fill: parent
     }
