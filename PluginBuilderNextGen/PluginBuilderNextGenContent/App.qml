@@ -7,13 +7,14 @@ ApplicationWindow {
     id: main
     width: 1920
     height: 1080
+    minimumWidth: 1100
+    minimumHeight: 700
     visible: true
     title: "PluginBuilderNextGen"
 
     Material.theme: Material.Dark
 
     menuBar: MenuBar {
-        font.pixelSize: 20
 
         // FILE
         Menu {
