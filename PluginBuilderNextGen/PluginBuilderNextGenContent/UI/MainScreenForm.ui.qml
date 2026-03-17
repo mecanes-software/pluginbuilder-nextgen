@@ -422,7 +422,10 @@ Item {
             // ── Scrollable form ───────────────────────────────
             ScrollView {
                 Layout.fillWidth: true
-                Layout.fillHeight: true
+                Layout.fillHeight: false
+                Layout.preferredHeight: contentHeight
+                Layout.maximumHeight: root.height - 64 - (root.medium ? 250 : 200)
+                //                    ^total         ^topbar  ^hauteur min du build log
                 clip: true
                 contentWidth: availableWidth
 
@@ -1508,173 +1511,171 @@ Item {
                             }
                         }
                     }
+                }
+            }
+            // ── BUILD LOG ─────────────────────────────────
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                color: root.surface
+                Layout.topMargin: 20
 
-                    // ── BUILD LOG ─────────────────────────────────
+                Rectangle {
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    height: 1
+                    color: root.line
+                }
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: root.wide ? 36 : 20
+                    anchors.rightMargin: root.wide ? 36 : 20
+                    anchors.topMargin: 18
+                    anchors.bottomMargin: 16
+                    spacing: 10
+
+                    // Log header
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 10
+
+                        Rectangle {
+                            width: 8
+                            height: 8
+                            radius: 4
+                            color: root.green
+                            SequentialAnimation on opacity {
+                                running: true
+                                loops: Animation.Infinite
+                                NumberAnimation {
+                                    to: 0.15
+                                    duration: 900
+                                }
+                                NumberAnimation {
+                                    to: 1.0
+                                    duration: 900
+                                }
+                            }
+                        }
+                        Label {
+                            text: "Build Output"
+                            font.pixelSize: 13
+                            font.bold: true
+                            color: root.txt
+                        }
+                        Rectangle {
+                            visible: root.medium
+                            width: elapsedLbl.implicitWidth + 16
+                            height: 22
+                            radius: 4
+                            color: root.surfaceHi
+                            Label {
+                                id: elapsedLbl
+                                anchors.centerIn: parent
+                                text: "00:01:23 elapsed"
+                                font.pixelSize: 10
+                                color: root.txtSub
+                                font.family: "Courier New"
+                            }
+                        }
+                        Item {
+                            Layout.fillWidth: true
+                        }
+                        Label {
+                            text: "Clear"
+                            font.pixelSize: 12
+                            color: root.txtSub
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                            }
+                        }
+                    }
+
+                    // Log body
                     Rectangle {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        implicitHeight: root.medium ? 400 : 250
-                        color: root.surface
-                        Layout.topMargin: 20
+                        color: root.bg
+                        radius: 8
+                        border.color: root.line
+                        border.width: 1
 
-                        Rectangle {
-                            anchors.top: parent.top
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            height: 1
-                            color: root.line
-                        }
-
-                        ColumnLayout {
+                        ScrollView {
                             anchors.fill: parent
-                            anchors.leftMargin: root.wide ? 36 : 20
-                            anchors.rightMargin: root.wide ? 36 : 20
-                            anchors.topMargin: 18
-                            anchors.bottomMargin: 16
-                            spacing: 10
+                            anchors.margins: 12
+                            clip: true
 
-                            // Log header
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 10
+                            Column {
+                                spacing: 4
+                                width: parent.width
 
-                                Rectangle {
-                                    width: 8
-                                    height: 8
-                                    radius: 4
-                                    color: root.green
-                                    SequentialAnimation on opacity {
-                                        running: true
-                                        loops: Animation.Infinite
-                                        NumberAnimation {
-                                            to: 0.15
-                                            duration: 900
+                                Repeater {
+                                    model: ListModel {
+                                        ListElement {
+                                            ts: "12:04:01"
+                                            lvl: "INFO"
+                                            msg: "Build started — EOSAuth v1.2.0"
                                         }
-                                        NumberAnimation {
-                                            to: 1.0
-                                            duration: 900
+                                        ListElement {
+                                            ts: "12:04:02"
+                                            lvl: "INFO"
+                                            msg: "Resolving plugin dependencies…"
+                                        }
+                                        ListElement {
+                                            ts: "12:04:03"
+                                            lvl: "INFO"
+                                            msg: "UBT: Compiling Win64 / UE 5.3"
+                                        }
+                                        ListElement {
+                                            ts: "12:04:18"
+                                            lvl: "WARN"
+                                            msg: "Missing optional module: OnlineSubsystem"
+                                        }
+                                        ListElement {
+                                            ts: "12:04:45"
+                                            lvl: "INFO"
+                                            msg: "Packaging binaries — 45% complete"
+                                        }
+                                        ListElement {
+                                            ts: "12:04:46"
+                                            lvl: "SUCCESS"
+                                            msg: "Shader compilation finished (0 errors)"
                                         }
                                     }
-                                }
-                                Label {
-                                    text: "Build Output"
-                                    font.pixelSize: 13
-                                    font.bold: true
-                                    color: root.txt
-                                }
-                                Rectangle {
-                                    visible: root.medium
-                                    width: elapsedLbl.implicitWidth + 16
-                                    height: 22
-                                    radius: 4
-                                    color: root.surfaceHi
-                                    Label {
-                                        id: elapsedLbl
-                                        anchors.centerIn: parent
-                                        text: "00:01:23 elapsed"
-                                        font.pixelSize: 10
-                                        color: root.txtSub
-                                        font.family: "Courier New"
-                                    }
-                                }
-                                Item {
-                                    Layout.fillWidth: true
-                                }
-                                Label {
-                                    text: "Clear"
-                                    font.pixelSize: 12
-                                    color: root.txtSub
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                    }
-                                }
-                            }
 
-                            // Log body
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                color: root.bg
-                                radius: 8
-                                border.color: root.line
-                                border.width: 1
+                                    RowLayout {
+                                        spacing: 10
 
-                                ScrollView {
-                                    anchors.fill: parent
-                                    anchors.margins: 12
-                                    clip: true
-
-                                    Column {
-                                        spacing: 4
-                                        width: parent.width
-
-                                        Repeater {
-                                            model: ListModel {
-                                                ListElement {
-                                                    ts: "12:04:01"
-                                                    lvl: "INFO"
-                                                    msg: "Build started — EOSAuth v1.2.0"
-                                                }
-                                                ListElement {
-                                                    ts: "12:04:02"
-                                                    lvl: "INFO"
-                                                    msg: "Resolving plugin dependencies…"
-                                                }
-                                                ListElement {
-                                                    ts: "12:04:03"
-                                                    lvl: "INFO"
-                                                    msg: "UBT: Compiling Win64 / UE 5.3"
-                                                }
-                                                ListElement {
-                                                    ts: "12:04:18"
-                                                    lvl: "WARN"
-                                                    msg: "Missing optional module: OnlineSubsystem"
-                                                }
-                                                ListElement {
-                                                    ts: "12:04:45"
-                                                    lvl: "INFO"
-                                                    msg: "Packaging binaries — 45% complete"
-                                                }
-                                                ListElement {
-                                                    ts: "12:04:46"
-                                                    lvl: "SUCCESS"
-                                                    msg: "Shader compilation finished (0 errors)"
-                                                }
+                                        Label {
+                                            text: ts
+                                            font.pixelSize: 11
+                                            font.family: "Courier New"
+                                            color: root.txtHint
+                                            visible: root.medium
+                                        }
+                                        Rectangle {
+                                            width: 56
+                                            height: 18
+                                            radius: 3
+                                            Layout.alignment: Qt.AlignVCenter
+                                            color: lvl === "WARN" ? root.orangeSoft : lvl === "ERROR" ? root.redSoft : lvl === "SUCCESS" ? root.greenSoft : Qt.rgba(1, 1, 1, 0.04)
+                                            Label {
+                                                anchors.centerIn: parent
+                                                text: lvl
+                                                font.pixelSize: 9
+                                                font.bold: true
+                                                font.family: "Courier New"
+                                                color: lvl === "WARN" ? root.orange : lvl === "ERROR" ? root.red : lvl === "SUCCESS" ? root.green : root.txtSub
                                             }
-
-                                            RowLayout {
-                                                spacing: 10
-
-                                                Label {
-                                                    text: ts
-                                                    font.pixelSize: 11
-                                                    font.family: "Courier New"
-                                                    color: root.txtHint
-                                                    visible: root.medium
-                                                }
-                                                Rectangle {
-                                                    width: 56
-                                                    height: 18
-                                                    radius: 3
-                                                    Layout.alignment: Qt.AlignVCenter
-                                                    color: lvl === "WARN" ? root.orangeSoft : lvl === "ERROR" ? root.redSoft : lvl === "SUCCESS" ? root.greenSoft : Qt.rgba(1, 1, 1, 0.04)
-                                                    Label {
-                                                        anchors.centerIn: parent
-                                                        text: lvl
-                                                        font.pixelSize: 9
-                                                        font.bold: true
-                                                        font.family: "Courier New"
-                                                        color: lvl === "WARN" ? root.orange : lvl === "ERROR" ? root.red : lvl === "SUCCESS" ? root.green : root.txtSub
-                                                    }
-                                                }
-                                                Label {
-                                                    text: msg
-                                                    font.pixelSize: 11
-                                                    font.family: "Courier New"
-                                                    color: root.txt
-                                                }
-                                            }
+                                        }
+                                        Label {
+                                            text: msg
+                                            font.pixelSize: 11
+                                            font.family: "Courier New"
+                                            color: root.txt
                                         }
                                     }
                                 }
