@@ -147,21 +147,39 @@ ApplicationWindow {
             MenuItem {
                 text: "Start"
                 icon.name: "media-playback-start"
-                contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.txt : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
-                background: Rectangle { implicitHeight: 40; radius: 6; color: parent.highlighted ? main.panelHi : "transparent"; Behavior on color { ColorAnimation { duration: 80 } } }
+                contentItem: Text {
+                    text: parent.text;
+                    font.pixelSize: 13;
+                    color: parent.highlighted ? main.txt : main.txtSoft;
+                    leftPadding: parent.indicator ? parent.indicator.width : 0;
+                    verticalAlignment: Text.AlignVCenter;
+                    Behavior on color { ColorAnimation { duration: 80 } }
+
+                }
+                background: Rectangle {
+                    implicitHeight: 40; radius: 6; color: parent.highlighted ? main.panelHi : "transparent";
+                    Behavior on color { ColorAnimation { duration: 80 } }
+                }
             }
 
             MenuItem {
                 text: "Pause"
                 icon.name: "media-playback-pause"
                 contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.txt : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
-                background: Rectangle { implicitHeight: 40; radius: 6; color: parent.highlighted ? main.panelHi : "transparent"; Behavior on color { ColorAnimation { duration: 80 } } }
+                background: Rectangle {
+                    implicitHeight: 40; radius: 6; color: parent.highlighted ? main.panelHi : "transparent";
+                    Behavior on color { ColorAnimation { duration: 80 } }
+                }
             }
 
             MenuItem {
                 text: "Cancel Running"
                 icon.name: "media-playback-stop"
-                contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.red : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
+                contentItem: Text {
+                    text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.red : main.txtSoft;
+                    leftPadding: parent.indicator ? parent.indicator.width : 0;
+                    verticalAlignment: Text.AlignVCenter;
+                    Behavior on color { ColorAnimation { duration: 80 } } }
                 background: Rectangle { implicitHeight: 40; radius: 6; color: parent.highlighted ? main.redSoft : "transparent"; Behavior on color { ColorAnimation { duration: 80 } } }
             }
 

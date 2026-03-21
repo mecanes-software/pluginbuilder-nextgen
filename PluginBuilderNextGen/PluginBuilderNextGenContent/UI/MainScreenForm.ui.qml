@@ -1001,7 +1001,7 @@ Item {
                                             }
                                             ComboBox {
                                                 width: parent.width
-                                                model: ["Production", "Debug", "Validation"]
+                                                model: ["Production", "Debug"]
                                                 font.pixelSize: 13
                                                 background: Rectangle {
                                                     radius: 12
@@ -1031,6 +1031,7 @@ Item {
                                                 color: root.txtSoft
                                             }
                                             ComboBox {
+                                                enabled: false
                                                 width: parent.width
                                                 model: ["Normal", "High", "Urgent"]
                                                 font.pixelSize: 13
@@ -1602,11 +1603,15 @@ Item {
                                                     font.pixelSize: 13
                                                     font.bold: true
                                                     color: root.txt
+                                                    Layout.fillWidth: true
+                                                    horizontalAlignment: Text.AlignLeft
+                                                    leftPadding: 10
                                                 }
                                                 Label {
                                                     text: "Marketplace-ready structure"
                                                     font.pixelSize: 11
                                                     color: root.txtDim
+                                                    leftPadding: 10
                                                 }
                                             }
                                         }
@@ -1671,11 +1676,15 @@ Item {
                                                     font.pixelSize: 13
                                                     font.bold: true
                                                     color: root.txt
+                                                    Layout.fillWidth: true
+                                                    horizontalAlignment: Text.AlignLeft
+                                                    leftPadding: 10
                                                 }
                                                 Label {
                                                     text: "Single file artifact"
                                                     font.pixelSize: 11
                                                     color: root.txtDim
+                                                    leftPadding: 10
                                                 }
                                             }
                                         }
@@ -1740,11 +1749,15 @@ Item {
                                                     font.pixelSize: 13
                                                     font.bold: true
                                                     color: root.txt
+                                                    Layout.fillWidth: true
+                                                    horizontalAlignment: Text.AlignLeft
+                                                    leftPadding: 10
                                                 }
                                                 Label {
                                                     text: "Smaller, cleaner output"
                                                     font.pixelSize: 11
                                                     color: root.txtDim
+                                                    leftPadding: 10
                                                 }
                                             }
                                         }
@@ -1809,11 +1822,15 @@ Item {
                                                     font.pixelSize: 13
                                                     font.bold: true
                                                     color: root.txt
+                                                    Layout.fillWidth: true
+                                                    horizontalAlignment: Text.AlignLeft
+                                                    leftPadding: 10
                                                 }
                                                 Label {
                                                     text: "Optional aggressive cleanup"
                                                     font.pixelSize: 11
                                                     color: root.txtDim
+                                                    leftPadding: 10
                                                 }
                                             }
                                         }
@@ -1871,11 +1888,15 @@ Item {
                                                     font.pixelSize: 13
                                                     font.bold: true
                                                     color: root.txt
+                                                    Layout.fillWidth: true
+                                                    horizontalAlignment: Text.AlignLeft
+                                                    leftPadding: 10
                                                 }
                                                 Label {
                                                     text: "Detect common errors earlier"
                                                     font.pixelSize: 11
                                                     color: root.txtDim
+                                                    leftPadding: 10
                                                 }
                                             }
                                         }
@@ -1924,107 +1945,120 @@ Item {
                                     }
                                 }
 
-                                Rectangle {
-                                    id: addQBtn
-                                    width: addQLbl.implicitWidth + 44
-                                    height: 44
-                                    radius: 12
-                                    color: addQH.hovered ? root.panelSoft : root.panelHi
-                                    border.color: addQH.hovered ? root.lineSoft : root.line
-                                    border.width: 1
-                                    Behavior on color {
-                                        ColorAnimation {
-                                            duration: 100
-                                        }
-                                    }
-                                    Behavior on border.color {
-                                        ColorAnimation {
-                                            duration: 100
-                                        }
-                                    }
-                                    RowLayout {
-                                        anchors.centerIn: parent
-                                        spacing: 8
-                                        Label {
-                                            text: "+"
-                                            font.pixelSize: 16
-                                            color: addQH.hovered ? root.txt : root.txtSoft
-                                            Behavior on color {
-                                                ColorAnimation {
-                                                    duration: 100
-                                                }
-                                            }
-                                        }
-                                        Label {
-                                            id: addQLbl
-                                            text: "Add to queue"
-                                            font.pixelSize: 13
-                                            font.bold: true
-                                            color: addQH.hovered ? root.txt : root.txtSoft
-                                            Behavior on color {
-                                                ColorAnimation {
-                                                    duration: 100
-                                                }
-                                            }
-                                        }
-                                    }
-                                    HoverHandler {
-                                        id: addQH
-                                    }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                    }
-                                }
+                                // Button Layout
+                                RowLayout {
+                                    spacing: 12 // ← espace entre les deux boutons
+                                    Layout.alignment: Qt.AlignRight // ← aligné verticalement au centre
 
-                                Rectangle {
-                                    id: buildBtn
-                                    width: buildLbl.implicitWidth + 54
-                                    height: 44
-                                    radius: 12
-                                    color: buildH.hovered ? root.accentHov : root.accent
-                                    Behavior on color {
-                                        ColorAnimation {
-                                            duration: 100
-                                        }
-                                    }
                                     Rectangle {
-                                        anchors.fill: parent
-                                        radius: parent.radius
-                                        gradient: Gradient {
-                                            orientation: Gradient.Vertical
-                                            GradientStop {
-                                                position: 0.0
-                                                color: Qt.rgba(1, 1, 1, 0.09)
+                                        id: addQBtn
+                                        Layout.preferredWidth: addQLbl.implicitWidth
+                                                               + 44 // ← Layout.preferredWidth
+                                        Layout.preferredHeight: 44 // ← Layout.preferredHeight
+                                        Layout.alignment: Qt.AlignVCenter
+                                        radius: 12
+                                        color: addQH.hovered ? root.panelSoft : root.panelHi
+                                        border.color: addQH.hovered ? root.lineSoft : root.line
+                                        border.width: 1
+                                        Behavior on color {
+                                            ColorAnimation {
+                                                duration: 100
                                             }
-                                            GradientStop {
-                                                position: 1.0
-                                                color: Qt.rgba(0, 0, 0, 0.09)
+                                        }
+                                        Behavior on border.color {
+                                            ColorAnimation {
+                                                duration: 100
                                             }
                                         }
-                                    }
-                                    RowLayout {
-                                        anchors.centerIn: parent
-                                        spacing: 10
-                                        Label {
-                                            text: "▶"
-                                            font.pixelSize: 13
-                                            color: "white"
+                                        RowLayout {
+                                            anchors.centerIn: parent
+                                            spacing: 8
+                                            Label {
+                                                text: "+"
+                                                font.pixelSize: 16
+                                                color: addQH.hovered ? root.txt : root.txtSoft
+                                                Behavior on color {
+                                                    ColorAnimation {
+                                                        duration: 100
+                                                    }
+                                                }
+                                            }
+                                            Label {
+                                                id: addQLbl
+                                                text: "Add to queue"
+                                                font.pixelSize: 13
+                                                font.bold: true
+                                                color: addQH.hovered ? root.txt : root.txtSoft
+                                                Behavior on color {
+                                                    ColorAnimation {
+                                                        duration: 100
+                                                    }
+                                                }
+                                            }
                                         }
-                                        Label {
-                                            id: buildLbl
-                                            text: "Build now"
-                                            font.pixelSize: 14
-                                            font.bold: true
-                                            color: "white"
+                                        HoverHandler {
+                                            id: addQH
+                                        }
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
                                         }
                                     }
-                                    HoverHandler {
-                                        id: buildH
-                                    }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
+
+                                    Rectangle {
+                                        id: buildBtn
+                                        Layout.preferredWidth: buildLbl.implicitWidth
+                                                               + 54 // ← Layout.preferredWidth
+                                        Layout.preferredHeight: 44 // ← Layout.preferredHeight
+                                        width: buildLbl.implicitWidth + 54
+                                        height: 44
+                                        radius: 12
+                                        color: buildH.hovered ? root.accentHov : root.accent
+                                        Behavior on color {
+                                            ColorAnimation {
+                                                duration: 100
+                                            }
+                                        }
+                                        Rectangle {
+                                            anchors.fill: parent
+                                            radius: parent.radius
+                                            gradient: Gradient {
+                                                orientation: Gradient.Vertical
+                                                GradientStop {
+                                                    position: 0.0
+                                                    color: Qt.rgba(1,
+                                                                   1, 1, 0.09)
+                                                }
+                                                GradientStop {
+                                                    position: 1.0
+                                                    color: Qt.rgba(0,
+                                                                   0, 0, 0.09)
+                                                }
+                                            }
+                                        }
+                                        RowLayout {
+                                            anchors.centerIn: parent
+                                            spacing: 10
+                                            Label {
+                                                text: "▶"
+                                                font.pixelSize: 13
+                                                color: "white"
+                                            }
+                                            Label {
+                                                id: buildLbl
+                                                text: "Build now"
+                                                font.pixelSize: 14
+                                                font.bold: true
+                                                color: "white"
+                                            }
+                                        }
+                                        HoverHandler {
+                                            id: buildH
+                                        }
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                        }
                                     }
                                 }
                             }
