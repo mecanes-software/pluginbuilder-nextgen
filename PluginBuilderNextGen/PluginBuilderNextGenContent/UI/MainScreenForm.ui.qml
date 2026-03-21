@@ -19,6 +19,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
+import "Components"
 
 Item {
     id: root
@@ -39,11 +40,75 @@ Item {
     // ── Sidebar toggle (compact) ───────────────────────────────────
     property bool sidebarOpen: false
 
+    // En haut de MainScreen.qml, dans le root
+    readonly property bool viewingJob: jobListView.currentIndex !== -1
+
+    // Données du job affiché en lecture seule
+    property string viewJobName: ""
+    property string viewJobMeta: ""
+    property string viewJobStatus: ""
+    property int viewJobProgress: 0
+    property string viewJobMessage: ""
+
+    property ListModel pluginsInfo: ListModel {
+        ListElement {
+            jName: "EOSAuth"
+            jMeta: "UE 5.3 · Win64"
+            jStatus: "building"
+            jProg: 62
+            jMsg: "Compiling and packaging"
+            jVersion: '1.0'
+            jBuildProfile: "Production"
+            jPriority: 'Normal'
+        }
+        ListElement {
+            jName: "SteamBridge"
+            jMeta: "UE 5.2 · Linux"
+            jStatus: "queued"
+            jProg: 0
+            jMsg: "Waiting for worker"
+            jVersion: '0.2'
+            jBuildProfile: "Debug"
+            jPriority: 'High'
+        }
+        ListElement {
+            jName: "Achievements"
+            jMeta: "UE 5.4 · Mac"
+            jStatus: "building"
+            jProg: 31
+            jMsg: "Compiling and packaging"
+            jVersion: '0.4'
+            jBuildProfile: "Production"
+            jPriority: 'Urgent'
+        }
+        ListElement {
+            jName: "Matchmaking"
+            jMeta: "UE 5.3 · Win64"
+            jStatus: "failed"
+            jProg: 74
+            jMsg: "Error in packaging phase"
+            jVersion: '1.3'
+            jBuildProfile: "Production"
+            jPriority: 'High'
+        }
+        ListElement {
+            jName: "CoreSDK"
+            jMeta: "UE 5.1 · Win64"
+            jStatus: "done"
+            jProg: 100
+            jMsg: "Artifacts exported successfully"
+            jVersion: '1.5'
+            jBuildProfile: "Production"
+            jPriority: 'Normal'
+        }
+    }
+
     // ── Palette ────────────────────────────────────────────────────
     readonly property color bg: "#0d1017"
     readonly property color bgSoft: "#131820"
     readonly property color panel: "#181f2b"
     readonly property color panelHi: "#1e2636"
+    readonly property color cardHigh: "#1e2636" // #081632
     readonly property color panelSoft: "#232e40"
     readonly property color line: "#2a3447"
     readonly property color lineSoft: "#344055"
@@ -194,6 +259,8 @@ Item {
 
                 // ── Queue list ──────────────────────────────────────
                 ListView {
+                    id: jobListView
+
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.topMargin: 8
@@ -204,153 +271,38 @@ Item {
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
 
-                    model: ListModel {
-                        ListElement {
-                            jName: "EOSAuth"
-                            jMeta: "UE 5.3 · Win64"
-                            jStatus: "building"
-                            jProg: 62
-                            jMsg: "Compiling and packaging"
-                        }
-                        ListElement {
-                            jName: "SteamBridge"
-                            jMeta: "UE 5.2 · Linux"
-                            jStatus: "queued"
-                            jProg: 0
-                            jMsg: "Waiting for worker"
-                        }
-                        ListElement {
-                            jName: "Achievements"
-                            jMeta: "UE 5.4 · Mac"
-                            jStatus: "building"
-                            jProg: 31
-                            jMsg: "Compiling and packaging"
-                        }
-                        ListElement {
-                            jName: "Matchmaking"
-                            jMeta: "UE 5.3 · Win64"
-                            jStatus: "failed"
-                            jProg: 74
-                            jMsg: "Error in packaging phase"
-                        }
-                        ListElement {
-                            jName: "CoreSDK"
-                            jMeta: "UE 5.1 · Win64"
-                            jStatus: "done"
-                            jProg: 100
-                            jMsg: "Artifacts exported successfully"
-                        }
-                    }
+                    model: pluginsInfo
 
-                    delegate: Rectangle {
-                        id: jCard
+                    delegate: BuildJobCardForm {
                         width: ListView.view.width
-                        height: jInner.implicitHeight + 26
-                        radius: 14
-                        color: jHov.hovered ? root.panelHi : root.panel
-                        border.width: 1
-                        border.color: jStatus === "building" ? Qt.rgba(
-                                                                   0.353,
-                                                                   0.663, 1.0,
-                                                                   0.42) : root.line
-                        Behavior on color {
-                            ColorAnimation {
-                                duration: 100
-                            }
-                        }
-                        Behavior on border.color {
-                            ColorAnimation {
-                                duration: 100
-                            }
-                        }
 
-                        ColumnLayout {
-                            id: jInner
-                            anchors.fill: parent
-                            anchors.margins: 13
-                            spacing: 6
+                        jobName: jName
+                        jobMeta: jMeta
+                        jobStatus: jStatus
+                        jobProgress: jProg
+                        jobMessage: jMsg
+                        jobVersion: jVersion
+                        jobBuildProfile: jBuildProfile
+                        jobPriority: jPriority
 
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 8
-                                Rectangle {
-                                    width: 9
-                                    height: 9
-                                    radius: 5
-                                    color: jStatus === "building" ? root.accent : jStatus === "done" ? root.green : jStatus === "failed" ? root.red : root.txtDim
-                                }
-                                ColumnLayout {
-                                    spacing: 1
-                                    Label {
-                                        text: jName
-                                        font.pixelSize: 12
-                                        font.bold: true
-                                        color: root.txt
-                                    }
-                                    Label {
-                                        text: jMeta
-                                        font.pixelSize: 10
-                                        color: root.txtDim
-                                        font.family: "Courier New"
-                                    }
-                                }
-                                Item {
-                                    Layout.fillWidth: true
-                                }
-                                Rectangle {
-                                    width: jPillLbl.implicitWidth + 14
-                                    height: 20
-                                    radius: 10
-                                    color: jStatus === "building" ? root.accentSoft : jStatus === "done" ? root.greenSoft : jStatus === "failed" ? root.redSoft : Qt.rgba(1, 1, 1, 0.05)
-                                    Label {
-                                        id: jPillLbl
-                                        anchors.centerIn: parent
-                                        font.pixelSize: 10
-                                        font.bold: true
-                                        text: jStatus === "building" ? "Building" : jStatus === "done" ? "Done" : jStatus === "failed" ? "Failed" : "Queued"
-                                        color: jStatus === "building" ? root.accent : jStatus === "done" ? root.green : jStatus === "failed" ? root.red : root.txtSoft
-                                    }
-                                }
-                            }
+                        // Binder les couleurs sur le root de la sidebar
+                        colorAccent: root.accent
+                        colorAccentSoft: root.accentSoft
+                        colorGreen: root.green
+                        colorGreenSoft: root.greenSoft
+                        colorRed: root.red
+                        colorRedSoft: root.redSoft
 
-                            Rectangle {
-                                Layout.fillWidth: true
-                                height: 7
-                                radius: 4
-                                color: "#0a0e15"
-                                border.color: Qt.rgba(1, 1, 1, 0.03)
-                                border.width: 1
-                                Rectangle {
-                                    width: parent.width * (jProg / 100)
-                                    height: parent.height
-                                    radius: 4
-                                    color: jStatus === "failed" ? root.red : jStatus === "done" ? root.green : root.accent
-                                }
-                            }
+                        // highlight si c'est le job sélectionné
+                        colorPanel: jobListView.currentIndex == index ? root.cardHigh : root.panel
 
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Label {
-                                    text: jMsg
-                                    font.pixelSize: 10
-                                    color: root.txtDim
-                                    Layout.fillWidth: true
-                                }
-                                Label {
-                                    text: jProg + "%"
-                                    font.pixelSize: 10
-                                    font.bold: true
-                                    color: root.txtSoft
-                                }
-                            }
-                        }
-                        HoverHandler {
-                            id: jHov
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                        }
+                        colorPanelHi: root.cardHigh
+                        colorLine: root.line
+                        colorTxt: root.txt
+                        colorTxtSoft: root.txtSoft
+                        colorTxtDim: root.txtDim
+
+                        onClicked: jobListView.currentIndex = index
                     }
                 }
             }
@@ -497,6 +449,46 @@ Item {
                         Layout.bottomMargin: 0
                         spacing: 22
 
+                        // BANNER
+                        Rectangle {
+                            visible: root.viewingJob
+                            //visible: true
+                            Layout.fillWidth: true
+                            height: 36
+                            radius: 8
+                            color: root.accentSoft
+                            border.color: root.accent
+                            border.width: 1
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.margins: 10
+                                spacing: 8
+
+                                Label {
+                                    text: "👁  Read-only — selected job"
+                                    font.pixelSize: 11
+                                    color: root.accent
+                                    Layout.fillWidth: true
+                                }
+
+                                // Bouton pour désélectionner
+                                MouseArea {
+                                    width: closeLabel.implicitWidth
+                                    height: parent.height
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: jobListView.currentIndex = -1
+
+                                    Label {
+                                        id: closeLabel
+                                        text: "✕ Fermer"
+                                        font.pixelSize: 11
+                                        color: root.accent
+                                    }
+                                }
+                            }
+                        }
+
                         // ── STAT CARDS ──────────────────────────────
                         RowLayout {
                             Layout.fillWidth: true
@@ -598,6 +590,7 @@ Item {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 10
+
                             RowLayout {
                                 spacing: 9
                                 Rectangle {
@@ -927,6 +920,11 @@ Item {
                                                     id: nameInput
                                                     anchors.fill: parent
                                                     anchors.margins: 1
+
+                                                    enabled: !root.viewingJob
+                                                    opacity: root.viewingJob ? 0.5 : 1.0
+                                                    text: root.viewingJob ? jobListView.currentItem.jobName : ""
+
                                                     background: Item {}
                                                     leftPadding: 14
                                                     font.pixelSize: 13
@@ -968,6 +966,11 @@ Item {
                                                     id: versionInput
                                                     anchors.fill: parent
                                                     anchors.margins: 1
+
+                                                    enabled: !root.viewingJob
+                                                    opacity: root.viewingJob ? 0.5 : 1.0
+                                                    text: root.viewingJob ? jobListView.currentItem.jobVersion : ""
+
                                                     background: Item {}
                                                     leftPadding: 14
                                                     font.pixelSize: 13
@@ -1000,6 +1003,9 @@ Item {
                                                 color: root.txtSoft
                                             }
                                             ComboBox {
+
+                                                enabled: !root.viewingJob
+                                                opacity: root.viewingJob ? 0.5 : 1.0
                                                 width: parent.width
                                                 model: ["Production", "Debug"]
                                                 font.pixelSize: 13
@@ -1012,7 +1018,7 @@ Item {
                                                 contentItem: Label {
                                                     leftPadding: 14
                                                     rightPadding: 14
-                                                    text: parent.displayText
+                                                    text: root.viewingJob ? jobListView.currentItem.jobBuildProfile : parent.displayText
                                                     font: parent.font
                                                     color: root.txt
                                                     verticalAlignment: Text.AlignVCenter
@@ -1031,7 +1037,9 @@ Item {
                                                 color: root.txtSoft
                                             }
                                             ComboBox {
-                                                enabled: false
+                                                enabled: !root.viewingJob
+                                                opacity: root.viewingJob ? 0.5 : 1.0
+
                                                 width: parent.width
                                                 model: ["Normal", "High", "Urgent"]
                                                 font.pixelSize: 13
@@ -1044,7 +1052,7 @@ Item {
                                                 contentItem: Label {
                                                     leftPadding: 14
                                                     rightPadding: 14
-                                                    text: parent.displayText
+                                                    text: root.viewingJob ? jobListView.currentItem.jobPriority : parent.displayText
                                                     font: parent.font
                                                     color: root.txt
                                                     verticalAlignment: Text.AlignVCenter

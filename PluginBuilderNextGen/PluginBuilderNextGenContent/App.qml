@@ -104,8 +104,8 @@ ApplicationWindow {
             }
 
             MenuItem {
-                text: "Exit"
-                icon.name: "application-exit"
+                text: "New Job"
+                icon.name: "document-new"
 
                 contentItem: Text {
                     text:             parent.text
@@ -123,6 +123,41 @@ ApplicationWindow {
                     Behavior on color { ColorAnimation { duration: 80 } }
                 }
             }
+
+            // Séparateur visuel avant Clear
+            MenuSeparator {
+                contentItem: Rectangle {
+                    implicitHeight: 1
+                    color: main.line
+                }
+            }
+
+
+            MenuItem {
+                text: "Exit"
+                icon.name: "application-exit"
+                onTriggered: {
+                    Qt.quit()
+                }
+
+                contentItem: Text {
+                    text:             parent.text
+                    font.pixelSize:   13
+                    color:            parent.highlighted ? main.txt : main.txtSoft
+                    leftPadding:      parent.indicator ? parent.indicator.width : 0
+                    verticalAlignment: Text.AlignVCenter
+                    Behavior on color { ColorAnimation { duration: 80 } }
+                }
+
+                background: Rectangle {
+                    implicitHeight: 40
+                    radius:  6
+                    color:   parent.highlighted ? main.panelHi : "transparent"
+                    Behavior on color { ColorAnimation { duration: 80 } }
+                }
+            }
+
+
         }
 
         // ── QUEUE ─────────────────────────────────────────────────
@@ -194,8 +229,20 @@ ApplicationWindow {
             MenuItem {
                 text: "Clear"
                 icon.name: "edit-clear"
-                contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.txt : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
-                background: Rectangle { implicitHeight: 40; radius: 6; color: parent.highlighted ? main.panelHi : "transparent"; Behavior on color { ColorAnimation { duration: 80 } } }
+                contentItem: Text {
+                    text: parent.text;
+                    font.pixelSize: 13;
+                    color: parent.highlighted ? main.txt : main.txtSoft;
+                    leftPadding: parent.indicator ? parent.indicator.width : 0;
+                    verticalAlignment: Text.AlignVCenter;
+                    Behavior on color { ColorAnimation { duration: 80 } }
+                }
+                background: Rectangle {
+
+                    implicitHeight: 40; radius: 6;
+                    color: parent.highlighted ? main.panelHi : "transparent";
+                    Behavior on color { ColorAnimation { duration: 80 } }
+                }
             }
         }
 
