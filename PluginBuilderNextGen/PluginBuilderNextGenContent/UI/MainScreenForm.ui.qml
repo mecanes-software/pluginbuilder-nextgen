@@ -31,7 +31,6 @@ Item {
     signal primaryActionRequested
     // "Add to queue" OU "Save changes"
     signal buildNowRequested
-    signal clearLogRequested
     signal newJobRequested
 
     // ── Compteurs sidebar ──────────────────────────────────────────

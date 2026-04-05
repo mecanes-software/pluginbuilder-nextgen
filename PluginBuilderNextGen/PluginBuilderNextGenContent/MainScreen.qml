@@ -240,18 +240,6 @@ MainScreenForm {
         }
     }
 
-    // ── Build Now ─────────────────────────────────────────────────
-    onBuildNowRequested: {
-        console.log("Build now:", pluginName, pluginVersion)
-        // sera relié à buildQueue.buildNow(...) côté C++
-    }
-
-    // ── Clear log ─────────────────────────────────────────────────
-    onClearLogRequested: {
-        console.log("Clear log requested")
-        // sera relié à buildRunner.clearLog() côté C++
-    }
-
     // ── New Job ───────────────────────────────────────────────────
     onNewJobRequested: {
         currentJobIndex   = -1
