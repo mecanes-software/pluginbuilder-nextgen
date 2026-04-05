@@ -89,6 +89,9 @@ MainScreenForm {
 
                 currentJobIndex = -1
 
+                updateDisplayJob(idx)
+                refreshCounts()
+
             } else {
                 // ── Ajouter un nouveau job ────────────────────────────
                 pluginsInfo.append({
@@ -140,6 +143,8 @@ MainScreenForm {
 
     // ── Clic sur un job → population du formulaire ─────────────────
     onCurrentJobIndexChanged: {
+        updateDisplayJob(currentJobIndex)
+
         if (currentJobIndex < 0) return
         var job = pluginsInfo.get(currentJobIndex)
         pluginName          = job.jName
@@ -294,5 +299,31 @@ MainScreenForm {
         countQueued   = q
         countFailed   = f
         countDone     = d
+    }
+
+    // ── Met à jour toutes les display* depuis un index ─────────────
+    function updateDisplayJob(idx) {
+        if (idx < 0 || idx >= pluginsInfo.count) {
+            displayJobName         = ""
+            displayJobStatus       = ""
+            displayJobProgress     = 0
+            displayJobMessage      = ""
+            displayJobVersion      = ""
+            displayJobBuildProfile = ""
+            displayJobPriority     = ""
+            displayJobUEVersions   = ""
+            displayJobPlatforms    = ""
+            return
+        }
+        var j = pluginsInfo.get(idx)
+        displayJobName         = j.jName
+        displayJobStatus       = j.jStatus
+        displayJobProgress     = j.jProg
+        displayJobMessage      = j.jMsg
+        displayJobVersion      = j.jVersion
+        displayJobBuildProfile = j.jBuildProfile
+        displayJobPriority     = j.jPriority
+        displayJobUEVersions   = j.jUEVersions
+        displayJobPlatforms    = j.jPlatforms
     }
 }

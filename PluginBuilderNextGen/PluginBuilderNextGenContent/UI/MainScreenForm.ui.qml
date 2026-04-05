@@ -40,6 +40,30 @@ Item {
     property int countFailed: 0
     property int countDone: 0
 
+    // ── Données du job affiché (alimentées par MainScreen.qml) ────
+    property string displayJobName: ""
+    property string displayJobStatus: ""
+    property int displayJobProgress: 0
+    property string displayJobMessage: ""
+    property string displayJobVersion: ""
+    property string displayJobBuildProfile: ""
+    property string displayJobPriority: ""
+    property string displayJobUEVersions: ""
+    property string displayJobPlatforms: ""
+
+    // ── Couleurs calculées depuis displayJobStatus ─────────────────
+    readonly property color displayStatusColor: displayJobStatus === "building" ? accent : displayJobStatus === "done" ? green : displayJobStatus === "failed" ? red : txtDim
+
+    readonly property color displayStatusColorSoft: displayJobStatus === "building" ? accentSoft : displayJobStatus === "done" ? greenSoft : displayJobStatus === "failed" ? redSoft : Qt.rgba(1, 1, 1, 0.05)
+
+    readonly property color displayProgressBarColor: displayJobStatus === "failed" ? red : displayJobStatus === "done" ? green : accent
+
+    readonly property string displayStatusLabel: displayJobStatus === "building" ? "Building" : displayJobStatus === "done" ? "Done" : displayJobStatus === "failed" ? "Failed" : "Queued"
+
+    readonly property color displayPriorityColor: displayJobPriority === "Urgent" ? red : displayJobPriority === "High" ? amber : txtSoft
+
+    readonly property color displayPriorityColorSoft: displayJobPriority === "Urgent" ? redSoft : displayJobPriority === "High" ? amberSoft : panelSoft
+
     property alias actionButtons: actionCenterButtons
     property alias buildLog: buildLogPanel
 
@@ -77,6 +101,14 @@ Item {
         }
         ListElement {
             ver: "5.5"
+            versionChecked: false
+        }
+        ListElement {
+            ver: "5.6"
+            versionChecked: false
+        }
+        ListElement {
+            ver: "5.7"
             versionChecked: false
         }
     }
@@ -133,103 +165,102 @@ Item {
 
     property bool sidebarOpen: false
 
-    property ListModel pluginsInfo: ListModel {
-        // EOSAuth (building — read only, valeurs d'exemple)
-        ListElement {
-            jName: "EOSAuth"
-            jMeta: "UE 5.3 · Win64"
-            jStatus: "building"
-            jProg: 62
-            jMsg: "Compiling and packaging"
-            jVersion: "1.0"
-            jBuildProfile: "Production"
-            jPriority: "Normal"
-            jPluginPath: "C:/Projects/EOSAuth/EOSAuth.uplugin"
-            jDistPath: "C:/Builds/Output"
-            jUEVersions: "5.3"
-            jPlatforms: "Win64"
-            jOptFAB: true
-            jOptZIP: true
-            jOptCleanInter: true
-            jOptCleanBin: false
-            jOptValidation: true
-        }
-        ListElement {
-            jName: "SteamBridge"
-            jMeta: "UE 5.2 · Linux"
-            jStatus: "queued"
-            jProg: 0
-            jMsg: "Waiting for worker"
-            jVersion: "0.2"
-            jBuildProfile: "Debug"
-            jPriority: "High"
-            jPluginPath: "C:/Projects/SteamBridge/SteamBridge.uplugin"
-            jDistPath: "C:/Builds/Output"
-            jUEVersions: "5.2"
-            jPlatforms: "Linux"
-            jOptFAB: true
-            jOptZIP: true
-            jOptCleanInter: true
-            jOptCleanBin: false
-            jOptValidation: true
-        }
-        ListElement {
-            jName: "Achievements"
-            jMeta: "UE 5.4 · Mac"
-            jStatus: "building"
-            jProg: 31
-            jMsg: "Compiling and packaging"
-            jVersion: "0.4"
-            jBuildProfile: "Production"
-            jPriority: "Urgent"
-            jPluginPath: "C:/Projects/Achievements/Achievements.uplugin"
-            jDistPath: "C:/Builds/Output"
-            jUEVersions: "5.4"
-            jPlatforms: "Mac"
-            jOptFAB: true
-            jOptZIP: true
-            jOptCleanInter: true
-            jOptCleanBin: false
-            jOptValidation: true
-        }
-        ListElement {
-            jName: "Matchmaking"
-            jMeta: "UE 5.3 · Win64"
-            jStatus: "failed"
-            jProg: 74
-            jMsg: "Error in packaging phase"
-            jVersion: "1.3"
-            jBuildProfile: "Production"
-            jPriority: "High"
-            jPluginPath: "C:/Projects/Matchmaking/Matchmaking.uplugin"
-            jDistPath: "C:/Builds/Output"
-            jUEVersions: "5.3"
-            jPlatforms: "Win64"
-            jOptFAB: true
-            jOptZIP: true
-            jOptCleanInter: true
-            jOptCleanBin: false
-            jOptValidation: true
-        }
-        ListElement {
-            jName: "CoreSDK"
-            jMeta: "UE 5.1 · Win64"
-            jStatus: "done"
-            jProg: 100
-            jMsg: "Artifacts exported successfully"
-            jVersion: "1.5"
-            jBuildProfile: "Production"
-            jPriority: "Normal"
-            jPluginPath: "C:/Projects/CoreSDK/CoreSDK.uplugin"
-            jDistPath: "C:/Builds/Output"
-            jUEVersions: "5.1"
-            jPlatforms: "Win64"
-            jOptFAB: true
-            jOptZIP: true
-            jOptCleanInter: true
-            jOptCleanBin: false
-            jOptValidation: true
-        }
+    property ListModel pluginsInfo: ListModel {// // EOSAuth (building — read only, valeurs d'exemple)
+        // ListElement {
+        //     jName: "EOSAuth"
+        //     jMeta: "UE 5.3 · Win64"
+        //     jStatus: "building"
+        //     jProg: 62
+        //     jMsg: "Compiling and packaging"
+        //     jVersion: "1.0"
+        //     jBuildProfile: "Production"
+        //     jPriority: "Normal"
+        //     jPluginPath: "C:/Projects/EOSAuth/EOSAuth.uplugin"
+        //     jDistPath: "C:/Builds/Output"
+        //     jUEVersions: "5.3"
+        //     jPlatforms: "Win64"
+        //     jOptFAB: true
+        //     jOptZIP: true
+        //     jOptCleanInter: true
+        //     jOptCleanBin: false
+        //     jOptValidation: true
+        // }
+        // ListElement {
+        //     jName: "SteamBridge"
+        //     jMeta: "UE 5.2 · Linux"
+        //     jStatus: "queued"
+        //     jProg: 0
+        //     jMsg: "Waiting for worker"
+        //     jVersion: "0.2"
+        //     jBuildProfile: "Debug"
+        //     jPriority: "High"
+        //     jPluginPath: "C:/Projects/SteamBridge/SteamBridge.uplugin"
+        //     jDistPath: "C:/Builds/Output"
+        //     jUEVersions: "5.2"
+        //     jPlatforms: "Linux"
+        //     jOptFAB: true
+        //     jOptZIP: true
+        //     jOptCleanInter: true
+        //     jOptCleanBin: false
+        //     jOptValidation: true
+        // }
+        // ListElement {
+        //     jName: "Achievements"
+        //     jMeta: "UE 5.4 · Mac"
+        //     jStatus: "building"
+        //     jProg: 31
+        //     jMsg: "Compiling and packaging"
+        //     jVersion: "0.4"
+        //     jBuildProfile: "Production"
+        //     jPriority: "Urgent"
+        //     jPluginPath: "C:/Projects/Achievements/Achievements.uplugin"
+        //     jDistPath: "C:/Builds/Output"
+        //     jUEVersions: "5.4"
+        //     jPlatforms: "Mac"
+        //     jOptFAB: true
+        //     jOptZIP: true
+        //     jOptCleanInter: true
+        //     jOptCleanBin: false
+        //     jOptValidation: true
+        // }
+        // ListElement {
+        //     jName: "Matchmaking"
+        //     jMeta: "UE 5.3 · Win64"
+        //     jStatus: "failed"
+        //     jProg: 74
+        //     jMsg: "Error in packaging phase"
+        //     jVersion: "1.3"
+        //     jBuildProfile: "Production"
+        //     jPriority: "High"
+        //     jPluginPath: "C:/Projects/Matchmaking/Matchmaking.uplugin"
+        //     jDistPath: "C:/Builds/Output"
+        //     jUEVersions: "5.3"
+        //     jPlatforms: "Win64"
+        //     jOptFAB: true
+        //     jOptZIP: true
+        //     jOptCleanInter: true
+        //     jOptCleanBin: false
+        //     jOptValidation: true
+        // }
+        // ListElement {
+        //     jName: "CoreSDK"
+        //     jMeta: "UE 5.1 · Win64"
+        //     jStatus: "done"
+        //     jProg: 100
+        //     jMsg: "Artifacts exported successfully"
+        //     jVersion: "1.5"
+        //     jBuildProfile: "Production"
+        //     jPriority: "Normal"
+        //     jPluginPath: "C:/Projects/CoreSDK/CoreSDK.uplugin"
+        //     jDistPath: "C:/Builds/Output"
+        //     jUEVersions: "5.1"
+        //     jPlatforms: "Win64"
+        //     jOptFAB: true
+        //     jOptZIP: true
+        //     jOptCleanInter: true
+        //     jOptCleanBin: false
+        //     jOptValidation: true
+        // }
     }
 
     // COLOR
@@ -746,98 +777,599 @@ Item {
                             }
                         }
 
-                        // ── STAT CARDS ──────────────────────────────
+                        // ── STAT CARDS ──────────────────────────────────────────────
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 12
 
+                            // ════════════════════════════════════════════════════════
+                            // CARD 1 — Statut job / Queue globale
+                            // ════════════════════════════════════════════════════════
                             Rectangle {
                                 Layout.fillWidth: true
-                                height: statW.implicitHeight + 28
+                                implicitHeight: c1Inner.implicitHeight + 28
                                 radius: 16
                                 color: root.panel
-                                border.color: root.line
                                 border.width: 1
+                                border.color: root.viewingJob ? Qt.rgba(
+                                                                    root.displayStatusColor.r,
+                                                                    root.displayStatusColor.g,
+                                                                    root.displayStatusColor.b,
+                                                                    0.4) : root.line
+
+                                Behavior on border.color {
+                                    ColorAnimation {
+                                        duration: 200
+                                    }
+                                }
+
                                 ColumnLayout {
-                                    id: statW
-                                    anchors.fill: parent
+                                    id: c1Inner
+                                    anchors.top: parent.top // ← aligne en haut
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
                                     anchors.margins: 14
-                                    spacing: 4
+                                    spacing: 6
+
+                                    // ── Titre ───────────────────────────────────────
                                     Label {
-                                        text: "Workers"
+                                        text: root.viewingJob ? root.displayJobName : "Queue"
                                         font.pixelSize: 11
-                                        color: root.txtDim
+                                        font.bold: root.viewingJob
+                                        color: root.viewingJob ? root.displayStatusColor : root.txtDim
                                     }
-                                    Label {
-                                        text: "4 parallel builds"
-                                        font.pixelSize: 20
-                                        font.bold: true
-                                        color: root.txt
+
+                                    // ── Valeur principale ────────────────────────────
+                                    RowLayout {
+                                        spacing: 10
+
+                                        Label {
+                                            text: root.viewingJob ? root.displayStatusLabel : pluginsInfo.count === 0 ? "Empty" : pluginsInfo.count === 1 ? "1 job" : pluginsInfo.count + " jobs"
+                                            font.pixelSize: 20
+                                            font.bold: true
+                                            color: root.viewingJob ? root.displayStatusColor : root.txt
+                                            Behavior on color {
+                                                ColorAnimation {
+                                                    duration: 200
+                                                }
+                                            }
+                                        }
+
+                                        // Dot animé si building
+                                        Rectangle {
+                                            visible: root.viewingJob ? root.displayJobStatus === "building" : root.countBuilding > 0
+                                            width: 8
+                                            height: 8
+                                            radius: 4
+                                            color: root.green
+                                            Layout.alignment: Qt.AlignVCenter
+                                            SequentialAnimation on opacity {
+                                                running: parent.visible
+                                                loops: Animation.Infinite
+                                                NumberAnimation {
+                                                    to: 0.15
+                                                    duration: 750
+                                                }
+                                                NumberAnimation {
+                                                    to: 1.0
+                                                    duration: 750
+                                                }
+                                            }
+                                        }
                                     }
-                                    Label {
-                                        text: "Multi-plugin orchestration"
-                                        font.pixelSize: 11
-                                        color: root.txtSoft
+
+                                    // ── Progress bar (mode job) ──────────────────────
+                                    Rectangle {
+                                        visible: root.viewingJob
+                                        Layout.fillWidth: true
+                                        height: 6
+                                        radius: 3
+                                        color: root.bgSoft
+
+                                        Rectangle {
+                                            width: parent.width * (root.displayJobProgress / 100)
+                                            height: parent.height
+                                            radius: 3
+                                            color: root.displayProgressBarColor
+                                            Behavior on width {
+                                                NumberAnimation {
+                                                    duration: 350
+                                                    easing.type: Easing.OutCubic
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // ── Message / % (mode job) ───────────────────────
+                                    RowLayout {
+                                        visible: root.viewingJob
+                                        Layout.fillWidth: true
+                                        spacing: 6
+                                        Label {
+                                            text: root.displayJobMessage
+                                            font.pixelSize: 10
+                                            color: root.txtSoft
+                                            Layout.fillWidth: true
+                                            elide: Text.ElideRight
+                                        }
+                                        Label {
+                                            text: root.displayJobProgress + "%"
+                                            font.pixelSize: 10
+                                            font.bold: true
+                                            color: root.txtSoft
+                                        }
+                                    }
+
+                                    // ── Pills globales (mode queue) ──────────────────
+                                    Flow {
+                                        visible: !root.viewingJob
+                                        Layout.fillWidth: true
+                                        spacing: 5
+
+                                        Rectangle {
+                                            visible: root.countBuilding > 0
+                                            height: 20
+                                            radius: 10
+                                            width: p1Lbl.implicitWidth + 14
+                                            color: root.greenSoft
+                                            Label {
+                                                id: p1Lbl
+                                                anchors.centerIn: parent
+                                                text: root.countBuilding + " building"
+                                                font.pixelSize: 9
+                                                font.bold: true
+                                                color: root.green
+                                            }
+                                        }
+                                        Rectangle {
+                                            visible: root.countQueued > 0
+                                            height: 20
+                                            radius: 10
+                                            width: p2Lbl.implicitWidth + 14
+                                            color: Qt.rgba(1, 1, 1, 0.05)
+                                            Label {
+                                                id: p2Lbl
+                                                anchors.centerIn: parent
+                                                text: root.countQueued + " queued"
+                                                font.pixelSize: 9
+                                                font.bold: true
+                                                color: root.txtSoft
+                                            }
+                                        }
+                                        Rectangle {
+                                            visible: root.countDone > 0
+                                            height: 20
+                                            radius: 10
+                                            width: p3Lbl.implicitWidth + 14
+                                            color: root.accentSoft
+                                            Label {
+                                                id: p3Lbl
+                                                anchors.centerIn: parent
+                                                text: root.countDone + " done"
+                                                font.pixelSize: 9
+                                                font.bold: true
+                                                color: root.accent
+                                            }
+                                        }
+                                        Rectangle {
+                                            visible: root.countFailed > 0
+                                            height: 20
+                                            radius: 10
+                                            width: p4Lbl.implicitWidth + 14
+                                            color: root.redSoft
+                                            Label {
+                                                id: p4Lbl
+                                                anchors.centerIn: parent
+                                                text: root.countFailed + " failed"
+                                                font.pixelSize: 9
+                                                font.bold: true
+                                                color: root.red
+                                            }
+                                        }
+                                        Label {
+                                            visible: pluginsInfo.count === 0
+                                            text: "Add your first job below"
+                                            font.pixelSize: 10
+                                            color: root.txtHint
+                                        }
                                     }
                                 }
                             }
+
+                            // ════════════════════════════════════════════════════════
+                            // CARD 2 — Targets job / Taux de succès global
+                            // ════════════════════════════════════════════════════════
                             Rectangle {
                                 Layout.fillWidth: true
-                                height: statO.implicitHeight + 28
+                                implicitHeight: c2Inner.implicitHeight + 28
                                 radius: 16
                                 color: root.panel
                                 border.color: root.line
                                 border.width: 1
+
                                 ColumnLayout {
-                                    id: statO
-                                    anchors.fill: parent
+                                    id: c2Inner
+                                    anchors.top: parent.top // ← aligne en haut
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
                                     anchors.margins: 14
-                                    spacing: 4
+                                    spacing: 6
+
+                                    // ── Titre ───────────────────────────────────────
                                     Label {
-                                        text: "Output"
+                                        text: root.viewingJob ? "Targets" : "Success rate"
                                         font.pixelSize: 11
                                         color: root.txtDim
                                     }
-                                    Label {
-                                        text: "3 artifacts ready"
-                                        font.pixelSize: 20
-                                        font.bold: true
-                                        color: root.txt
+
+                                    // ── Mode job : version + platform + profile ──────
+                                    ColumnLayout {
+                                        visible: root.viewingJob
+                                        spacing: 8
+
+                                        // UE Versions
+                                        RowLayout {
+                                            spacing: 8
+                                            Rectangle {
+                                                width: 26
+                                                height: 18
+                                                radius: 5
+                                                color: root.accentSoft
+                                                Label {
+                                                    anchors.centerIn: parent
+                                                    text: "UE"
+                                                    font.pixelSize: 9
+                                                    font.bold: true
+                                                    color: root.accent
+                                                    font.family: "Courier New"
+                                                }
+                                            }
+                                            Label {
+                                                text: jobListView.currentItem ? jobListView.currentItem.jobUEVersions : "—"
+                                                font.pixelSize: 13
+                                                font.bold: true
+                                                color: root.txt
+                                                font.family: "Courier New"
+                                            }
+                                        }
+
+                                        // Platforms
+                                        RowLayout {
+                                            spacing: 8
+                                            Rectangle {
+                                                width: 26
+                                                height: 18
+                                                radius: 5
+                                                color: root.panelSoft
+                                                Label {
+                                                    anchors.centerIn: parent
+                                                    text: "—"
+                                                    font.pixelSize: 9
+                                                    font.bold: true
+                                                    color: root.txtSoft
+                                                    font.family: "Courier New"
+                                                }
+                                            }
+                                            Label {
+                                                text: jobListView.currentItem ? jobListView.currentItem.jobPlatforms : "—"
+                                                font.pixelSize: 13
+                                                font.bold: true
+                                                color: root.txt
+                                                font.family: "Courier New"
+                                            }
+                                        }
+
+                                        // Build profile + Priority
+                                        ColumnLayout {
+                                            spacing: 6
+
+                                            // Build profile
+                                            RowLayout {
+                                                spacing: 8
+                                                Rectangle {
+                                                    width: 26
+                                                    height: 18
+                                                    radius: 5
+                                                    color: root.panelSoft
+                                                    Label {
+                                                        anchors.centerIn: parent
+                                                        text: "—"
+                                                        font.pixelSize: 9
+                                                        font.bold: true
+                                                        color: root.txtDim
+                                                        font.family: "Courier New"
+                                                    }
+                                                }
+                                                Label {
+                                                    text: jobListView.currentItem ? jobListView.currentItem.jobBuildProfile : "—"
+                                                    font.pixelSize: 13
+                                                    font.bold: true
+                                                    color: root.txt
+                                                    font.family: "Courier New"
+                                                }
+                                            }
+
+                                            // Priority
+                                            RowLayout {
+                                                spacing: 8
+                                                Rectangle {
+                                                    width: 26
+                                                    height: 18
+                                                    radius: 5
+                                                    color: root.displayPriorityColorSoft
+                                                    Behavior on color {
+                                                        ColorAnimation {
+                                                            duration: 150
+                                                        }
+                                                    }
+                                                    Label {
+                                                        anchors.centerIn: parent
+                                                        text: "PX"
+                                                        font.pixelSize: 9
+                                                        font.bold: true
+                                                        font.family: "Courier New"
+                                                        color: root.displayPriorityColor
+                                                        Behavior on color {
+                                                            ColorAnimation {
+                                                                duration: 150
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                Label {
+                                                    text: root.displayJobPriority
+                                                          !== "" ? root.displayJobPriority : "—"
+                                                    font.pixelSize: 13
+                                                    font.bold: true
+                                                    font.family: "Courier New"
+                                                    color: jobListView.currentItem ? (jobListView.currentItem.jobPriority === "Urgent" ? root.red : jobListView.currentItem.jobPriority === "High" ? root.amber : root.txt) : root.txt
+                                                    Behavior on color {
+                                                        ColorAnimation {
+                                                            duration: 150
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
-                                    Label {
-                                        text: "ZIP + FAB + clean export"
-                                        font.pixelSize: 11
-                                        color: root.txtSoft
+
+                                    // ── Mode global : taux de succès ─────────────────
+                                    ColumnLayout {
+                                        visible: !root.viewingJob
+                                        spacing: 6
+
+                                        Label {
+                                            text: (root.countDone + root.countFailed)
+                                                  > 0 ? Math.round(
+                                                            root.countDone / (root.countDone + root.countFailed) * 100) + "%" : "—"
+                                            font.pixelSize: 20
+                                            font.bold: true
+                                            color: root.countFailed
+                                                   > 0 ? root.amber : root.countDone
+                                                         > 0 ? root.green : root.txtDim
+                                        }
+
+                                        Rectangle {
+                                            Layout.fillWidth: true
+                                            height: 5
+                                            radius: 3
+                                            color: root.bgSoft
+                                            Rectangle {
+                                                width: (root.countDone + root.countFailed) > 0 ? parent.width * root.countDone / (root.countDone + root.countFailed) : 0
+                                                height: parent.height
+                                                radius: 3
+                                                color: root.countFailed
+                                                       > 0 ? root.amber : root.green
+                                                Behavior on width {
+                                                    NumberAnimation {
+                                                        duration: 400
+                                                        easing.type: Easing.OutCubic
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        Label {
+                                            text: (root.countDone + root.countFailed)
+                                                  === 0 ? "No builds completed yet" : root.countDone
+                                                          + " succeeded  ·  "
+                                                          + root.countFailed + " failed"
+                                            font.pixelSize: 10
+                                            color: root.txtSoft
+                                        }
                                     }
                                 }
                             }
+
+                            // ════════════════════════════════════════════════════════
+                            // CARD 3 — Packaging (synced avec le job ou le form)
+                            // ════════════════════════════════════════════════════════
                             Rectangle {
                                 Layout.fillWidth: true
-                                height: statQ.implicitHeight + 28
+                                implicitHeight: c3Inner.implicitHeight + 28
                                 radius: 16
                                 color: root.panel
                                 border.color: root.line
                                 border.width: 1
+
                                 ColumnLayout {
-                                    id: statQ
-                                    anchors.fill: parent
+                                    id: c3Inner
+                                    anchors.top: parent.top // ← aligne en haut
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
                                     anchors.margins: 14
-                                    spacing: 4
-                                    Label {
-                                        text: "Quality"
-                                        font.pixelSize: 11
-                                        color: root.txtDim
+                                    spacing: 6
+
+                                    // ── Titre ───────────────────────────────────────
+                                    RowLayout {
+                                        spacing: 6
+                                        Label {
+                                            text: "Packaging"
+                                            font.pixelSize: 11
+                                            color: root.txtDim
+                                        }
+                                        Label {
+                                            text: root.viewingJob
+                                                  && root.displayJobVersion
+                                                  !== "" ? "· " + root.displayJobVersion : ""
+                                            font.pixelSize: 11
+                                            color: root.txtHint
+                                            visible: root.viewingJob
+                                                     && jobListView.currentItem !== null
+                                        }
                                     }
+
+                                    // ── Compte actifs ────────────────────────────────
                                     Label {
-                                        text: "Checks enabled"
+                                        text: (root.optFAB ? 1 : 0) + (root.optZIP ? 1 : 0)
+                                              + (root.optCleanInter ? 1 : 0)
+                                              + (root.optCleanBin ? 1 : 0)
+                                              + (root.optValidation ? 1 : 0) + " / 5 active"
                                         font.pixelSize: 20
                                         font.bold: true
                                         color: root.txt
                                     }
-                                    Label {
-                                        text: "Validation before export"
-                                        font.pixelSize: 11
-                                        color: root.txtSoft
+
+                                    // ── 5 chips ─────────────────────────────────────
+                                    Flow {
+                                        Layout.fillWidth: true
+                                        spacing: 5
+
+                                        Rectangle {
+                                            height: 20
+                                            radius: 10
+                                            width: cFAB.implicitWidth + 14
+                                            color: root.optFAB ? root.accentSoft : Qt.rgba(
+                                                                     1,
+                                                                     1, 1, 0.04)
+                                            Behavior on color {
+                                                ColorAnimation {
+                                                    duration: 150
+                                                }
+                                            }
+                                            Label {
+                                                id: cFAB
+                                                anchors.centerIn: parent
+                                                text: "FAB"
+                                                font.pixelSize: 9
+                                                font.bold: true
+                                                color: root.optFAB ? root.accent : root.txtHint
+                                                Behavior on color {
+                                                    ColorAnimation {
+                                                        duration: 150
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        Rectangle {
+                                            height: 20
+                                            radius: 10
+                                            width: cZIP.implicitWidth + 14
+                                            color: root.optZIP ? root.accentSoft : Qt.rgba(
+                                                                     1,
+                                                                     1, 1, 0.04)
+                                            Behavior on color {
+                                                ColorAnimation {
+                                                    duration: 150
+                                                }
+                                            }
+                                            Label {
+                                                id: cZIP
+                                                anchors.centerIn: parent
+                                                text: "ZIP"
+                                                font.pixelSize: 9
+                                                font.bold: true
+                                                color: root.optZIP ? root.accent : root.txtHint
+                                                Behavior on color {
+                                                    ColorAnimation {
+                                                        duration: 150
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        Rectangle {
+                                            height: 20
+                                            radius: 10
+                                            width: cCI.implicitWidth + 14
+                                            color: root.optCleanInter ? root.greenSoft : Qt.rgba(
+                                                                            1,
+                                                                            1,
+                                                                            1,
+                                                                            0.04)
+                                            Behavior on color {
+                                                ColorAnimation {
+                                                    duration: 150
+                                                }
+                                            }
+                                            Label {
+                                                id: cCI
+                                                anchors.centerIn: parent
+                                                text: "Clean Inter."
+                                                font.pixelSize: 9
+                                                font.bold: true
+                                                color: root.optCleanInter ? root.green : root.txtHint
+                                                Behavior on color {
+                                                    ColorAnimation {
+                                                        duration: 150
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        Rectangle {
+                                            height: 20
+                                            radius: 10
+                                            width: cCB.implicitWidth + 14
+                                            color: root.optCleanBin ? root.greenSoft : Qt.rgba(
+                                                                          1, 1,
+                                                                          1,
+                                                                          0.04)
+                                            Behavior on color {
+                                                ColorAnimation {
+                                                    duration: 150
+                                                }
+                                            }
+                                            Label {
+                                                id: cCB
+                                                anchors.centerIn: parent
+                                                text: "Clean Bin."
+                                                font.pixelSize: 9
+                                                font.bold: true
+                                                color: root.optCleanBin ? root.green : root.txtHint
+                                                Behavior on color {
+                                                    ColorAnimation {
+                                                        duration: 150
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        Rectangle {
+                                            height: 20
+                                            radius: 10
+                                            width: cVal.implicitWidth + 14
+                                            color: root.optValidation ? root.amberSoft : Qt.rgba(
+                                                                            1,
+                                                                            1,
+                                                                            1,
+                                                                            0.04)
+                                            Behavior on color {
+                                                ColorAnimation {
+                                                    duration: 150
+                                                }
+                                            }
+                                            Label {
+                                                id: cVal
+                                                anchors.centerIn: parent
+                                                text: "Validate"
+                                                font.pixelSize: 9
+                                                font.bold: true
+                                                color: root.optValidation ? root.amber : root.txtHint
+                                                Behavior on color {
+                                                    ColorAnimation {
+                                                        duration: 150
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
