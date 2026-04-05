@@ -8,6 +8,10 @@
         <file>PluginBuilderNextGenContent/App.qml</file>
         <file>PluginBuilderNextGenContent/MainScreen.qml</file>
         <file>PluginBuilderNextGenContent/UI/Components/BuildJobCardForm.qml</file>
+        <file>PluginBuilderNextGenContent/UI/Components/subcomponent/ActionCenterButtons.qml</file>
+        <file>PluginBuilderNextGenContent/UI/Components/subcomponent/BuildLogPanel.qml</file>
+        <file>PluginBuilderNextGenContent/UI/Components/subcomponent/PlatformChips.qml</file>
+        <file>PluginBuilderNextGenContent/UI/Components/subcomponent/UEVersionChips.qml</file>
         <file>PluginBuilderNextGenContent/UI/MainScreenForm.ui.qml</file>
         <file>qtquickcontrols2.conf</file>
     </qresource>

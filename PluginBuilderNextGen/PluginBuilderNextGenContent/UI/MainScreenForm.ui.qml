@@ -20,46 +20,139 @@ import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
 import "Components"
+import "Components/subcomponent"
 
 Item {
     id: root
     width: 1600
     height: 960
 
-    // ── Aliases vers MainScreen.qml ────────────────────────────────
+    // ── Signaux ────────────────────────────────────────────────────
+    signal primaryActionRequested
+    // "Add to queue" OU "Save changes"
+    signal buildNowRequested
+    signal clearLogRequested
+    signal newJobRequested
+
+    // ── Compteurs sidebar ──────────────────────────────────────────
+    property int countBuilding: 0
+    property int countQueued: 0
+    property int countFailed: 0
+    property int countDone: 0
+
+    property alias actionButtons: actionCenterButtons
+    property alias buildLog: buildLogPanel
+
+    // ── États de navigation ────────────────────────────────────────
+    readonly property bool viewingJob: jobListView.currentIndex !== -1
+    readonly property bool viewingEditable: viewingJob
+                                            && jobListView.currentItem !== null
+                                            && jobListView.currentItem.jobStatus === "queued"
+    readonly property bool viewingReadOnly: viewingJob && !viewingEditable
+
+    // ── Validation ─────────────────────────────────────────────────
+    // (la vérif "au moins une version UE" se fait dans MainScreen.qml)
+    readonly property bool formValid: pluginFilePath.text !== ""
+
+    // ── Index en attente de suppression ───────────────────────────
+    property int pendingDeleteIndex: -1
+
+    // ── Modèle UE versions ─────────────────────────────────────────
+    property ListModel ueVersions: ListModel {
+        ListElement {
+            ver: "5.1"
+            versionChecked: false
+        }
+        ListElement {
+            ver: "5.2"
+            versionChecked: false
+        }
+        ListElement {
+            ver: "5.3"
+            versionChecked: true
+        }
+        ListElement {
+            ver: "5.4"
+            versionChecked: true
+        }
+        ListElement {
+            ver: "5.5"
+            versionChecked: false
+        }
+    }
+
+    property ListModel platforms: ListModel {
+        ListElement {
+            plat: "Win64"
+            platChecked: true
+        }
+        ListElement {
+            plat: "Linux"
+            platChecked: true
+        }
+        ListElement {
+            plat: "Mac"
+            platChecked: false
+        }
+        ListElement {
+            plat: "Android"
+            platChecked: false
+        }
+        ListElement {
+            plat: "iOS"
+            platChecked: false
+        }
+    }
+
+    // ── Aliases paths / browse buttons ─────────────────────────────
     property alias browseBtnPluginPath: browseBtnPluginPath
     property alias pluginFilePath: pluginFilePath
     property alias browseBtnPluginDistPath: browseBtnPluginDistPath
     property alias pluginDistPath: pluginDistPath
+
+    // ── Aliases metadata ───────────────────────────────────────────
+    property alias pluginName: nameInput.text
+    property alias pluginVersion: versionInput.text
+    property alias buildProfileIndex: buildProfileBox.currentIndex
+    property alias priorityIndex: priorityBox.currentIndex
+
+    // ── Aliases packaging ──────────────────────────────────────────
+    property alias optFAB: opt1.checked
+    property alias optZIP: opt2.checked
+    property alias optCleanInter: opt3.checked
+    property alias optCleanBin: opt4.checked
+    property alias optValidation: opt5.checked
+
+    // ── Alias navigation ───────────────────────────────────────────
+    property alias currentJobIndex: jobListView.currentIndex
 
     // ── Breakpoints ────────────────────────────────────────────────
     readonly property bool wide: width >= 1450
     readonly property bool medium: width >= 1100
     readonly property bool compact: width < 1100
 
-    // ── Sidebar toggle (compact) ───────────────────────────────────
     property bool sidebarOpen: false
 
-    // En haut de MainScreen.qml, dans le root
-    readonly property bool viewingJob: jobListView.currentIndex !== -1
-
-    // Données du job affiché en lecture seule
-    property string viewJobName: ""
-    property string viewJobMeta: ""
-    property string viewJobStatus: ""
-    property int viewJobProgress: 0
-    property string viewJobMessage: ""
-
     property ListModel pluginsInfo: ListModel {
+        // EOSAuth (building — read only, valeurs d'exemple)
         ListElement {
             jName: "EOSAuth"
             jMeta: "UE 5.3 · Win64"
             jStatus: "building"
             jProg: 62
             jMsg: "Compiling and packaging"
-            jVersion: '1.0'
+            jVersion: "1.0"
             jBuildProfile: "Production"
-            jPriority: 'Normal'
+            jPriority: "Normal"
+            jPluginPath: "C:/Projects/EOSAuth/EOSAuth.uplugin"
+            jDistPath: "C:/Builds/Output"
+            jUEVersions: "5.3"
+            jPlatforms: "Win64"
+            jOptFAB: true
+            jOptZIP: true
+            jOptCleanInter: true
+            jOptCleanBin: false
+            jOptValidation: true
         }
         ListElement {
             jName: "SteamBridge"
@@ -67,9 +160,18 @@ Item {
             jStatus: "queued"
             jProg: 0
             jMsg: "Waiting for worker"
-            jVersion: '0.2'
+            jVersion: "0.2"
             jBuildProfile: "Debug"
-            jPriority: 'High'
+            jPriority: "High"
+            jPluginPath: "C:/Projects/SteamBridge/SteamBridge.uplugin"
+            jDistPath: "C:/Builds/Output"
+            jUEVersions: "5.2"
+            jPlatforms: "Linux"
+            jOptFAB: true
+            jOptZIP: true
+            jOptCleanInter: true
+            jOptCleanBin: false
+            jOptValidation: true
         }
         ListElement {
             jName: "Achievements"
@@ -77,9 +179,18 @@ Item {
             jStatus: "building"
             jProg: 31
             jMsg: "Compiling and packaging"
-            jVersion: '0.4'
+            jVersion: "0.4"
             jBuildProfile: "Production"
-            jPriority: 'Urgent'
+            jPriority: "Urgent"
+            jPluginPath: "C:/Projects/Achievements/Achievements.uplugin"
+            jDistPath: "C:/Builds/Output"
+            jUEVersions: "5.4"
+            jPlatforms: "Mac"
+            jOptFAB: true
+            jOptZIP: true
+            jOptCleanInter: true
+            jOptCleanBin: false
+            jOptValidation: true
         }
         ListElement {
             jName: "Matchmaking"
@@ -87,9 +198,18 @@ Item {
             jStatus: "failed"
             jProg: 74
             jMsg: "Error in packaging phase"
-            jVersion: '1.3'
+            jVersion: "1.3"
             jBuildProfile: "Production"
-            jPriority: 'High'
+            jPriority: "High"
+            jPluginPath: "C:/Projects/Matchmaking/Matchmaking.uplugin"
+            jDistPath: "C:/Builds/Output"
+            jUEVersions: "5.3"
+            jPlatforms: "Win64"
+            jOptFAB: true
+            jOptZIP: true
+            jOptCleanInter: true
+            jOptCleanBin: false
+            jOptValidation: true
         }
         ListElement {
             jName: "CoreSDK"
@@ -97,11 +217,22 @@ Item {
             jStatus: "done"
             jProg: 100
             jMsg: "Artifacts exported successfully"
-            jVersion: '1.5'
+            jVersion: "1.5"
             jBuildProfile: "Production"
-            jPriority: 'Normal'
+            jPriority: "Normal"
+            jPluginPath: "C:/Projects/CoreSDK/CoreSDK.uplugin"
+            jDistPath: "C:/Builds/Output"
+            jUEVersions: "5.1"
+            jPlatforms: "Win64"
+            jOptFAB: true
+            jOptZIP: true
+            jOptCleanInter: true
+            jOptCleanBin: false
+            jOptValidation: true
         }
     }
+
+    // COLOR
 
     // ── Palette ────────────────────────────────────────────────────
     readonly property color bg: "#0d1017"
@@ -180,10 +311,13 @@ Item {
                         id: sbHdrInner
                         anchors.fill: parent
                         anchors.margins: 14
-                        spacing: 10
+                        spacing: 12
 
+                        // ── Titre ───────────────────────────────────────────────
                         RowLayout {
                             spacing: 10
+                            Layout.fillWidth: true
+
                             Rectangle {
                                 width: 36
                                 height: 36
@@ -198,8 +332,10 @@ Item {
                                     color: root.accent
                                 }
                             }
+
                             ColumnLayout {
                                 spacing: 2
+                                Layout.fillWidth: true
                                 Label {
                                     text: "Build Queue"
                                     font.pixelSize: 14
@@ -207,41 +343,115 @@ Item {
                                     color: root.txt
                                 }
                                 Label {
-                                    text: "Monitor running jobs"
+                                    text: pluginsInfo.count === 0 ? "No jobs yet" : pluginsInfo.count === 1 ? "1 job in queue" : pluginsInfo.count + " jobs in queue"
                                     font.pixelSize: 11
                                     color: root.txtDim
                                 }
                             }
                         }
 
-                        RowLayout {
-                            spacing: 8
+                        // ── Séparateur ──────────────────────────────────────────
+                        Rectangle {
+                            visible: pluginsInfo.count > 0
+                            Layout.fillWidth: true
+                            height: 1
+                            color: root.line
+                        }
+
+                        // ── Pills dynamiques ────────────────────────────────────
+                        Flow {
+                            visible: pluginsInfo.count > 0
+                            Layout.fillWidth: true
+                            spacing: 6
+
+                            // Building — dot animé
                             Rectangle {
-                                width: activeLbl.implicitWidth + 18
-                                height: 26
-                                radius: 13
+                                visible: root.countBuilding > 0
+                                height: 24
+                                radius: 12
+                                width: sbBuildRow.implicitWidth + 18
                                 color: root.greenSoft
-                                Label {
-                                    id: activeLbl
+
+                                RowLayout {
+                                    id: sbBuildRow
                                     anchors.centerIn: parent
-                                    text: "2 active"
-                                    font.pixelSize: 11
-                                    font.bold: true
-                                    color: root.green
+                                    spacing: 5
+
+                                    Rectangle {
+                                        width: 6
+                                        height: 6
+                                        radius: 3
+                                        color: root.green
+                                        SequentialAnimation on opacity {
+                                            running: root.countBuilding > 0
+                                            loops: Animation.Infinite
+                                            NumberAnimation {
+                                                to: 0.2
+                                                duration: 750
+                                            }
+                                            NumberAnimation {
+                                                to: 1.0
+                                                duration: 750
+                                            }
+                                        }
+                                    }
+                                    Label {
+                                        text: root.countBuilding + " building"
+                                        font.pixelSize: 10
+                                        font.bold: true
+                                        color: root.green
+                                    }
                                 }
                             }
+
+                            // Queued
                             Rectangle {
-                                width: queuedLbl.implicitWidth + 18
-                                height: 26
-                                radius: 13
+                                visible: root.countQueued > 0
+                                height: 24
+                                radius: 12
+                                width: sbQueuedLbl.implicitWidth + 18
                                 color: Qt.rgba(1, 1, 1, 0.05)
                                 Label {
-                                    id: queuedLbl
+                                    id: sbQueuedLbl
                                     anchors.centerIn: parent
-                                    text: "3 queued"
-                                    font.pixelSize: 11
+                                    text: root.countQueued + " queued"
+                                    font.pixelSize: 10
                                     font.bold: true
                                     color: root.txtSoft
+                                }
+                            }
+
+                            // Done
+                            Rectangle {
+                                visible: root.countDone > 0
+                                height: 24
+                                radius: 12
+                                width: sbDoneLbl.implicitWidth + 18
+                                color: root.accentSoft
+                                Label {
+                                    id: sbDoneLbl
+                                    anchors.centerIn: parent
+                                    text: root.countDone + " done"
+                                    font.pixelSize: 10
+                                    font.bold: true
+                                    color: root.accent
+                                }
+                            }
+
+                            // Failed
+                            Rectangle {
+                                visible: root.countFailed > 0
+                                height: 24
+                                radius: 12
+                                width: sbFailedLbl.implicitWidth + 18
+                                color: root.redSoft
+                                Label {
+                                    id: sbFailedLbl
+                                    anchors.centerIn: parent
+                                    text: root.countFailed + " failed"
+                                    font.pixelSize: 10
+                                    font.bold: true
+                                    color: root.red
                                 }
                             }
                         }
@@ -255,14 +465,15 @@ Item {
                     color: root.txtSoft
                     Layout.topMargin: 14
                     Layout.leftMargin: 18
+                    visible: pluginsInfo.count > 0
                 }
 
                 // ── Queue list ──────────────────────────────────────
                 ListView {
                     id: jobListView
-
+                    visible: pluginsInfo.count > 0
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
+                    Layout.fillHeight: pluginsInfo.count > 0
                     Layout.topMargin: 8
                     Layout.leftMargin: 10
                     Layout.rightMargin: 10
@@ -285,6 +496,9 @@ Item {
                         jobBuildProfile: jBuildProfile
                         jobPriority: jPriority
 
+                        jobUEVersions: jUEVersions
+                        jobPlatforms: jPlatforms
+
                         // Binder les couleurs sur le root de la sidebar
                         colorAccent: root.accent
                         colorAccentSoft: root.accentSoft
@@ -303,6 +517,49 @@ Item {
                         colorTxtDim: root.txtDim
 
                         onClicked: jobListView.currentIndex = index
+                        onDeleteRequested: root.pendingDeleteIndex = index
+                    }
+                }
+
+                // ── Empty state ──────────────────────────────────────────────
+                Item {
+                    visible: pluginsInfo.count === 0
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+
+                    ColumnLayout {
+                        anchors.centerIn: parent
+                        spacing: 10
+
+                        Rectangle {
+                            Layout.alignment: Qt.AlignHCenter
+                            width: 48
+                            height: 48
+                            radius: 14
+                            color: root.panelSoft
+                            border.color: root.line
+                            border.width: 1
+                            Label {
+                                anchors.centerIn: parent
+                                text: "+"
+                                font.pixelSize: 26
+                                font.bold: true
+                                color: root.txtDim
+                            }
+                        }
+                        Label {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: "No jobs yet"
+                            font.pixelSize: 13
+                            font.bold: true
+                            color: root.txtSoft
+                        }
+                        Label {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: "Create your first build"
+                            font.pixelSize: 11
+                            color: root.txtDim
+                        }
                     }
                 }
             }
@@ -456,8 +713,8 @@ Item {
                             Layout.fillWidth: true
                             height: 36
                             radius: 8
-                            color: root.accentSoft
-                            border.color: root.accent
+                            color: root.viewingEditable ? root.amberSoft : root.accentSoft
+                            border.color: root.viewingEditable ? root.amber : root.accent
                             border.width: 1
 
                             RowLayout {
@@ -466,9 +723,9 @@ Item {
                                 spacing: 8
 
                                 Label {
-                                    text: "👁  Read-only — selected job"
+                                    text: root.viewingEditable ? "✏  Queued job selected — you can edit and save" : "👁  Read-only — job in progress or completed"
                                     font.pixelSize: 11
-                                    color: root.accent
+                                    color: root.viewingEditable ? root.amber : root.accent
                                     Layout.fillWidth: true
                                 }
 
@@ -699,6 +956,7 @@ Item {
                                                     width: 108
                                                     height: 40
                                                     radius: 12
+                                                    opacity: root.viewingReadOnly ? 0.4 : 1.0
                                                     color: br1Hov.hovered ? root.panelSoft : root.panelHi
                                                     border.color: root.lineSoft
                                                     border.width: 1
@@ -725,7 +983,8 @@ Item {
                                                     MouseArea {
                                                         id: browseBtnPluginPath
                                                         anchors.fill: parent
-                                                        cursorShape: Qt.PointingHandCursor
+                                                        cursorShape: root.viewingReadOnly ? Qt.ArrowCursor : Qt.PointingHandCursor
+                                                        enabled: !root.viewingReadOnly // ← ajouter
                                                     }
                                                 }
                                             }
@@ -821,6 +1080,7 @@ Item {
                                                     width: 108
                                                     height: 40
                                                     radius: 12
+                                                    opacity: root.viewingReadOnly ? 0.4 : 1.0
                                                     color: br2Hov.hovered ? root.panelSoft : root.panelHi
                                                     border.color: root.lineSoft
                                                     border.width: 1
@@ -847,7 +1107,8 @@ Item {
                                                     MouseArea {
                                                         id: browseBtnPluginDistPath
                                                         anchors.fill: parent
-                                                        cursorShape: Qt.PointingHandCursor
+                                                        cursorShape: root.viewingReadOnly ? Qt.ArrowCursor : Qt.PointingHandCursor
+                                                        enabled: !root.viewingReadOnly // ← ajouter
                                                     }
                                                 }
                                             }
@@ -918,13 +1179,11 @@ Item {
                                                 }
                                                 TextField {
                                                     id: nameInput
-                                                    anchors.fill: parent
-                                                    anchors.margins: 1
 
-                                                    enabled: !root.viewingJob
-                                                    opacity: root.viewingJob ? 0.5 : 1.0
-                                                    text: root.viewingJob ? jobListView.currentItem.jobName : ""
-
+                                                    // anchors.fill: parent
+                                                    // anchors.margins: 1
+                                                    enabled: !root.viewingReadOnly
+                                                    opacity: root.viewingReadOnly ? 0.5 : 1.0
                                                     background: Item {}
                                                     leftPadding: 14
                                                     font.pixelSize: 13
@@ -964,13 +1223,11 @@ Item {
                                                 }
                                                 TextField {
                                                     id: versionInput
-                                                    anchors.fill: parent
-                                                    anchors.margins: 1
 
-                                                    enabled: !root.viewingJob
-                                                    opacity: root.viewingJob ? 0.5 : 1.0
-                                                    text: root.viewingJob ? jobListView.currentItem.jobVersion : ""
-
+                                                    // anchors.fill: parent
+                                                    // anchors.margins: 1
+                                                    enabled: !root.viewingReadOnly
+                                                    opacity: root.viewingReadOnly ? 0.5 : 1.0
                                                     background: Item {}
                                                     leftPadding: 14
                                                     font.pixelSize: 13
@@ -1003,9 +1260,9 @@ Item {
                                                 color: root.txtSoft
                                             }
                                             ComboBox {
-
-                                                enabled: !root.viewingJob
-                                                opacity: root.viewingJob ? 0.5 : 1.0
+                                                id: buildProfileBox
+                                                enabled: !root.viewingReadOnly
+                                                opacity: root.viewingReadOnly ? 0.5 : 1.0
                                                 width: parent.width
                                                 model: ["Production", "Debug"]
                                                 font.pixelSize: 13
@@ -1018,7 +1275,7 @@ Item {
                                                 contentItem: Label {
                                                     leftPadding: 14
                                                     rightPadding: 14
-                                                    text: root.viewingJob ? jobListView.currentItem.jobBuildProfile : parent.displayText
+                                                    text: parent.displayText // SIMPLIFIÉ — MainScreen.qml gère currentIndex
                                                     font: parent.font
                                                     color: root.txt
                                                     verticalAlignment: Text.AlignVCenter
@@ -1037,9 +1294,9 @@ Item {
                                                 color: root.txtSoft
                                             }
                                             ComboBox {
-                                                enabled: !root.viewingJob
-                                                opacity: root.viewingJob ? 0.5 : 1.0
-
+                                                id: priorityBox
+                                                enabled: !root.viewingReadOnly
+                                                opacity: root.viewingReadOnly ? 0.5 : 1.0
                                                 width: parent.width
                                                 model: ["Normal", "High", "Urgent"]
                                                 font.pixelSize: 13
@@ -1052,7 +1309,7 @@ Item {
                                                 contentItem: Label {
                                                     leftPadding: 14
                                                     rightPadding: 14
-                                                    text: root.viewingJob ? jobListView.currentItem.jobPriority : parent.displayText
+                                                    text: parent.displayText // SIMPLIFIÉ
                                                     font: parent.font
                                                     color: root.txt
                                                     verticalAlignment: Text.AlignVCenter
@@ -1084,214 +1341,21 @@ Item {
                                     font.letterSpacing: 0.9
                                 }
                             }
-                            Flow {
+                            UEVersionChips {
+                                id: ueChipsWidget
                                 Layout.fillWidth: true
-                                spacing: 8
-                                Rectangle {
-                                    id: ue51
-                                    property bool checked: false
-                                    width: ue51L.implicitWidth + 28
-                                    height: 34
-                                    radius: 17
-                                    color: checked ? root.accentSoft : (ue51H.hovered ? root.panelHi : root.panel)
-                                    border.color: checked ? root.accent : (ue51H.hovered ? root.lineSoft : root.line)
-                                    border.width: 1
-                                    Behavior on color {
-                                        ColorAnimation {
-                                            duration: 100
-                                        }
-                                    }
-                                    Behavior on border.color {
-                                        ColorAnimation {
-                                            duration: 100
-                                        }
-                                    }
-                                    Label {
-                                        id: ue51L
-                                        anchors.centerIn: parent
-                                        text: "UE 5.1"
-                                        font.pixelSize: 13
-                                        font.bold: ue51.checked
-                                        color: ue51.checked ? root.accent : (ue51H.hovered ? root.txt : root.txtSoft)
-                                        Behavior on color {
-                                            ColorAnimation {
-                                                duration: 100
-                                            }
-                                        }
-                                    }
-                                    HoverHandler {
-                                        id: ue51H
-                                    }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: ue51.checked = !ue51.checked
-                                    }
-                                }
-                                Rectangle {
-                                    id: ue52
-                                    property bool checked: false
-                                    width: ue52L.implicitWidth + 28
-                                    height: 34
-                                    radius: 17
-                                    color: checked ? root.accentSoft : (ue52H.hovered ? root.panelHi : root.panel)
-                                    border.color: checked ? root.accent : (ue52H.hovered ? root.lineSoft : root.line)
-                                    border.width: 1
-                                    Behavior on color {
-                                        ColorAnimation {
-                                            duration: 100
-                                        }
-                                    }
-                                    Behavior on border.color {
-                                        ColorAnimation {
-                                            duration: 100
-                                        }
-                                    }
-                                    Label {
-                                        id: ue52L
-                                        anchors.centerIn: parent
-                                        text: "UE 5.2"
-                                        font.pixelSize: 13
-                                        font.bold: ue52.checked
-                                        color: ue52.checked ? root.accent : (ue52H.hovered ? root.txt : root.txtSoft)
-                                        Behavior on color {
-                                            ColorAnimation {
-                                                duration: 100
-                                            }
-                                        }
-                                    }
-                                    HoverHandler {
-                                        id: ue52H
-                                    }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: ue52.checked = !ue52.checked
-                                    }
-                                }
-                                Rectangle {
-                                    id: ue53
-                                    property bool checked: true
-                                    width: ue53L.implicitWidth + 28
-                                    height: 34
-                                    radius: 17
-                                    color: checked ? root.accentSoft : (ue53H.hovered ? root.panelHi : root.panel)
-                                    border.color: checked ? root.accent : (ue53H.hovered ? root.lineSoft : root.line)
-                                    border.width: 1
-                                    Behavior on color {
-                                        ColorAnimation {
-                                            duration: 100
-                                        }
-                                    }
-                                    Behavior on border.color {
-                                        ColorAnimation {
-                                            duration: 100
-                                        }
-                                    }
-                                    Label {
-                                        id: ue53L
-                                        anchors.centerIn: parent
-                                        text: "UE 5.3"
-                                        font.pixelSize: 13
-                                        font.bold: ue53.checked
-                                        color: ue53.checked ? root.accent : (ue53H.hovered ? root.txt : root.txtSoft)
-                                        Behavior on color {
-                                            ColorAnimation {
-                                                duration: 100
-                                            }
-                                        }
-                                    }
-                                    HoverHandler {
-                                        id: ue53H
-                                    }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: ue53.checked = !ue53.checked
-                                    }
-                                }
-                                Rectangle {
-                                    id: ue54
-                                    property bool checked: true
-                                    width: ue54L.implicitWidth + 28
-                                    height: 34
-                                    radius: 17
-                                    color: checked ? root.accentSoft : (ue54H.hovered ? root.panelHi : root.panel)
-                                    border.color: checked ? root.accent : (ue54H.hovered ? root.lineSoft : root.line)
-                                    border.width: 1
-                                    Behavior on color {
-                                        ColorAnimation {
-                                            duration: 100
-                                        }
-                                    }
-                                    Behavior on border.color {
-                                        ColorAnimation {
-                                            duration: 100
-                                        }
-                                    }
-                                    Label {
-                                        id: ue54L
-                                        anchors.centerIn: parent
-                                        text: "UE 5.4"
-                                        font.pixelSize: 13
-                                        font.bold: ue54.checked
-                                        color: ue54.checked ? root.accent : (ue54H.hovered ? root.txt : root.txtSoft)
-                                        Behavior on color {
-                                            ColorAnimation {
-                                                duration: 100
-                                            }
-                                        }
-                                    }
-                                    HoverHandler {
-                                        id: ue54H
-                                    }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: ue54.checked = !ue54.checked
-                                    }
-                                }
-                                Rectangle {
-                                    id: ue55
-                                    property bool checked: false
-                                    width: ue55L.implicitWidth + 28
-                                    height: 34
-                                    radius: 17
-                                    color: checked ? root.accentSoft : (ue55H.hovered ? root.panelHi : root.panel)
-                                    border.color: checked ? root.accent : (ue55H.hovered ? root.lineSoft : root.line)
-                                    border.width: 1
-                                    Behavior on color {
-                                        ColorAnimation {
-                                            duration: 100
-                                        }
-                                    }
-                                    Behavior on border.color {
-                                        ColorAnimation {
-                                            duration: 100
-                                        }
-                                    }
-                                    Label {
-                                        id: ue55L
-                                        anchors.centerIn: parent
-                                        text: "UE 5.5"
-                                        font.pixelSize: 13
-                                        font.bold: ue55.checked
-                                        color: ue55.checked ? root.accent : (ue55H.hovered ? root.txt : root.txtSoft)
-                                        Behavior on color {
-                                            ColorAnimation {
-                                                duration: 100
-                                            }
-                                        }
-                                    }
-                                    HoverHandler {
-                                        id: ue55H
-                                    }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: ue55.checked = !ue55.checked
-                                    }
-                                }
+
+                                chipsModel: ueVersions
+                                readOnly: root.viewingReadOnly
+
+                                colorAccent: root.accent
+                                colorAccentSoft: root.accentSoft
+                                colorPanel: root.panel
+                                colorPanelHi: root.panelHi
+                                colorLine: root.line
+                                colorLineSoft: root.lineSoft
+                                colorTxt: root.txt
+                                colorTxtSoft: root.txtSoft
                             }
                         }
 
@@ -1315,214 +1379,21 @@ Item {
                                     font.letterSpacing: 0.9
                                 }
                             }
-                            Flow {
+                            PlatformChips {
+                                id: platChipsWidget
                                 Layout.fillWidth: true
-                                spacing: 8
-                                Rectangle {
-                                    id: platWin
-                                    property bool checked: true
-                                    width: platWinL.implicitWidth + 28
-                                    height: 34
-                                    radius: 17
-                                    color: checked ? root.accentSoft : (platWinH.hovered ? root.panelHi : root.panel)
-                                    border.color: checked ? root.accent : (platWinH.hovered ? root.lineSoft : root.line)
-                                    border.width: 1
-                                    Behavior on color {
-                                        ColorAnimation {
-                                            duration: 100
-                                        }
-                                    }
-                                    Behavior on border.color {
-                                        ColorAnimation {
-                                            duration: 100
-                                        }
-                                    }
-                                    Label {
-                                        id: platWinL
-                                        anchors.centerIn: parent
-                                        text: "Win64"
-                                        font.pixelSize: 13
-                                        font.bold: platWin.checked
-                                        color: platWin.checked ? root.accent : (platWinH.hovered ? root.txt : root.txtSoft)
-                                        Behavior on color {
-                                            ColorAnimation {
-                                                duration: 100
-                                            }
-                                        }
-                                    }
-                                    HoverHandler {
-                                        id: platWinH
-                                    }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: platWin.checked = !platWin.checked
-                                    }
-                                }
-                                Rectangle {
-                                    id: platLin
-                                    property bool checked: true
-                                    width: platLinL.implicitWidth + 28
-                                    height: 34
-                                    radius: 17
-                                    color: checked ? root.accentSoft : (platLinH.hovered ? root.panelHi : root.panel)
-                                    border.color: checked ? root.accent : (platLinH.hovered ? root.lineSoft : root.line)
-                                    border.width: 1
-                                    Behavior on color {
-                                        ColorAnimation {
-                                            duration: 100
-                                        }
-                                    }
-                                    Behavior on border.color {
-                                        ColorAnimation {
-                                            duration: 100
-                                        }
-                                    }
-                                    Label {
-                                        id: platLinL
-                                        anchors.centerIn: parent
-                                        text: "Linux"
-                                        font.pixelSize: 13
-                                        font.bold: platLin.checked
-                                        color: platLin.checked ? root.accent : (platLinH.hovered ? root.txt : root.txtSoft)
-                                        Behavior on color {
-                                            ColorAnimation {
-                                                duration: 100
-                                            }
-                                        }
-                                    }
-                                    HoverHandler {
-                                        id: platLinH
-                                    }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: platLin.checked = !platLin.checked
-                                    }
-                                }
-                                Rectangle {
-                                    id: platMac
-                                    property bool checked: false
-                                    width: platMacL.implicitWidth + 28
-                                    height: 34
-                                    radius: 17
-                                    color: checked ? root.accentSoft : (platMacH.hovered ? root.panelHi : root.panel)
-                                    border.color: checked ? root.accent : (platMacH.hovered ? root.lineSoft : root.line)
-                                    border.width: 1
-                                    Behavior on color {
-                                        ColorAnimation {
-                                            duration: 100
-                                        }
-                                    }
-                                    Behavior on border.color {
-                                        ColorAnimation {
-                                            duration: 100
-                                        }
-                                    }
-                                    Label {
-                                        id: platMacL
-                                        anchors.centerIn: parent
-                                        text: "Mac"
-                                        font.pixelSize: 13
-                                        font.bold: platMac.checked
-                                        color: platMac.checked ? root.accent : (platMacH.hovered ? root.txt : root.txtSoft)
-                                        Behavior on color {
-                                            ColorAnimation {
-                                                duration: 100
-                                            }
-                                        }
-                                    }
-                                    HoverHandler {
-                                        id: platMacH
-                                    }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: platMac.checked = !platMac.checked
-                                    }
-                                }
-                                Rectangle {
-                                    id: platAnd
-                                    property bool checked: false
-                                    width: platAndL.implicitWidth + 28
-                                    height: 34
-                                    radius: 17
-                                    color: checked ? root.accentSoft : (platAndH.hovered ? root.panelHi : root.panel)
-                                    border.color: checked ? root.accent : (platAndH.hovered ? root.lineSoft : root.line)
-                                    border.width: 1
-                                    Behavior on color {
-                                        ColorAnimation {
-                                            duration: 100
-                                        }
-                                    }
-                                    Behavior on border.color {
-                                        ColorAnimation {
-                                            duration: 100
-                                        }
-                                    }
-                                    Label {
-                                        id: platAndL
-                                        anchors.centerIn: parent
-                                        text: "Android"
-                                        font.pixelSize: 13
-                                        font.bold: platAnd.checked
-                                        color: platAnd.checked ? root.accent : (platAndH.hovered ? root.txt : root.txtSoft)
-                                        Behavior on color {
-                                            ColorAnimation {
-                                                duration: 100
-                                            }
-                                        }
-                                    }
-                                    HoverHandler {
-                                        id: platAndH
-                                    }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: platAnd.checked = !platAnd.checked
-                                    }
-                                }
-                                Rectangle {
-                                    id: platIOS
-                                    property bool checked: false
-                                    width: platIOSL.implicitWidth + 28
-                                    height: 34
-                                    radius: 17
-                                    color: checked ? root.accentSoft : (platIOSH.hovered ? root.panelHi : root.panel)
-                                    border.color: checked ? root.accent : (platIOSH.hovered ? root.lineSoft : root.line)
-                                    border.width: 1
-                                    Behavior on color {
-                                        ColorAnimation {
-                                            duration: 100
-                                        }
-                                    }
-                                    Behavior on border.color {
-                                        ColorAnimation {
-                                            duration: 100
-                                        }
-                                    }
-                                    Label {
-                                        id: platIOSL
-                                        anchors.centerIn: parent
-                                        text: "iOS"
-                                        font.pixelSize: 13
-                                        font.bold: platIOS.checked
-                                        color: platIOS.checked ? root.accent : (platIOSH.hovered ? root.txt : root.txtSoft)
-                                        Behavior on color {
-                                            ColorAnimation {
-                                                duration: 100
-                                            }
-                                        }
-                                    }
-                                    HoverHandler {
-                                        id: platIOSH
-                                    }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: platIOS.checked = !platIOS.checked
-                                    }
-                                }
+
+                                chipsModel: platforms
+                                readOnly: root.viewingReadOnly
+
+                                colorAccent: root.accent
+                                colorAccentSoft: root.accentSoft
+                                colorPanel: root.panel
+                                colorPanelHi: root.panelHi
+                                colorLine: root.line
+                                colorLineSoft: root.lineSoft
+                                colorTxt: root.txt
+                                colorTxtSoft: root.txtSoft
                             }
                         }
 
@@ -1958,115 +1829,21 @@ Item {
                                     spacing: 12 // ← espace entre les deux boutons
                                     Layout.alignment: Qt.AlignRight // ← aligné verticalement au centre
 
-                                    Rectangle {
-                                        id: addQBtn
-                                        Layout.preferredWidth: addQLbl.implicitWidth
-                                                               + 44 // ← Layout.preferredWidth
-                                        Layout.preferredHeight: 44 // ← Layout.preferredHeight
-                                        Layout.alignment: Qt.AlignVCenter
-                                        radius: 12
-                                        color: addQH.hovered ? root.panelSoft : root.panelHi
-                                        border.color: addQH.hovered ? root.lineSoft : root.line
-                                        border.width: 1
-                                        Behavior on color {
-                                            ColorAnimation {
-                                                duration: 100
-                                            }
-                                        }
-                                        Behavior on border.color {
-                                            ColorAnimation {
-                                                duration: 100
-                                            }
-                                        }
-                                        RowLayout {
-                                            anchors.centerIn: parent
-                                            spacing: 8
-                                            Label {
-                                                text: "+"
-                                                font.pixelSize: 16
-                                                color: addQH.hovered ? root.txt : root.txtSoft
-                                                Behavior on color {
-                                                    ColorAnimation {
-                                                        duration: 100
-                                                    }
-                                                }
-                                            }
-                                            Label {
-                                                id: addQLbl
-                                                text: "Add to queue"
-                                                font.pixelSize: 13
-                                                font.bold: true
-                                                color: addQH.hovered ? root.txt : root.txtSoft
-                                                Behavior on color {
-                                                    ColorAnimation {
-                                                        duration: 100
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        HoverHandler {
-                                            id: addQH
-                                        }
-                                        MouseArea {
-                                            anchors.fill: parent
-                                            cursorShape: Qt.PointingHandCursor
-                                        }
-                                    }
+                                    ActionCenterButtons {
+                                        id: actionCenterButtons
+                                        Layout.alignment: Qt.AlignRight
 
-                                    Rectangle {
-                                        id: buildBtn
-                                        Layout.preferredWidth: buildLbl.implicitWidth
-                                                               + 54 // ← Layout.preferredWidth
-                                        Layout.preferredHeight: 44 // ← Layout.preferredHeight
-                                        width: buildLbl.implicitWidth + 54
-                                        height: 44
-                                        radius: 12
-                                        color: buildH.hovered ? root.accentHov : root.accent
-                                        Behavior on color {
-                                            ColorAnimation {
-                                                duration: 100
-                                            }
-                                        }
-                                        Rectangle {
-                                            anchors.fill: parent
-                                            radius: parent.radius
-                                            gradient: Gradient {
-                                                orientation: Gradient.Vertical
-                                                GradientStop {
-                                                    position: 0.0
-                                                    color: Qt.rgba(1,
-                                                                   1, 1, 0.09)
-                                                }
-                                                GradientStop {
-                                                    position: 1.0
-                                                    color: Qt.rgba(0,
-                                                                   0, 0, 0.09)
-                                                }
-                                            }
-                                        }
-                                        RowLayout {
-                                            anchors.centerIn: parent
-                                            spacing: 10
-                                            Label {
-                                                text: "▶"
-                                                font.pixelSize: 13
-                                                color: "white"
-                                            }
-                                            Label {
-                                                id: buildLbl
-                                                text: "Build now"
-                                                font.pixelSize: 14
-                                                font.bold: true
-                                                color: "white"
-                                            }
-                                        }
-                                        HoverHandler {
-                                            id: buildH
-                                        }
-                                        MouseArea {
-                                            anchors.fill: parent
-                                            cursorShape: Qt.PointingHandCursor
-                                        }
+                                        viewingEditable: root.viewingEditable
+                                        formValid: root.formValid
+
+                                        colorAccent: root.accent
+                                        colorAccentHov: root.accentHov
+                                        colorPanelHi: root.panelHi
+                                        colorPanelSoft: root.panelSoft
+                                        colorLine: root.line
+                                        colorLineSoft: root.lineSoft
+                                        colorTxt: root.txt
+                                        colorTxtSoft: root.txtSoft
                                     }
                                 }
                             }
@@ -2078,171 +1855,30 @@ Item {
             // ════════════════════════════════════════════════════════
             // LIVE BUILD LOG
             // ════════════════════════════════════════════════════════
-            Rectangle {
+            BuildLogPanel {
+                id: buildLogPanel
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.minimumHeight: 220
-                color: root.bgSoft
 
-                Rectangle {
-                    anchors.top: parent.top
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    height: 1
-                    color: root.line
-                }
+                viewingJob: root.viewingJob
+                wide: root.wide
+                medium: root.medium
+                jobName: jobListView.currentItem ? jobListView.currentItem.jobName : ""
 
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: root.wide ? 28 : 18
-                    anchors.rightMargin: root.wide ? 28 : 18
-                    anchors.topMargin: 14
-                    anchors.bottomMargin: 14
-                    spacing: 12
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 10
-                        Rectangle {
-                            width: 8
-                            height: 8
-                            radius: 4
-                            color: root.green
-                            SequentialAnimation on opacity {
-                                running: true
-                                loops: Animation.Infinite
-                                NumberAnimation {
-                                    to: 0.15
-                                    duration: 850
-                                }
-                                NumberAnimation {
-                                    to: 1.0
-                                    duration: 850
-                                }
-                            }
-                        }
-                        Label {
-                            text: "Live build output"
-                            font.pixelSize: 14
-                            font.bold: true
-                            color: root.txt
-                        }
-                        Rectangle {
-                            visible: root.medium
-                            width: runtimeLbl.implicitWidth + 16
-                            height: 22
-                            radius: 11
-                            color: Qt.rgba(1, 1, 1, 0.05)
-                            Label {
-                                id: runtimeLbl
-                                anchors.centerIn: parent
-                                text: "00:01:23 elapsed"
-                                font.pixelSize: 10
-                                font.family: "Courier New"
-                                color: root.txtSoft
-                            }
-                        }
-                        Item {
-                            Layout.fillWidth: true
-                        }
-                        Label {
-                            text: "Clear"
-                            font.pixelSize: 11
-                            color: root.txtDim
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        radius: 16
-                        color: root.bg
-                        border.color: root.line
-                        border.width: 1
-
-                        ScrollView {
-                            anchors.fill: parent
-                            anchors.margins: 12
-                            clip: true
-                            Column {
-                                width: parent.width
-                                spacing: 8
-
-                                Repeater {
-                                    model: ListModel {
-                                        ListElement {
-                                            t: "12:04:01"
-                                            level: "INFO"
-                                            message: "Queue initialized with EOSAuth and Achievements"
-                                        }
-                                        ListElement {
-                                            t: "12:04:03"
-                                            level: "INFO"
-                                            message: "Reading descriptor file and validating target platforms"
-                                        }
-                                        ListElement {
-                                            t: "12:04:08"
-                                            level: "WARN"
-                                            message: "Optional module OnlineSubsystem not found for one target"
-                                        }
-                                        ListElement {
-                                            t: "12:04:15"
-                                            level: "INFO"
-                                            message: "Building UE 5.3 / Win64 worker #1"
-                                        }
-                                        ListElement {
-                                            t: "12:04:21"
-                                            level: "SUCCESS"
-                                            message: "ZIP package generated for EOSAuth"
-                                        }
-                                        ListElement {
-                                            t: "12:04:24"
-                                            level: "INFO"
-                                            message: "Preparing FAB export structure for next artifact"
-                                        }
-                                    }
-                                    delegate: RowLayout {
-                                        width: parent.width
-                                        spacing: 10
-                                        Label {
-                                            text: t
-                                            font.pixelSize: 11
-                                            font.family: "Courier New"
-                                            color: root.txtHint
-                                            visible: root.medium
-                                        }
-                                        Rectangle {
-                                            width: 64
-                                            height: 20
-                                            radius: 10
-                                            color: level === "WARN" ? root.amberSoft : level === "SUCCESS" ? root.greenSoft : level === "ERROR" ? root.redSoft : Qt.rgba(1, 1, 1, 0.05)
-                                            Label {
-                                                anchors.centerIn: parent
-                                                text: level
-                                                font.pixelSize: 9
-                                                font.bold: true
-                                                font.family: "Courier New"
-                                                color: level === "WARN" ? root.amber : level === "SUCCESS" ? root.green : level === "ERROR" ? root.red : root.txtSoft
-                                            }
-                                        }
-                                        Label {
-                                            text: message
-                                            font.pixelSize: 11
-                                            font.family: "Courier New"
-                                            color: level === "WARN" ? root.amber : level === "SUCCESS" ? root.green : root.txt
-                                            wrapMode: Text.WrapAnywhere
-                                            Layout.fillWidth: true
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                colorBg: root.bg
+                colorBgSoft: root.bgSoft
+                colorLine: root.line
+                colorGreen: root.green
+                colorAmber: root.amber
+                colorAmberSoft: root.amberSoft
+                colorGreenSoft: root.greenSoft
+                colorRed: root.red
+                colorRedSoft: root.redSoft
+                colorTxt: root.txt
+                colorTxtSoft: root.txtSoft
+                colorTxtDim: root.txtDim
+                colorTxtHint: root.txtHint
             }
         }
     }
