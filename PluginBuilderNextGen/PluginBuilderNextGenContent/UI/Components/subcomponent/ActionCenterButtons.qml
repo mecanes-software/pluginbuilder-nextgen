@@ -9,6 +9,7 @@ RowLayout {
     // ── États ──────────────────────────────────────────────────────
     property bool viewingEditable: false
     property bool formValid:       false
+    property bool isBuilding:      false
 
     // ── Signaux ────────────────────────────────────────────────────
     signal primaryActionRequested()
@@ -76,7 +77,7 @@ RowLayout {
         Layout.preferredWidth:  buildLbl.implicitWidth + 54
         Layout.preferredHeight: 44
         radius:  12
-        opacity: root.formValid ? 1.0 : 0.4
+        opacity: (root.formValid && !root.isBuilding) ? 1.0 : 0.4
         color:   buildH.hovered ? root.colorAccentHov : root.colorAccent
 
         Behavior on color { ColorAnimation { duration: 100 } }
@@ -108,8 +109,8 @@ RowLayout {
 
         MouseArea {
             anchors.fill: parent
-            cursorShape:  root.formValid ? Qt.PointingHandCursor : Qt.ArrowCursor
-            enabled:      root.formValid
+            enabled: root.formValid && !root.isBuilding
+            cursorShape: (root.formValid && !root.isBuilding) ? Qt.PointingHandCursor : Qt.ArrowCursor
             onClicked:    root.buildNowRequested()
         }
     }

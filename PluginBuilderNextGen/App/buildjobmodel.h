@@ -119,6 +119,8 @@ public:
     Q_INVOKABLE BuildJob* jobAt    (int index) const;
     Q_INVOKABLE void      clear    ();
 
+    Q_INVOKABLE int rowOf(const QString &id) const;
+
     // Accès direct à la liste brute (pour JobStorage et BuildRunner)
     const QList<BuildJob*>& jobs() const { return m_jobs; }
     // replaceAll : utilisé par JobStorage au chargement initial

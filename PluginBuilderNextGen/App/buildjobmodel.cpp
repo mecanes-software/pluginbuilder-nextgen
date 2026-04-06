@@ -147,6 +147,13 @@ void BuildJobModel::clear()
     emit countChanged();
 }
 
+int BuildJobModel::rowOf(const QString &id) const
+{
+    for (int i = 0; i < m_jobs.size(); ++i)
+        if (m_jobs[i]->id() == id) return i;
+    return -1;
+}
+
 // ── replaceAll : utilisé par JobStorage au chargement initial ─────────────────
 void BuildJobModel::replaceAll(const QList<BuildJob*> &jobs)
 {

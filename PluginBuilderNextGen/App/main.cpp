@@ -22,12 +22,14 @@ int main(int argc, char *argv[])
     // 1. SettingsManager : pas de dépendance
     auto *settings = new SettingsManager(&app);
 
-    // 2. BuildQueue : dépend de SettingsManager
-    //    Crée en interne : BuildJobModel, JobStorage, BuildRunner
-    auto *queue    = new BuildQueue(settings, &app);
 
     // 3. LogModel : indépendant, alimenté par BuildQueue
     auto *logModel = new LogModel(&app);
+
+    // 2. BuildQueue : dépend de SettingsManager
+    //    Crée en interne : BuildJobModel, JobStorage, BuildRunner
+    auto *queue    = new BuildQueue(settings, logModel, &app);
+
 
     // Connecte les logs du runner → LogModel
     // BuildQueue réémet les logLine de BuildRunner via errorOccurred (temporaire)

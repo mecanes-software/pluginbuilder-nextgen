@@ -1,6 +1,7 @@
 #ifndef BUILDQUEUE_H
 #define BUILDQUEUE_H
 
+#include "App/logmodel.h"
 #include "buildjobmodel.h"
 #include <QObject>
 
@@ -63,7 +64,7 @@ class BuildQueue : public QObject
      * running : true dès qu'au moins un build est lancé.
      * Permet de griser/activer les boutons dans l'UI.
      */
-    Q_PROPERTY(bool           running     READ running     NOTIFY runningChanged)
+    Q_PROPERTY(bool running READ running NOTIFY runningChanged)
 
     /*
      * activeCount : nombre de builds simultanés en cours.
@@ -78,7 +79,10 @@ class BuildQueue : public QObject
     Q_PROPERTY(int countFailed   READ countFailed   NOTIFY statsChanged)
 
 public:
-    explicit BuildQueue(SettingsManager *settings, QObject *parent = nullptr);
+    // explicit BuildQueue(SettingsManager *settings, QObject *parent = nullptr);
+    explicit BuildQueue(SettingsManager *settings,
+                        LogModel *logModel,          // ← ajouter
+                        QObject *parent = nullptr);
 
     BuildJobModel* model()       const { return m_model; }
     bool           running()     const { return m_running; }
@@ -213,6 +217,7 @@ private:
 
     bool m_running     { false };
     int  m_activeCount { 0 };
+    LogModel       *m_logModel { nullptr };
 
     /*
      * persistAsync : sauvegarde en arrière-plan (thread séparé)

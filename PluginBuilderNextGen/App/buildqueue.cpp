@@ -9,11 +9,34 @@
 #include <QUrl>
 
 // ── Constructeur : crée et connecte tous les sous-objets ──────────────────────
-BuildQueue::BuildQueue(SettingsManager *settings, QObject *parent)
+// BuildQueue::BuildQueue(SettingsManager *settings, QObject *parent)
+//     : QObject{parent}
+//     , m_settings{settings}
+// {
+//     // Crée le modèle de liste (remplace pluginsInfo dans le QML)
+//     m_model   = new BuildJobModel(this);
+
+//     // Crée le stockage JSON
+//     m_storage = new JobStorage(this);
+
+//     // Crée le runner UBT
+//     m_runner  = new BuildRunner(settings, this);
+
+//     // Connecter les signaux du runner vers les slots privés
+//     connect(m_runner, &BuildRunner::progressChanged, this, &BuildQueue::onRunnerProgress);
+//     connect(m_runner, &BuildRunner::logLine,         this, &BuildQueue::onRunnerLogLine);
+//     connect(m_runner, &BuildRunner::taskFinished,    this, &BuildQueue::onRunnerFinished);
+
+//     // Charge les jobs sauvegardés au démarrage
+//     m_storage->load(m_model);
+// }
+
+BuildQueue::BuildQueue(SettingsManager *settings, LogModel *logModel, QObject *parent)
     : QObject{parent}
     , m_settings{settings}
+    , m_logModel{logModel}
 {
-    // Crée le modèle de liste (remplace pluginsInfo dans le QML)
+    // Crée le modèle de liste
     m_model   = new BuildJobModel(this);
 
     // Crée le stockage JSON
@@ -22,7 +45,7 @@ BuildQueue::BuildQueue(SettingsManager *settings, QObject *parent)
     // Crée le runner UBT
     m_runner  = new BuildRunner(settings, this);
 
-    // Connecte les signaux du runner vers nos slots privés
+    // Connecte les signaux du runner vers les slots privés
     connect(m_runner, &BuildRunner::progressChanged, this, &BuildQueue::onRunnerProgress);
     connect(m_runner, &BuildRunner::logLine,         this, &BuildQueue::onRunnerLogLine);
     connect(m_runner, &BuildRunner::taskFinished,    this, &BuildQueue::onRunnerFinished);
@@ -167,6 +190,10 @@ void BuildQueue::buildNow(const QString &id)
             m_runner->enqueue(task);
         }
     }
+
+    m_running = true;
+    emit runningChanged();
+
     job->setStatus("building");
     emit statsChanged();
     emit buildStarted(id);
@@ -198,7 +225,9 @@ void BuildQueue::onRunnerProgress(const QString &jobId, int progress)
 void BuildQueue::onRunnerLogLine(const QString &jobId, const QString &level, const QString &msg)
 {
     // Le LogModel sera connecté ici plus tard via un signal relayé
-    emit errorOccurred(QString("[%1][%2] %3").arg(jobId, level, msg)); // Placeholder
+    // emit errorOccurred(QString("[%1][%2] %3").arg(jobId, level, msg)); // Placeholder
+    if (m_logModel)
+        m_logModel->appendLine(jobId, level, msg);
 }
 
 void BuildQueue::onRunnerFinished(const QString &jobId, bool success)

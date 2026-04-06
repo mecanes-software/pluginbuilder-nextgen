@@ -2292,6 +2292,7 @@ Item {
 
                                         viewingEditable: root.viewingEditable
                                         formValid: root.formValid
+                                        isBuilding: buildQueue ? buildQueue.running : false
 
                                         colorAccent: root.accent
                                         colorAccentHov: root.accentHov

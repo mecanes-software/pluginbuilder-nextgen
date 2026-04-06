@@ -26,14 +26,41 @@ MainScreenForm {
         onAccepted: pluginDistPath.text = urlToPath(pluginDistFolderDialog.folder)
     }
 
+    // Dans MainScreen.qml — réactions au démarrage d'un build
+    Connections {
+        target: buildQueue
+
+        function onBuildStarted(id) {
+            // 1. Basculer le log sur ce job
+            logModel.setFilter(id)
+
+            // 2. Sélectionner automatiquement ce job dans la sidebar
+            var idx = buildQueue.model.rowOf(id)  // si tu ajoutes cette méthode
+            currentJobIndex = idx
+
+            // 3. Logger le démarrage
+            logModel.appendLine(id, "INFO", "Build started")
+        }
+
+        function onBuildFinished(id, success) {
+            // Réinitialiser le filtre log quand terminé
+            // logModel.clearFilter()
+        }
+    }
+
     // ── Sélection d'un job → remplir le formulaire ─────────────────
     onCurrentJobIndexChanged: {
         updateDisplayJob(currentJobIndex)
-        if (currentJobIndex < 0) return
+        if (currentJobIndex < 0) {
+            logModel.setFilter("__empty__")   // désélection → tout le log
+            return
+        }
 
         // Lit directement depuis le C++ via le modèle
         var job = buildQueue.model.jobAt(currentJobIndex)
         if (!job) return
+
+        logModel.setFilter(job.id)   // sélection → log filtré sur ce job
 
         pluginName          = job.name
         pluginVersion       = job.version
