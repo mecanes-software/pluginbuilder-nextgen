@@ -33,12 +33,6 @@ Item {
     signal buildNowRequested
     signal newJobRequested
 
-    // ── Compteurs sidebar ──────────────────────────────────────────
-    property int countBuilding: 0
-    property int countQueued: 0
-    property int countFailed: 0
-    property int countDone: 0
-
     // ── Données du job affiché (alimentées par MainScreen.qml) ────
     property string displayJobName: ""
     property string displayJobStatus: ""
@@ -164,103 +158,14 @@ Item {
 
     property bool sidebarOpen: false
 
-    property ListModel pluginsInfo: ListModel {// // EOSAuth (building — read only, valeurs d'exemple)
-        // ListElement {
-        //     jName: "EOSAuth"
-        //     jMeta: "UE 5.3 · Win64"
-        //     jStatus: "building"
-        //     jProg: 62
-        //     jMsg: "Compiling and packaging"
-        //     jVersion: "1.0"
-        //     jBuildProfile: "Production"
-        //     jPriority: "Normal"
-        //     jPluginPath: "C:/Projects/EOSAuth/EOSAuth.uplugin"
-        //     jDistPath: "C:/Builds/Output"
-        //     jUEVersions: "5.3"
-        //     jPlatforms: "Win64"
-        //     jOptFAB: true
-        //     jOptZIP: true
-        //     jOptCleanInter: true
-        //     jOptCleanBin: false
-        //     jOptValidation: true
-        // }
-        // ListElement {
-        //     jName: "SteamBridge"
-        //     jMeta: "UE 5.2 · Linux"
-        //     jStatus: "queued"
-        //     jProg: 0
-        //     jMsg: "Waiting for worker"
-        //     jVersion: "0.2"
-        //     jBuildProfile: "Debug"
-        //     jPriority: "High"
-        //     jPluginPath: "C:/Projects/SteamBridge/SteamBridge.uplugin"
-        //     jDistPath: "C:/Builds/Output"
-        //     jUEVersions: "5.2"
-        //     jPlatforms: "Linux"
-        //     jOptFAB: true
-        //     jOptZIP: true
-        //     jOptCleanInter: true
-        //     jOptCleanBin: false
-        //     jOptValidation: true
-        // }
-        // ListElement {
-        //     jName: "Achievements"
-        //     jMeta: "UE 5.4 · Mac"
-        //     jStatus: "building"
-        //     jProg: 31
-        //     jMsg: "Compiling and packaging"
-        //     jVersion: "0.4"
-        //     jBuildProfile: "Production"
-        //     jPriority: "Urgent"
-        //     jPluginPath: "C:/Projects/Achievements/Achievements.uplugin"
-        //     jDistPath: "C:/Builds/Output"
-        //     jUEVersions: "5.4"
-        //     jPlatforms: "Mac"
-        //     jOptFAB: true
-        //     jOptZIP: true
-        //     jOptCleanInter: true
-        //     jOptCleanBin: false
-        //     jOptValidation: true
-        // }
-        // ListElement {
-        //     jName: "Matchmaking"
-        //     jMeta: "UE 5.3 · Win64"
-        //     jStatus: "failed"
-        //     jProg: 74
-        //     jMsg: "Error in packaging phase"
-        //     jVersion: "1.3"
-        //     jBuildProfile: "Production"
-        //     jPriority: "High"
-        //     jPluginPath: "C:/Projects/Matchmaking/Matchmaking.uplugin"
-        //     jDistPath: "C:/Builds/Output"
-        //     jUEVersions: "5.3"
-        //     jPlatforms: "Win64"
-        //     jOptFAB: true
-        //     jOptZIP: true
-        //     jOptCleanInter: true
-        //     jOptCleanBin: false
-        //     jOptValidation: true
-        // }
-        // ListElement {
-        //     jName: "CoreSDK"
-        //     jMeta: "UE 5.1 · Win64"
-        //     jStatus: "done"
-        //     jProg: 100
-        //     jMsg: "Artifacts exported successfully"
-        //     jVersion: "1.5"
-        //     jBuildProfile: "Production"
-        //     jPriority: "Normal"
-        //     jPluginPath: "C:/Projects/CoreSDK/CoreSDK.uplugin"
-        //     jDistPath: "C:/Builds/Output"
-        //     jUEVersions: "5.1"
-        //     jPlatforms: "Win64"
-        //     jOptFAB: true
-        //     jOptZIP: true
-        //     jOptCleanInter: true
-        //     jOptCleanBin: false
-        //     jOptValidation: true
-        // }
-    }
+    property var pluginsInfo: buildQueue ? buildQueue.model : null
+    readonly property int countTotal: buildQueue
+                                      && buildQueue.model ? buildQueue.model.count : 0
+
+    readonly property int countBuilding: buildQueue ? buildQueue.countBuilding : 0
+    readonly property int countQueued: buildQueue ? buildQueue.countQueued : 0
+    readonly property int countDone: buildQueue ? buildQueue.countDone : 0
+    readonly property int countFailed: buildQueue ? buildQueue.countFailed : 0
 
     // COLOR
 
@@ -373,16 +278,19 @@ Item {
                                     color: root.txt
                                 }
                                 Label {
-                                    text: pluginsInfo.count === 0 ? "No jobs yet" : pluginsInfo.count === 1 ? "1 job in queue" : pluginsInfo.count + " jobs in queue"
                                     font.pixelSize: 11
                                     color: root.txtDim
+                                    text: !pluginsInfo || pluginsInfo.count
+                                          === 0 ? "No jobs yet" : pluginsInfo.count
+                                                  === 1 ? "1 job in queue" : pluginsInfo.count
+                                                          + " jobs in queue"
                                 }
                             }
                         }
 
                         // ── Séparateur ──────────────────────────────────────────
                         Rectangle {
-                            visible: pluginsInfo.count > 0
+                            visible: pluginsInfo ? pluginsInfo.count > 0 : false
                             Layout.fillWidth: true
                             height: 1
                             color: root.line
@@ -390,13 +298,13 @@ Item {
 
                         // ── Pills dynamiques ────────────────────────────────────
                         Flow {
-                            visible: pluginsInfo.count > 0
+                            visible: pluginsInfo ? pluginsInfo.count > 0 : false
                             Layout.fillWidth: true
                             spacing: 6
 
                             // Building — dot animé
                             Rectangle {
-                                visible: root.countBuilding > 0
+                                visible: buildQueue.countBuilding > 0
                                 height: 24
                                 radius: 12
                                 width: sbBuildRow.implicitWidth + 18
@@ -413,7 +321,7 @@ Item {
                                         radius: 3
                                         color: root.green
                                         SequentialAnimation on opacity {
-                                            running: root.countBuilding > 0
+                                            running: buildQueue.countBuilding > 0
                                             loops: Animation.Infinite
                                             NumberAnimation {
                                                 to: 0.2
@@ -426,7 +334,7 @@ Item {
                                         }
                                     }
                                     Label {
-                                        text: root.countBuilding + " building"
+                                        text: buildQueue.countBuilding + " building"
                                         font.pixelSize: 10
                                         font.bold: true
                                         color: root.green
@@ -436,7 +344,7 @@ Item {
 
                             // Queued
                             Rectangle {
-                                visible: root.countQueued > 0
+                                visible: buildQueue.countQueued > 0
                                 height: 24
                                 radius: 12
                                 width: sbQueuedLbl.implicitWidth + 18
@@ -444,7 +352,7 @@ Item {
                                 Label {
                                     id: sbQueuedLbl
                                     anchors.centerIn: parent
-                                    text: root.countQueued + " queued"
+                                    text: buildQueue.countQueued + " queued"
                                     font.pixelSize: 10
                                     font.bold: true
                                     color: root.txtSoft
@@ -453,7 +361,7 @@ Item {
 
                             // Done
                             Rectangle {
-                                visible: root.countDone > 0
+                                visible: buildQueue.countDone > 0
                                 height: 24
                                 radius: 12
                                 width: sbDoneLbl.implicitWidth + 18
@@ -461,7 +369,7 @@ Item {
                                 Label {
                                     id: sbDoneLbl
                                     anchors.centerIn: parent
-                                    text: root.countDone + " done"
+                                    text: buildQueue.countDone + " done"
                                     font.pixelSize: 10
                                     font.bold: true
                                     color: root.accent
@@ -470,7 +378,7 @@ Item {
 
                             // Failed
                             Rectangle {
-                                visible: root.countFailed > 0
+                                visible: buildQueue.countFailed > 0
                                 height: 24
                                 radius: 12
                                 width: sbFailedLbl.implicitWidth + 18
@@ -478,7 +386,7 @@ Item {
                                 Label {
                                     id: sbFailedLbl
                                     anchors.centerIn: parent
-                                    text: root.countFailed + " failed"
+                                    text: buildQueue.countFailed + " failed"
                                     font.pixelSize: 10
                                     font.bold: true
                                     color: root.red
@@ -495,15 +403,15 @@ Item {
                     color: root.txtSoft
                     Layout.topMargin: 14
                     Layout.leftMargin: 18
-                    visible: pluginsInfo.count > 0
+                    visible: pluginsInfo ? pluginsInfo.count > 0 : false
                 }
 
                 // ── Queue list ──────────────────────────────────────
                 ListView {
                     id: jobListView
-                    visible: pluginsInfo.count > 0
+                    visible: pluginsInfo ? pluginsInfo.count > 0 : false
                     Layout.fillWidth: true
-                    Layout.fillHeight: pluginsInfo.count > 0
+                    Layout.fillHeight: pluginsInfo ? pluginsInfo.count > 0 : false
                     Layout.topMargin: 8
                     Layout.leftMargin: 10
                     Layout.rightMargin: 10
@@ -517,17 +425,18 @@ Item {
                     delegate: BuildJobCardForm {
                         width: ListView.view.width
 
-                        jobName: jName
-                        jobMeta: jMeta
-                        jobStatus: jStatus
-                        jobProgress: jProg
-                        jobMessage: jMsg
-                        jobVersion: jVersion
-                        jobBuildProfile: jBuildProfile
-                        jobPriority: jPriority
+                        jobName: model.name
+                        jobMeta: model.meta
+                        jobStatus: model.status
+                        jobProgress: model.progress
+                        jobMessage: model.message
+                        jobVersion: model.version
+                        jobBuildProfile: model.buildProfile
+                        jobPriority: model.priority
 
-                        jobUEVersions: jUEVersions
-                        jobPlatforms: jPlatforms
+                        // APRÈS — simple binding sur un string C++
+                        jobUEVersions: model.ueVersionsStr
+                        jobPlatforms: model.platformsStr
 
                         // Binder les couleurs sur le root de la sidebar
                         colorAccent: root.accent
@@ -553,7 +462,7 @@ Item {
 
                 // ── Empty state ──────────────────────────────────────────────
                 Item {
-                    visible: pluginsInfo.count === 0
+                    visible: pluginsInfo ? pluginsInfo.count === 0 : true
                     Layout.fillWidth: true
                     Layout.fillHeight: true
 
@@ -680,16 +589,16 @@ Item {
 
                     Rectangle {
                         visible: root.medium
-                        width: ubtLbl.implicitWidth + 20
+                        width: mecanesLbl.implicitWidth + 20
                         height: 30
                         radius: 15
                         color: root.greenSoft
                         border.color: Qt.rgba(0.224, 0.816, 0.561, 0.30)
                         border.width: 1
                         Label {
-                            id: ubtLbl
+                            id: mecanesLbl
                             anchors.centerIn: parent
-                            text: "UBT ready"
+                            text: "Mecanes"
                             font.pixelSize: 11
                             font.bold: true
                             color: root.green
@@ -697,16 +606,16 @@ Item {
                     }
 
                     Rectangle {
-                        width: sdkLbl.implicitWidth + 20
+                        width: unrealLbl.implicitWidth + 20
                         height: 30
                         radius: 15
                         color: root.accentSoft
                         border.color: Qt.rgba(0.353, 0.663, 1.0, 0.28)
                         border.width: 1
                         Label {
-                            id: sdkLbl
+                            id: unrealLbl
                             anchors.centerIn: parent
-                            text: "Target SDK · UE 5.3"
+                            text: "Unreal Engine"
                             font.pixelSize: 11
                             font.bold: true
                             color: root.accent
@@ -823,7 +732,7 @@ Item {
                                         spacing: 10
 
                                         Label {
-                                            text: root.viewingJob ? root.displayStatusLabel : pluginsInfo.count === 0 ? "Empty" : pluginsInfo.count === 1 ? "1 job" : pluginsInfo.count + " jobs"
+                                            text: root.viewingJob ? root.displayStatusLabel : (!pluginsInfo || pluginsInfo.count === 0) ? "Empty" : pluginsInfo.count === 1 ? "1 job" : pluginsInfo.count + " jobs"
                                             font.pixelSize: 20
                                             font.bold: true
                                             color: root.viewingJob ? root.displayStatusColor : root.txt
@@ -966,7 +875,8 @@ Item {
                                             }
                                         }
                                         Label {
-                                            visible: pluginsInfo.count === 0
+                                            visible: !pluginsInfo
+                                                     || pluginsInfo.count === 0
                                             text: "Add your first job below"
                                             font.pixelSize: 10
                                             color: root.txtHint
@@ -1956,6 +1866,12 @@ Item {
                                 border.color: root.line
                                 border.width: 1
                                 clip: true
+                                opacity: root.viewingReadOnly ? 0.45 : 1.0
+                                Behavior on opacity {
+                                    NumberAnimation {
+                                        duration: 150
+                                    }
+                                }
                                 ColumnLayout {
                                     id: pkgRows
                                     anchors.fill: parent
@@ -1986,6 +1902,7 @@ Item {
                                             CheckBox {
                                                 id: opt1
                                                 checked: true
+                                                enabled: !root.viewingReadOnly
                                                 indicator: Rectangle {
                                                     implicitWidth: 20
                                                     implicitHeight: 20
@@ -2030,7 +1947,8 @@ Item {
                                         }
                                         MouseArea {
                                             anchors.fill: parent
-                                            cursorShape: Qt.PointingHandCursor
+                                            enabled: !root.viewingReadOnly
+                                            cursorShape: root.viewingReadOnly ? Qt.ArrowCursor : Qt.PointingHandCursor
                                             onClicked: opt1.checked = !opt1.checked
                                         }
                                     }
@@ -2059,6 +1977,7 @@ Item {
                                             CheckBox {
                                                 id: opt2
                                                 checked: true
+                                                enabled: !root.viewingReadOnly
                                                 indicator: Rectangle {
                                                     implicitWidth: 20
                                                     implicitHeight: 20
@@ -2103,7 +2022,8 @@ Item {
                                         }
                                         MouseArea {
                                             anchors.fill: parent
-                                            cursorShape: Qt.PointingHandCursor
+                                            cursorShape: root.viewingReadOnly ? Qt.ArrowCursor : Qt.PointingHandCursor
+                                            enabled: !root.viewingReadOnly
                                             onClicked: opt2.checked = !opt2.checked
                                         }
                                     }
@@ -2132,6 +2052,7 @@ Item {
                                             CheckBox {
                                                 id: opt3
                                                 checked: true
+                                                enabled: !root.viewingReadOnly
                                                 indicator: Rectangle {
                                                     implicitWidth: 20
                                                     implicitHeight: 20
@@ -2176,7 +2097,8 @@ Item {
                                         }
                                         MouseArea {
                                             anchors.fill: parent
-                                            cursorShape: Qt.PointingHandCursor
+                                            enabled: !root.viewingReadOnly
+                                            cursorShape: root.viewingReadOnly ? Qt.ArrowCursor : Qt.PointingHandCursor
                                             onClicked: opt3.checked = !opt3.checked
                                         }
                                     }
@@ -2205,6 +2127,7 @@ Item {
                                             CheckBox {
                                                 id: opt4
                                                 checked: false
+                                                enabled: !root.viewingReadOnly
                                                 indicator: Rectangle {
                                                     implicitWidth: 20
                                                     implicitHeight: 20
@@ -2249,7 +2172,8 @@ Item {
                                         }
                                         MouseArea {
                                             anchors.fill: parent
-                                            cursorShape: Qt.PointingHandCursor
+                                            enabled: !root.viewingReadOnly
+                                            cursorShape: root.viewingReadOnly ? Qt.ArrowCursor : Qt.PointingHandCursor
                                             onClicked: opt4.checked = !opt4.checked
                                         }
                                     }
@@ -2271,6 +2195,7 @@ Item {
                                             CheckBox {
                                                 id: opt5
                                                 checked: true
+                                                enabled: !root.viewingReadOnly
                                                 indicator: Rectangle {
                                                     implicitWidth: 20
                                                     implicitHeight: 20
@@ -2315,7 +2240,8 @@ Item {
                                         }
                                         MouseArea {
                                             anchors.fill: parent
-                                            cursorShape: Qt.PointingHandCursor
+                                            enabled: !root.viewingReadOnly
+                                            cursorShape: root.viewingReadOnly ? Qt.ArrowCursor : Qt.PointingHandCursor
                                             onClicked: opt5.checked = !opt5.checked
                                         }
                                     }
@@ -2396,6 +2322,7 @@ Item {
                 wide: root.wide
                 medium: root.medium
                 jobName: jobListView.currentItem ? jobListView.currentItem.jobName : ""
+                logSource: logModel
 
                 colorBg: root.bg
                 colorBgSoft: root.bgSoft

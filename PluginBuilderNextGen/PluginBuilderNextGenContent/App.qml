@@ -3,6 +3,8 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Controls.Material
 import PluginBuilderNextGen
+import QtQuick.Dialogs
+import "UI/Components/subcomponent/"
 
 ApplicationWindow {
     id: main
@@ -183,6 +185,7 @@ ApplicationWindow {
 
             MenuItem {
                 text: "Start"
+                onTriggered: buildQueue.startQueue()
                 icon.name: "media-playback-start"
                 contentItem: Text {
                     text: parent.text;
@@ -201,6 +204,7 @@ ApplicationWindow {
 
             MenuItem {
                 text: "Pause"
+                onTriggered: buildQueue.pauseQueue()
                 icon.name: "media-playback-pause"
                 contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.txt : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
                 background: Rectangle {
@@ -211,6 +215,7 @@ ApplicationWindow {
 
             MenuItem {
                 text: "Cancel Running"
+                onTriggered: buildQueue.cancelJob("")
                 icon.name: "media-playback-stop"
                 contentItem: Text {
                     text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.red : main.txtSoft;
@@ -230,6 +235,7 @@ ApplicationWindow {
 
             MenuItem {
                 text: "Clear"
+                onTriggered: buildQueue.clearAll()
                 icon.name: "edit-clear"
                 contentItem: Text {
                     text: parent.text;
@@ -262,6 +268,7 @@ ApplicationWindow {
 
             MenuItem {
                 text: "Export"
+                onTriggered: exportDialog.open()
                 icon.name: "document-save"
                 contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.txt : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
                 background: Rectangle { implicitHeight: 40; radius: 6; color: parent.highlighted ? main.panelHi : "transparent"; Behavior on color { ColorAnimation { duration: 80 } } }
@@ -269,6 +276,7 @@ ApplicationWindow {
 
             MenuItem {
                 text: "Import"
+                onTriggered: importDialog.open()
                 icon.name: "document-open"
                 contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.txt : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
                 background: Rectangle { implicitHeight: 40; radius: 6; color: parent.highlighted ? main.panelHi : "transparent"; Behavior on color { ColorAnimation { duration: 80 } } }
@@ -300,6 +308,7 @@ ApplicationWindow {
 
             MenuItem {
                 text: "Open Logs Folder"
+                onTriggered: buildQueue.openLogsFolder()
                 icon.name: "folder-open"
                 contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.txt : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
                 background: Rectangle { implicitHeight: 40; radius: 6; color: parent.highlighted ? main.panelHi : "transparent"; Behavior on color { ColorAnimation { duration: 80 } } }
@@ -425,71 +434,39 @@ ApplicationWindow {
                         Layout.bottomMargin: 8
                     }
 
-                    Repeater {
-                        model: ["UE 5.1", "UE 5.2", "UE 5.3", "UE 5.4", "UE 5.5"]
-                        delegate: Rectangle {
-                            Layout.fillWidth: true
-                            height: 54
-                            color: "transparent"
-                            Rectangle {
-                                anchors.bottom: parent.bottom
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                height: 1
-                                color: main.line
-                            }
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.margins: 16
-                                spacing: 12
-                                Label {
-                                    text: modelData
-                                    font.pixelSize: 13
-                                    font.bold: true
-                                    color: main.txtSoft
-                                    Layout.minimumWidth: 52
-                                }
-                                Rectangle {
-                                    Layout.fillWidth: true
-                                    height: 36
-                                    radius: 10
-                                    color: main.bgSoft
-                                    border.color: main.lineSoft
-                                    border.width: 1
-                                    Label {
-                                        anchors.left: parent.left
-                                        anchors.leftMargin: 12
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: "Not configured"
-                                        font.pixelSize: 12
-                                        font.family: "Courier New"
-                                        color: main.txtDim
-                                    }
-                                }
-                                Rectangle {
-                                    width: 80
-                                    height: 36
-                                    radius: 10
-                                    color: main.panelHi
-                                    border.color: main.lineSoft
-                                    border.width: 1
-                                    Label {
-                                        anchors.centerIn: parent
-                                        text: "Browse"
-                                        font.pixelSize: 12
-                                        font.bold: true
-                                        color: main.txtSoft
-                                    }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        // sera relié au C++ (QFileDialog ou Q_INVOKABLE)
-                                    }
-                                }
-                            }
-                        }
+                    // ── Ligne UE 5.1 ──────────────────────────────────────────
+                    SettingsUbtRow {
+                        label: "UE 5.1"
+                        pathText: settingsManager.ubtPath51
+                        onBrowseClicked: settingsManager.browseUbtPath("5.1")
+                        Layout.fillWidth: true
                     }
-                }
+                    SettingsUbtRow {
+                        label: "UE 5.2"
+                        pathText: settingsManager.ubtPath52
+                        onBrowseClicked: settingsManager.browseUbtPath("5.2")
+                        Layout.fillWidth: true
+                    }
+                    SettingsUbtRow {
+                        label: "UE 5.3"
+                        pathText: settingsManager.ubtPath53
+                        onBrowseClicked: settingsManager.browseUbtPath("5.3")
+                        Layout.fillWidth: true
+                    }
+                    SettingsUbtRow {
+                        label: "UE 5.4"
+                        pathText: settingsManager.ubtPath54
+                        onBrowseClicked: settingsManager.browseUbtPath("5.4")
+                        Layout.fillWidth: true
+                    }
+                    SettingsUbtRow {
+                        label: "UE 5.5"
+                        pathText: settingsManager.ubtPath55
+                        onBrowseClicked: settingsManager.browseUbtPath("5.5")
+                        Layout.fillWidth: true
+                    }
+
+                    }
             }
 
             footer: Rectangle {
@@ -548,4 +525,23 @@ ApplicationWindow {
                 }
             }
         }
+
+
+    // ── Dialogs Export / Import ────────────────────────────────────
+    FileDialog {
+        id: exportDialog
+        fileMode: FileDialog.SaveFile
+        nameFilters: ["JSON files (*.json)"]
+        onAccepted: buildQueue.exportJobs(
+            decodeURIComponent(selectedFile.toString().replace("file:///", "")))
+    }
+
+    FileDialog {
+        id: importDialog
+        fileMode: FileDialog.OpenFile
+        nameFilters: ["JSON files (*.json)"]
+        onAccepted: buildQueue.importJobs(
+            decodeURIComponent(selectedFile.toString().replace("file:///", "")))
+    }
 }
+

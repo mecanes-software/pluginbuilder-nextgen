@@ -1,0 +1,6 @@
+<RCC>
+  <qresource prefix="/qt/qml/PluginBuilderNextGen">
+    <file alias="qmldir">C:/Users/MEC/Project/Personnel/Qt/pluginBuilder-ng-source/qml/PluginBuilderNextGen/qmldir</file>
+  </qresource>
+</RCC>
+

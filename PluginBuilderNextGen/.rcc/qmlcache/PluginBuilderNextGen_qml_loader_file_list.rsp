@@ -1,0 +1,7 @@
+--resource
+C:/Users/MEC/Project/Personnel/Qt/pluginBuilder-ng-source/PluginBuilderNextGen/.qt/rcc/qmake_PluginBuilderNextGen.qrc
+--resource
+C:/Users/MEC/Project/Personnel/Qt/pluginBuilder-ng-source/PluginBuilderNextGen/.qt/rcc/PluginBuilderNextGen_raw_qml_0.qrc
+/qt/qml/PluginBuilderNextGen/Constants.qml
+/qt/qml/PluginBuilderNextGen/EventListModel.qml
+/qt/qml/PluginBuilderNextGen/EventListSimulator.qml

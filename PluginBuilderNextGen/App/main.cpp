@@ -1,0 +1,64 @@
+// Copyright (C) 2026 Mecanes.
+
+#include <QApplication>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+
+#include "autogen/environment.h"
+#include "App/settingsmanager.h"
+#include "App/buildqueue.h"
+#include "App/logmodel.h"
+
+int main(int argc, char *argv[])
+{
+    set_qt_environment();
+    QApplication app(argc, argv);
+
+    // ── Nommer l'application pour QSettings et QStandardPaths ────────────────
+    app.setOrganizationName("Mecanes");
+    app.setApplicationName ("PluginBuilderNextGen");
+
+    // ── Créer les objets C++ dans l'ordre des dépendances ────────────────────
+    // 1. SettingsManager : pas de dépendance
+    auto *settings = new SettingsManager(&app);
+
+    // 2. BuildQueue : dépend de SettingsManager
+    //    Crée en interne : BuildJobModel, JobStorage, BuildRunner
+    auto *queue    = new BuildQueue(settings, &app);
+
+    // 3. LogModel : indépendant, alimenté par BuildQueue
+    auto *logModel = new LogModel(&app);
+
+    // Connecte les logs du runner → LogModel
+    // BuildQueue réémet les logLine de BuildRunner via errorOccurred (temporaire)
+    // À terme : exposer un signal logLine directement sur BuildQueue
+
+    // ── Exposer les objets au QML ─────────────────────────────────────────────
+    QQmlApplicationEngine engine;
+
+    // buildQueue.model → remplace pluginsInfo dans MainScreenForm.ui.qml
+    engine.rootContext()->setContextProperty("buildQueue",      queue);
+
+    // logModel → remplace le ListModel statique dans BuildLogPanel.qml
+    engine.rootContext()->setContextProperty("logModel",        logModel);
+
+    // settingsManager → utilisé par le dialog Settings dans App.qml
+    engine.rootContext()->setContextProperty("settingsManager", settings);
+
+    const QUrl url(mainQmlFile);
+    QObject::connect(
+                &engine, &QQmlApplicationEngine::objectCreated, &app,
+                [url](QObject *obj, const QUrl &objUrl) {
+        if (!obj && url == objUrl)
+            QCoreApplication::exit(-1);
+    }, Qt::QueuedConnection);
+
+    engine.addImportPath(QCoreApplication::applicationDirPath() + "/qml");
+    engine.addImportPath(":/");
+    engine.load(url);
+
+    if (engine.rootObjects().isEmpty())
+        return -1;
+
+    return app.exec();
+}

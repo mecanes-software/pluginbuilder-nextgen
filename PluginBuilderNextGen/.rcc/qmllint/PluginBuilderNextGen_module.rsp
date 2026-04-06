@@ -1,0 +1,12 @@
+-I
+C:/Users/MEC/Project/Personnel/Qt/pluginBuilder-ng-source/qml
+-I
+C:/Users/MEC/Project/Personnel/Qt/pluginBuilder-ng-source/qml
+-I
+C:/Qt/6.10.1/mingw_64/qml
+--resource
+C:/Users/MEC/Project/Personnel/Qt/pluginBuilder-ng-source/PluginBuilderNextGen/.qt/rcc/qmake_PluginBuilderNextGen.qrc
+--resource
+C:/Users/MEC/Project/Personnel/Qt/pluginBuilder-ng-source/PluginBuilderNextGen/.qt/rcc/PluginBuilderNextGen_raw_qml_0.qrc
+--module
+PluginBuilderNextGen

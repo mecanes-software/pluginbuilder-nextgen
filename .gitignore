@@ -1,3 +1,8 @@
+# Qt / CMake build
+build/
+*-Debug/
+*-Release/
+
 # C++ objects and libs
 *.slo
 *.lo
@@ -52,3 +57,13 @@ compile_commands.json
 *creator.user*
 
 *_qmlcache.qrc
+
+# Build outputs
+*.exe
+*-Debug/
+*-Release/
+build/
+
+P l u g i n B u i l d e r N e x t G e n A p p - D e b u g / 
+ 
+ 

@@ -14,8 +14,7 @@ Rectangle {
     property bool   medium:      false
     property string jobName:     ""
 
-    // ── Modèle log (sera remplacé par un C++ model plus tard) ──────
-    property alias logModel: logRepeater.model
+    property var logSource: null // sera passé depuis MainScreenForm
 
     // ── Couleurs ───────────────────────────────────────────────────
     property color colorBg:       "#0d1017"
@@ -133,32 +132,7 @@ Rectangle {
                     Repeater {
                         id: logRepeater
 
-                        model: ListModel {
-                            ListElement {
-                                t: "12:04:01"; level: "INFO"
-                                message: "Queue initialized with EOSAuth and Achievements"
-                            }
-                            ListElement {
-                                t: "12:04:03"; level: "INFO"
-                                message: "Reading descriptor file and validating target platforms"
-                            }
-                            ListElement {
-                                t: "12:04:08"; level: "WARN"
-                                message: "Optional module OnlineSubsystem not found for one target"
-                            }
-                            ListElement {
-                                t: "12:04:15"; level: "INFO"
-                                message: "Building UE 5.3 / Win64 worker #1"
-                            }
-                            ListElement {
-                                t: "12:04:21"; level: "SUCCESS"
-                                message: "ZIP package generated for EOSAuth"
-                            }
-                            ListElement {
-                                t: "12:04:24"; level: "INFO"
-                                message: "Preparing FAB export structure for next artifact"
-                            }
-                        }
+                        model: root.logSource
 
                         delegate: RowLayout {
                             width:   parent.width
@@ -166,7 +140,7 @@ Rectangle {
 
                             // Timestamp
                             Label {
-                                text:           t
+                                text: model.timeString
                                 font.pixelSize: 11
                                 font.family:    "Courier New"
                                 color:          root.colorTxtHint
@@ -178,33 +152,33 @@ Rectangle {
                                 width:  64
                                 height: 20
                                 radius: 10
-                                color: level === "WARN"    ? root.colorAmberSoft
-                                     : level === "SUCCESS" ? root.colorGreenSoft
-                                     : level === "ERROR"   ? root.colorRedSoft
+                                color: model.level === "WARN"    ? root.colorAmberSoft
+                                     : model.level === "SUCCESS" ? root.colorGreenSoft
+                                     : model.level === "ERROR"   ? root.colorRedSoft
                                      : Qt.rgba(1, 1, 1, 0.05)
 
                                 Label {
                                     anchors.centerIn: parent
-                                    text:           level
+                                    text:           model.level
                                     font.pixelSize: 9
                                     font.bold:      true
                                     font.family:    "Courier New"
-                                    color: level === "WARN"    ? root.colorAmber
-                                         : level === "SUCCESS" ? root.colorGreen
-                                         : level === "ERROR"   ? root.colorRed
+                                    color: model.level === "WARN"    ? root.colorAmber
+                                         : model.level === "SUCCESS" ? root.colorGreen
+                                         : model.level === "ERROR"   ? root.colorRed
                                          : root.colorTxtSoft
                                 }
                             }
 
                             // Message
                             Label {
-                                text:           message
+                                text:           model.message
                                 font.pixelSize: 11
                                 font.family:    "Courier New"
                                 wrapMode:       Text.WrapAnywhere
                                 Layout.fillWidth: true
-                                color: level === "WARN"    ? root.colorAmber
-                                     : level === "SUCCESS" ? root.colorGreen
+                                color: model.level === "WARN"    ? root.colorAmber
+                                     : model.level === "SUCCESS" ? root.colorGreen
                                      : root.colorTxt
                             }
                         }
