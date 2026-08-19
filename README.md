@@ -98,8 +98,8 @@ ship alongside the executable.
 ## Building from source
 
 ```bash
-git clone --recurse-submodules https://github.com/Mecanes-Org/pluginBuilder-nextgen-source.git
-cd pluginBuilder-nextgen-source
+git clone --recurse-submodules https://github.com/Mecanes-Org/pluginBuilder-nextgen.git
+cd pluginBuilder-nextgen
 ```
 
 If you already cloned without the flag:
@@ -128,7 +128,7 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-Eight suites, around 130 cases, roughly two seconds. They need no network and
+Ten suites, around 160 cases, roughly two seconds. They need no network and
 no Unreal Engine installation: the scheduler tests drive a fake runner that
 completes on a timer instead of launching UAT, which is what makes concurrency
 and cancellation verifiable at all.
@@ -142,6 +142,8 @@ and cancellation verifiable at all.
 | `tst_archiver` | Real compress-then-read-back round trip, on real files |
 | `tst_unrealregistry` | Engine discovery, ordering and persistence |
 | `tst_logmodel` | Log model contract, capping and filtering |
+| `tst_joblogwriter` | Per-job log files, capping, path safety |
+| `tst_diagnosticmodel` | Compiler diagnostics, per-job filtering |
 | `tst_updatechecker` | Version ordering |
 
 ---

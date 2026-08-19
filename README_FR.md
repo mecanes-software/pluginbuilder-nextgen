@@ -100,8 +100,8 @@ rien à livrer à côté de l'exécutable.
 ## Compilation depuis les sources
 
 ```bash
-git clone --recurse-submodules https://github.com/Mecanes-Org/pluginBuilder-nextgen-source.git
-cd pluginBuilder-nextgen-source
+git clone --recurse-submodules https://github.com/Mecanes-Org/pluginBuilder-nextgen.git
+cd pluginBuilder-nextgen
 ```
 
 Si vous avez déjà cloné sans l'option :
@@ -131,7 +131,7 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-Huit suites, environ 130 cas, à peu près deux secondes. Elles ne demandent ni
+Dix suites, environ 160 cas, à peu près deux secondes. Elles ne demandent ni
 réseau ni installation d'Unreal Engine : les tests de l'ordonnanceur pilotent
 un runner factice qui se termine sur un timer au lieu de lancer UAT, ce qui est
 précisément ce qui rend le parallélisme et l'annulation vérifiables.
@@ -145,6 +145,8 @@ précisément ce qui rend le parallélisme et l'annulation vérifiables.
 | `tst_archiver` | Aller-retour compression/relecture réel, sur de vrais fichiers |
 | `tst_unrealregistry` | Découverte, tri et persistance des engines |
 | `tst_logmodel` | Contrat du modèle de journal, plafonnement et filtrage |
+| `tst_joblogwriter` | Journaux par job, plafonnement, sûreté des chemins |
+| `tst_diagnosticmodel` | Diagnostics compilateur, filtrage par job |
 | `tst_updatechecker` | Ordre des versions |
 
 ---

@@ -9,12 +9,38 @@
 
 namespace {
 
-//! Public, unauthenticated endpoint. No identifiers, no query parameters.
-const char *kReleasesEndpoint =
-    "https://api.github.com/repos/Mecanes-Org/pluginBuilder-nextgen-source/releases/latest";
+/*!
+ * rief The repository the update check looks at.
+ *
+ * EN: Kept as a single constant so pointing the check somewhere else is a
+ *     one-line change. Two situations call for that:
+ *       - the repository is private, in which case GitHub answers 404 to an
+ *         unauthenticated request and no release will ever be found. Making
+ *         it public is the fix; embedding a token in a distributed binary is
+ *         not, since anyone can read it out of the executable.
+ *       - releases are published from a separate public repository while the
+ *         source stays private -- then only this line changes.
+ *
+ * FR: Conserve comme constante unique pour qu il suffise d une ligne pour
+ *     viser un autre depot. Deux situations le demandent :
+ *       - le depot est prive, auquel cas GitHub repond 404 a une requete non
+ *         authentifiee et aucune release ne sera jamais trouvee. Le rendre
+ *         public est la solution ; embarquer un token dans un binaire
+ *         distribue n en est pas une, n importe qui pouvant le lire dans
+ *         l executable.
+ *       - les releases sont publiees depuis un depot public distinct tandis
+ *         que le source reste prive -- seule cette ligne change alors.
+ */
+const char *kRepository = "Mecanes-Org/pluginBuilder-nextgen";
 
-const char *kReleasesPage =
-    "https://github.com/Mecanes-Org/pluginBuilder-nextgen-source/releases/latest";
+//! Public, unauthenticated endpoint. No identifiers, no query parameters.
+const QString kReleasesEndpoint =
+    QStringLiteral("https://api.github.com/repos/%1/releases/latest")
+        .arg(QLatin1String(kRepository));
+
+const QString kReleasesPage =
+    QStringLiteral("https://github.com/%1/releases/latest")
+        .arg(QLatin1String(kRepository));
 
 /*!
  * \brief Split a version into numeric components, ignoring any suffix.
@@ -96,7 +122,7 @@ void UpdateChecker::checkNow()
     options.headers.insert("Accept",     "application/vnd.github+json");
     options.timeoutMs = 10000;
 
-    m_api->Get(QUrl(QString::fromLatin1(kReleasesEndpoint)), options);
+    m_api->Get(QUrl(kReleasesEndpoint), options);
 }
 
 void UpdateChecker::finish(const QString &latest, const QString &url, const QString &message)
@@ -105,7 +131,7 @@ void UpdateChecker::finish(const QString &latest, const QString &url, const QStr
     emit checkingChanged();
 
     m_latestVersion  = latest;
-    m_releaseUrl     = url.isEmpty() ? QString::fromLatin1(kReleasesPage) : url;
+    m_releaseUrl     = url.isEmpty() ? kReleasesPage : url;
     m_statusMessage  = message;
     m_updateAvailable = !latest.isEmpty()
                         && compareVersions(m_currentVersion, latest) < 0;
@@ -118,9 +144,8 @@ void UpdateChecker::finish(const QString &latest, const QString &url, const QStr
 
 void UpdateChecker::openReleasePage() const
 {
-    QDesktopServices::openUrl(QUrl(m_releaseUrl.isEmpty()
-                                       ? QString::fromLatin1(kReleasesPage)
-                                       : m_releaseUrl));
+    QDesktopServices::openUrl(QUrl(m_releaseUrl.isEmpty() ? kReleasesPage
+                                                          : m_releaseUrl));
 }
 
 int UpdateChecker::compareVersions(const QString &a, const QString &b)
