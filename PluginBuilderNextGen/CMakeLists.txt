@@ -7,6 +7,16 @@ option(BUILD_PB_TESTS "Build Plugin Builder unit tests" ON)
 
 project(PluginBuilderNextGenApp LANGUAGES CXX)
 
+# Version de l application.
+#
+# Volontairement une variable simple, et NON le mot-cle VERSION de project() :
+# qt_add_qml_module utilise ${PROJECT_VERSION} comme version par defaut des
+# modules QML. Renseigner project(VERSION 0.3.0) faisait donc passer tous les
+# modules -- y compris ceux de Qt Design Studio dans Dependencies/ -- en
+# version 0.3, et les imports attendant la 1.0 echouaient au demarrage avec
+# "StudioApplication is not a type".
+set(PB_VERSION "0.3.0")
+
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
 set(CMAKE_AUTOMOC ON)
@@ -17,7 +27,7 @@ set(QML_IMPORT_PATH ${QT_QML_OUTPUT_DIRECTORY}
     FORCE
 )
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickTimeline ShaderTools)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickTimeline ShaderTools Network)
 qt_standard_project_setup()
 
 
@@ -32,7 +42,8 @@ qt_add_executable(${CMAKE_PROJECT_NAME}
     App/jobstorage.h App/jobstorage.cpp
     App/logmodel.h App/logmodel.cpp
     App/settingsmanager.h App/settingsmanager.cpp
-    App/unrealinstallmodel.h App/unrealinstallmodel.cpp)
+    App/unrealinstallmodel.h App/unrealinstallmodel.cpp
+    App/updatechecker.h App/updatechecker.cpp)
 qt_add_resources(${CMAKE_PROJECT_NAME} "configuration"
     PREFIX "/"
     FILES
@@ -48,7 +59,32 @@ if (LINK_INSIGHT)
     include(insight OPTIONAL)
 endif ()
 
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE PbCore)
+# ── QApi ──────────────────────────────────────────────────────────────────
+# Bibliotheque maison de requetes HTTP, integree en submodule (libs/QApi).
+# Elle est declaree ici plutot que via add_subdirectory(libs/QApi) : le
+# CMakeLists de QApi enregistre aussi sa propre suite de tests, qui interroge
+# de vrais points d acces reseau. La tirer telle quelle rendrait notre ctest
+# dependant d une connexion. On compile donc ses sources en statique, ce qui
+# evite en prime une DLL a livrer.
+qt_add_library(QApi STATIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/../libs/QApi/QApi_global.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/../libs/QApi/qapi.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/../libs/QApi/qapi.cpp
+)
+target_include_directories(QApi PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../libs/QApi)
+target_link_libraries(QApi PUBLIC
+    Qt${QT_VERSION_MAJOR}::Core
+    Qt${QT_VERSION_MAJOR}::Network
+)
+# En statique, les deux cotes doivent voir la meme macro d export : sans cela
+# QAPI_EXPORT vaudrait dllimport chez le consommateur et le lien echouerait.
+target_compile_definitions(QApi PUBLIC QAPI_LIBRARY)
+
+target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE PbCore QApi)
+
+# La version du projet est lue a l execution par UpdateChecker.
+target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
+    PB_APP_VERSION="${PB_VERSION}")
 
 if (BUILD_PB_TESTS)
     enable_testing()

@@ -7,7 +7,7 @@
 # scheduler tests drive FakeTaskRunner rather than a real UAT process, which
 # is what makes concurrency and cancellation verifiable in milliseconds.
 
-find_package(Qt6 REQUIRED COMPONENTS Test)
+find_package(Qt6 REQUIRED COMPONENTS Test Gui)
 
 set(PB_TESTS
     tst_uatcommandbuilder
@@ -17,6 +17,7 @@ set(PB_TESTS
     tst_archiver
     tst_unrealregistry
     tst_logmodel
+    tst_updatechecker
 )
 
 # Certaines suites exercent des classes qui vivent dans l executable plutot
@@ -27,6 +28,15 @@ set(tst_logmodel_EXTRA_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/../App/logmodel.h
     ${CMAKE_CURRENT_SOURCE_DIR}/../App/logmodel.cpp
 )
+
+set(tst_updatechecker_EXTRA_SOURCES
+    ${CMAKE_CURRENT_SOURCE_DIR}/../App/updatechecker.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/../App/updatechecker.cpp
+)
+# Seule cette suite a besoin de QApi ; les autres restent sans reseau.
+# Qt Gui vient avec : UpdateChecker ouvre la page de release via
+# QDesktopServices, qui appartient a QtGui et non a QtCore.
+set(tst_updatechecker_EXTRA_LIBS QApi Qt${QT_VERSION_MAJOR}::Gui)
 
 # FakeTaskRunner.h declares a Q_OBJECT, so it must be listed as a source for
 # AUTOMOC to generate its meta-object; a header that is merely #included by a
@@ -46,6 +56,7 @@ foreach(test_name IN LISTS PB_TESTS)
     target_link_libraries(${test_name} PRIVATE
         PbCore
         Qt${QT_VERSION_MAJOR}::Test
+        ${${test_name}_EXTRA_LIBS}
     )
 
     # FakeTaskRunner.h lives next to the suites.

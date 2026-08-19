@@ -9,6 +9,7 @@
 #include "App/buildqueue.h"
 #include "App/logmodel.h"
 #include "App/unrealinstallmodel.h"
+#include "App/updatechecker.h"
 
 int main(int argc, char *argv[])
 {
@@ -18,6 +19,9 @@ int main(int argc, char *argv[])
     // ── Nommer l'application pour QSettings et QStandardPaths ────────────────
     app.setOrganizationName("Mecanes");
     app.setApplicationName ("PluginBuilderNextGen");
+#ifdef PB_APP_VERSION
+    app.setApplicationVersion(QStringLiteral(PB_APP_VERSION));
+#endif
 
     // ── Créer les objets C++ dans l'ordre des dépendances ────────────────────
     // 1. SettingsManager : pas de dépendance
@@ -40,6 +44,12 @@ int main(int argc, char *argv[])
     // lignes UE 5.1..5.5 ecrites en dur dans le dialogue de reglages.
     auto *unrealInstalls = new UnrealInstallModel(settings->registry(), &app);
 
+    // updateChecker : seul besoin reseau du projet. Le reglage
+    // checkUpdatesOnStartup existait deja mais n etait lu par personne.
+    auto *updateChecker = new UpdateChecker(app.applicationVersion(), &app);
+    if (settings->checkUpdatesOnStartup())
+        updateChecker->checkNow();
+
     // ── Exposer les objets au QML ─────────────────────────────────────────────
     QQmlApplicationEngine engine;
 
@@ -54,6 +64,9 @@ int main(int argc, char *argv[])
 
     // Modele des installations Unreal, pour le dialogue de reglages.
     engine.rootContext()->setContextProperty("unrealInstalls",  unrealInstalls);
+
+    // Verification de mise a jour, purement informative.
+    engine.rootContext()->setContextProperty("updateChecker",  updateChecker);
 
     const QUrl url(mainQmlFile);
     QObject::connect(
