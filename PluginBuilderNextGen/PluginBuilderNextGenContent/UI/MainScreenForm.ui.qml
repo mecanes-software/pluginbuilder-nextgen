@@ -1684,7 +1684,13 @@ Item {
                                                 width: parent.width
                                                 model: ["Production", "Debug"]
                                                 font.pixelSize: 13
+                                                // Hauteur explicite : un Rectangle nu a une taille
+                                                // implicite nulle et ecrasait celle fournie par le
+                                                // style, d ou un champ ecrase et non stylise.
+                                                height: 44
                                                 background: Rectangle {
+                                                    implicitWidth: 120
+                                                    implicitHeight: 44
                                                     radius: 12
                                                     color: root.bgSoft
                                                     border.color: parent.activeFocus ? root.accent : root.lineSoft
@@ -1697,6 +1703,70 @@ Item {
                                                     font: parent.font
                                                     color: root.txt
                                                     verticalAlignment: Text.AlignVCenter
+                                                }
+
+                                                // Indicateur et menu deroulant
+                                                // repris a la palette du
+                                                // projet : sans cela la liste
+                                                // ouverte gardait la surface
+                                                // grise du style Material.
+                                                indicator: Canvas {
+                                                    x: parent.width - width - 12
+                                                    y: (parent.height - height) / 2
+                                                    width: 10
+                                                    height: 6
+                                                    onPaint: {
+                                                        var ctx = getContext("2d")
+                                                        ctx.reset()
+                                                        ctx.moveTo(0, 0)
+                                                        ctx.lineTo(width, 0)
+                                                        ctx.lineTo(width / 2, height)
+                                                        ctx.closePath()
+                                                        ctx.fillStyle = root.txtSoft
+                                                        ctx.fill()
+                                                    }
+                                                }
+                                                popup: Popup {
+                                                    y: parent.height + 4
+                                                    width: parent.width
+                                                    implicitHeight: Math.min(
+                                                        contentItem.implicitHeight + 8, 240)
+                                                    padding: 4
+
+                                                    background: Rectangle {
+                                                        radius: 12
+                                                        color: root.panel
+                                                        border.color: root.lineSoft
+                                                        border.width: 1
+                                                    }
+
+                                                    contentItem: ListView {
+                                                        clip: true
+                                                        implicitHeight: contentHeight
+                                                        model: parent.visible
+                                                               ? buildProfileBox.delegateModel
+                                                               : null
+                                                        currentIndex: buildProfileBox.highlightedIndex
+                                                        ScrollIndicator.vertical: ScrollIndicator {}
+                                                    }
+                                                }
+                                                delegate: ItemDelegate {
+                                                    width: buildProfileBox.width
+                                                    height: 36
+                                                    highlighted: buildProfileBox.highlightedIndex === index
+
+                                                    background: Rectangle {
+                                                        radius: 8
+                                                        color: highlighted ? root.accentSoft
+                                                                           : "transparent"
+                                                    }
+                                                    contentItem: Label {
+                                                        leftPadding: 10
+                                                        text: modelData
+                                                        font.pixelSize: 13
+                                                        color: highlighted ? root.accent : root.txtSoft
+                                                        verticalAlignment: Text.AlignVCenter
+                                                    }
                                                 }
                                             }
                                         }
@@ -1718,7 +1788,13 @@ Item {
                                                 width: parent.width
                                                 model: ["Normal", "High", "Urgent"]
                                                 font.pixelSize: 13
+                                                // Hauteur explicite : un Rectangle nu a une taille
+                                                // implicite nulle et ecrasait celle fournie par le
+                                                // style, d ou un champ ecrase et non stylise.
+                                                height: 44
                                                 background: Rectangle {
+                                                    implicitWidth: 120
+                                                    implicitHeight: 44
                                                     radius: 12
                                                     color: root.bgSoft
                                                     border.color: parent.activeFocus ? root.accent : root.lineSoft
@@ -1731,6 +1807,70 @@ Item {
                                                     font: parent.font
                                                     color: root.txt
                                                     verticalAlignment: Text.AlignVCenter
+                                                }
+
+                                                // Indicateur et menu deroulant
+                                                // repris a la palette du
+                                                // projet : sans cela la liste
+                                                // ouverte gardait la surface
+                                                // grise du style Material.
+                                                indicator: Canvas {
+                                                    x: parent.width - width - 12
+                                                    y: (parent.height - height) / 2
+                                                    width: 10
+                                                    height: 6
+                                                    onPaint: {
+                                                        var ctx = getContext("2d")
+                                                        ctx.reset()
+                                                        ctx.moveTo(0, 0)
+                                                        ctx.lineTo(width, 0)
+                                                        ctx.lineTo(width / 2, height)
+                                                        ctx.closePath()
+                                                        ctx.fillStyle = root.txtSoft
+                                                        ctx.fill()
+                                                    }
+                                                }
+                                                popup: Popup {
+                                                    y: parent.height + 4
+                                                    width: parent.width
+                                                    implicitHeight: Math.min(
+                                                        contentItem.implicitHeight + 8, 240)
+                                                    padding: 4
+
+                                                    background: Rectangle {
+                                                        radius: 12
+                                                        color: root.panel
+                                                        border.color: root.lineSoft
+                                                        border.width: 1
+                                                    }
+
+                                                    contentItem: ListView {
+                                                        clip: true
+                                                        implicitHeight: contentHeight
+                                                        model: parent.visible
+                                                               ? priorityBox.delegateModel
+                                                               : null
+                                                        currentIndex: priorityBox.highlightedIndex
+                                                        ScrollIndicator.vertical: ScrollIndicator {}
+                                                    }
+                                                }
+                                                delegate: ItemDelegate {
+                                                    width: priorityBox.width
+                                                    height: 36
+                                                    highlighted: priorityBox.highlightedIndex === index
+
+                                                    background: Rectangle {
+                                                        radius: 8
+                                                        color: highlighted ? root.accentSoft
+                                                                           : "transparent"
+                                                    }
+                                                    contentItem: Label {
+                                                        leftPadding: 10
+                                                        text: modelData
+                                                        font.pixelSize: 13
+                                                        color: highlighted ? root.accent : root.txtSoft
+                                                        verticalAlignment: Text.AlignVCenter
+                                                    }
                                                 }
                                             }
                                         }

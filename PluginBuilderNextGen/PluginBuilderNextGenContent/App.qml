@@ -383,8 +383,8 @@ ApplicationWindow {
     // ── Settings Dialog ────────────────────────────────────────
     Dialog {
             id: settingsDialog
-            width: 560
-            height: 440
+            width: 620
+            height: 620
             x: Math.round((parent.width  - width)  / 2)
             y: Math.round((parent.height - height) / 2)
             modal: true
@@ -417,11 +417,19 @@ ApplicationWindow {
                 }
             }
 
-            contentItem: ScrollView {
-                clip: true
-                ColumnLayout {
-                    width: parent.width
-                    spacing: 0
+            contentItem: Rectangle {
+                // Fond sombre explicite : sans lui, le style Material applique
+                // une surcouche d elevation claire sur la zone de contenu, qui
+                // tranchait avec l en-tete et le pied restes sombres.
+                color: main.panel
+
+                ScrollView {
+                    anchors.fill: parent
+                    clip: true
+
+                    ColumnLayout {
+                        width: parent.width
+                        spacing: 0
 
                     Label {
                         text: qsTr("UNREAL ENGINE INSTALLATIONS")
@@ -447,6 +455,9 @@ ApplicationWindow {
                             removable: true
                             warning:  !model.usable
                             Layout.fillWidth: true
+                            // De l air entre les installations : collees, les
+                            // lignes se lisaient comme un seul bloc.
+                            Layout.bottomMargin: 8
 
                             onBrowseClicked: settingsManager.browseUbtPath(model.version)
                             onRemoveClicked: settingsManager.removeUnrealInstall(model.version)
@@ -562,8 +573,8 @@ ApplicationWindow {
 
                         Item { Layout.fillWidth: true }
                     }
-
                     }
+                }
             }
 
             footer: Rectangle {
