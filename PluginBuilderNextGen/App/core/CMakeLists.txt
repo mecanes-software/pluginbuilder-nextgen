@@ -19,6 +19,8 @@ qt_add_library(PbCore STATIC
     config/UnrealInstall.h
     config/UnrealInstallRegistry.h  config/UnrealInstallRegistry.cpp
 
+    io/JobLogWriter.h           io/JobLogWriter.cpp
+
     post/IArchiver.h
     post/SystemZipArchiver.h    post/Archivers.cpp
     post/PostBuildPipeline.h    post/PostBuildPipeline.cpp

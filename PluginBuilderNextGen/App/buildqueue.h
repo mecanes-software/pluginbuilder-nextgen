@@ -5,6 +5,7 @@
 #include "App/logmodel.h"
 #include "core/exec/ProcessTaskRunner.h"
 #include "core/exec/TaskScheduler.h"
+#include "core/io/JobLogWriter.h"
 #include "core/model/JobExecution.h"
 
 #include <QHash>
@@ -158,6 +159,9 @@ public:
     Q_INVOKABLE QString logsFolder() const;
     Q_INVOKABLE void    openLogsFolder();
 
+    //! Ouvre le fichier journal complet du job dans l editeur par defaut.
+    Q_INVOKABLE void    openJobLogFile(const QString &id) const;
+
 signals:
     void runningChanged();
     void activeCountChanged();
@@ -215,6 +219,11 @@ private:
 
     pb::ProcessTaskRunnerFactory m_runnerFactory;
     pb::TaskScheduler           *m_scheduler { nullptr };
+
+    // Journal complet sur disque : le modele en memoire est plafonne et
+    // perd les premieres lignes, justement la ou se trouve la premiere
+    // erreur.
+    pb::JobLogWriter            *m_logWriter { nullptr };
 
     //! jobId -> aggregate of that job's tasks.
     QHash<QString, pb::JobExecution> m_executions;

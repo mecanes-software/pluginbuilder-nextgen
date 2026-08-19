@@ -354,8 +354,13 @@ ApplicationWindow {
             }
 
             MenuItem {
-                text: qsTr("Check Update")
+                text: updateChecker.checking ? qsTr("Checking...") : qsTr("Check Update")
+                enabled: !updateChecker.checking
                 icon.name: "system-software-update"
+                onTriggered: {
+                    updateChecker.checkNow()
+                    updateDialog.open()
+                }
                 contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.accent : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
                 background: Rectangle { implicitHeight: 40; radius: 6; color: parent.highlighted ? main.accentSoft : "transparent"; Behavior on color { ColorAnimation { duration: 80 } } }
             }
@@ -634,6 +639,149 @@ ApplicationWindow {
             }
         }
 
+
+    // ── Dialogue de mise a jour ────────────────────────────────────
+    //
+    // Uniquement ouvert quand l utilisateur demande la verification depuis le
+    // menu. La verification au demarrage reste silencieuse : elle ne doit pas
+    // s interposer entre l utilisateur et ses builds.
+    Dialog {
+        id: updateDialog
+        width: 460
+        // Hauteur fixe : le message d erreur du serveur peut etre long, et une
+        // hauteur implicite laissait le texte deborder sur le pied de page.
+        height: 280
+        x: Math.round((parent.width  - width)  / 2)
+        y: Math.round((parent.height - height) / 2)
+        modal: true
+
+        background: Rectangle {
+            radius: 16
+            color: main.panel
+            border.color: main.line
+            border.width: 1
+        }
+
+        header: Rectangle {
+            height: 52
+            color: "transparent"
+            Label {
+                anchors.left: parent.left
+                anchors.leftMargin: 20
+                anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("Software update")
+                font.pixelSize: 15
+                font.bold: true
+                color: main.txt
+            }
+            Rectangle {
+                anchors.bottom: parent.bottom
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: 1
+                color: main.line
+            }
+        }
+
+        contentItem: Rectangle {
+            color: main.panel
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 20
+                spacing: 10
+
+                Label {
+                    text: updateChecker.checking
+                          ? qsTr("Checking for updates...")
+                          : (updateChecker.statusMessage !== ""
+                             ? updateChecker.statusMessage
+                             : qsTr("No check has run yet."))
+                    font.pixelSize: 13
+                    color: updateChecker.updateAvailable ? main.accent : main.txtSoft
+                    wrapMode: Text.WordWrap
+                    // Un message serveur verbeux est tronque plutot que de
+                    // pousser le reste du dialogue hors de l ecran.
+                    elide: Text.ElideRight
+                    maximumLineCount: 4
+                    Layout.fillWidth: true
+                    Layout.maximumHeight: 80
+                }
+
+                Label {
+                    text: qsTr("Installed version: %1").arg(updateChecker.currentVersion)
+                    font.pixelSize: 12
+                    color: main.txtDim
+                }
+
+                Item { Layout.fillHeight: true }
+            }
+        }
+
+        footer: Rectangle {
+            height: 60
+            color: "transparent"
+            Rectangle {
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: 1
+                color: main.line
+            }
+            RowLayout {
+                anchors.fill: parent
+                anchors.margins: 14
+                spacing: 10
+                Item { Layout.fillWidth: true }
+
+                Rectangle {
+                    width: 90
+                    height: 34
+                    radius: 10
+                    color: main.panelHi
+                    border.color: main.lineSoft
+                    border.width: 1
+                    Label {
+                        anchors.centerIn: parent
+                        text: qsTr("Close")
+                        font.pixelSize: 13
+                        color: main.txtSoft
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: updateDialog.close()
+                    }
+                }
+
+                // N apparait que s il y a reellement quelque chose a telecharger.
+                // Rien n est installe automatiquement : le lien s ouvre dans le
+                // navigateur et l utilisateur decide.
+                Rectangle {
+                    visible: updateChecker.updateAvailable
+                    width: 150
+                    height: 34
+                    radius: 10
+                    color: main.accent
+                    Label {
+                        anchors.centerIn: parent
+                        text: qsTr("Open release page")
+                        font.pixelSize: 13
+                        font.bold: true
+                        color: "white"
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            updateChecker.openReleasePage()
+                            updateDialog.close()
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     // ── Dialogs Export / Import ────────────────────────────────────
     FileDialog {

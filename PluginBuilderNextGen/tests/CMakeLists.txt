@@ -18,6 +18,7 @@ set(PB_TESTS
     tst_unrealregistry
     tst_logmodel
     tst_updatechecker
+    tst_joblogwriter
 )
 
 # Certaines suites exercent des classes qui vivent dans l executable plutot

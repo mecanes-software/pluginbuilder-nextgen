@@ -26,6 +26,11 @@ BuildQueue::BuildQueue(SettingsManager *settings, LogModel *logModel, QObject *p
     m_model   = new BuildJobModel(this);
     m_storage = new JobStorage(this);
 
+    m_logWriter = new JobLogWriter(this);
+    // Les journaux de builds anciens n interessent plus personne et le dossier
+    // grossirait indefiniment.
+    m_logWriter->pruneOlderThan(30);
+
     m_scheduler = new TaskScheduler(&m_runnerFactory, this);
     m_scheduler->setMaxParallel(settings ? settings->maxParallelJobs() : 2);
 
@@ -378,6 +383,11 @@ QString BuildQueue::jobIdForTask(const QString &taskId) const
 
 void BuildQueue::onTaskStarted(const BuildTask &task)
 {
+    // Un fichier par job, ouvert a la premiere tache : le modele en memoire
+    // est plafonne et jettera les premieres lignes d un build bavard.
+    if (m_logWriter && m_executions.value(task.jobId).finishedTasks() == 0)
+        m_logWriter->beginJob(task.jobId, task.jobName);
+
     if (BuildJob *job = m_model->jobById(task.jobId)) {
         job->setStatus(toKey(JobStatus::Running));
         job->setMessage(tr("Building UE %1").arg(task.ueVersion));
@@ -416,6 +426,9 @@ void BuildQueue::onTaskLog(const QString &taskId, LogLevel level, const QString 
     const QString jobId = jobIdForTask(taskId);
     if (m_logModel)
         m_logModel->appendLine(jobId, toKey(level), message);
+    // Le fichier garde l historique complet, sans plafond.
+    if (m_logWriter)
+        m_logWriter->appendLine(jobId, level, message);
 }
 
 void BuildQueue::onTaskFinished(const ITaskRunner::Result &result)
@@ -448,6 +461,8 @@ void BuildQueue::onTaskFinished(const ITaskRunner::Result &result)
     // The job is only finished once every one of its tasks is -- this is what
     // stops a multi-version job reading "done" after its first version.
     if (it->isComplete()) {
+        if (m_logWriter)
+            m_logWriter->endJob(jobId);
         const JobStatus status = it->status();
         emit buildFinished(jobId, status == JobStatus::Succeeded);
         persistAsync();
@@ -554,8 +569,33 @@ bool BuildQueue::importJobs(const QString &filePath)
 
 QString BuildQueue::logsFolder() const
 {
-    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
-           + QStringLiteral("/logs");
+    return m_logWriter ? m_logWriter->logsDirectory()
+                       : QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+                             + QStringLiteral("/logs");
+}
+
+void BuildQueue::openJobLogFile(const QString &id) const
+{
+    if (!m_logWriter)
+        return;
+
+    QString path = m_logWriter->filePathFor(id);
+
+    // Le fichier du job en cours est connu directement ; pour un job termine
+    // il faut retrouver le plus recent, son flux etant deja ferme.
+    if (path.isEmpty()) {
+        QDir dir(m_logWriter->logsDirectory());
+        const QFileInfoList entries = dir.entryInfoList(
+            {QStringLiteral("*%1*.log").arg(id.left(8))},
+            QDir::Files, QDir::Time);
+        if (!entries.isEmpty())
+            path = entries.first().absoluteFilePath();
+    }
+
+    if (!path.isEmpty() && QFileInfo::exists(path))
+        QDesktopServices::openUrl(QUrl::fromLocalFile(path));
+    else
+        QDesktopServices::openUrl(QUrl::fromLocalFile(logsFolder()));
 }
 
 void BuildQueue::openLogsFolder()
