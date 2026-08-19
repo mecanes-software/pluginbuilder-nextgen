@@ -40,6 +40,9 @@ CMakeLists.txt.user*
 *creator.user*
 # QDS merge leftovers (*.qtds.<sha>)
 *.qmlproject.qtds.[0-9a-f]*
+# QDS per-user project settings: holds a machine-unique EnvironmentId and the
+# local build directory, exactly like CMakeLists.txt.user. Never share it.
+*.qmlproject.qtds
 
 # ─── Binaries / objects ────────────────────────────────────────────────────
 *.exe
