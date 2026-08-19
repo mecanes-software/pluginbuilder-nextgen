@@ -2,7 +2,21 @@
 cmake_minimum_required(VERSION 3.21.1)
 
 option(LINK_INSIGHT "Link Qt Insight Tracker library" ON)
-option(BUILD_QDS_COMPONENTS "Build design studio components" ON)
+#
+# Composants Qt Design Studio (Dependencies/Components/) : desactives par
+# defaut.
+#
+# L application n en importe aucun. Les construire genere des cibles aux noms
+# tres longs -- par exemple
+# QuickUltraLiteStudioComponentsplugin_QtQuickUltralite_Studio_ComponentsPlugin
+# -- dont le fichier .moc atteint 263 caracteres des que le dossier de build
+# est dans une arborescence un peu profonde. Windows plafonnant a 260, moc ne
+# peut pas creer le fichier et la compilation echoue sur
+# ".moc: No such file or directory", une erreur qui ressemble a un probleme de
+# code sans en etre un.
+#
+# Les remettre a ON si un composant QDS est reellement utilise dans le QML.
+option(BUILD_QDS_COMPONENTS "Build design studio components" OFF)
 option(BUILD_PB_TESTS "Build Plugin Builder unit tests" ON)
 
 project(PluginBuilderNextGenApp LANGUAGES CXX)
@@ -48,6 +62,14 @@ qt_add_resources(${CMAKE_PROJECT_NAME} "configuration"
     PREFIX "/"
     FILES
         qtquickcontrols2.conf)
+
+# qds.cmake est genere par Qt Design Studio et lie QtQuickDesignerComponents
+# sans condition. Plutot que de modifier un fichier regenere par l outil, on
+# fournit une cible vide quand les composants ne sont pas construits : le lien
+# reste valide et la modification survit a une regeneration par QDS.
+if (NOT BUILD_QDS_COMPONENTS AND NOT TARGET QtQuickDesignerComponents)
+    add_library(QtQuickDesignerComponents INTERFACE)
+endif()
 
 include(qds)
 
