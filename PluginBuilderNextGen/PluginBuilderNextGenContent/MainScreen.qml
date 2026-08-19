@@ -52,7 +52,9 @@ MainScreenForm {
     onCurrentJobIndexChanged: {
         updateDisplayJob(currentJobIndex)
         if (currentJobIndex < 0) {
-            logModel.setFilter("__empty__")   // désélection → tout le log
+            // Deselection : on montre tout le log. setFilter("__empty__")
+            // filtrait sur un identifiant inexistant et masquait donc tout.
+            logModel.clearFilter()
             return
         }
 
@@ -184,10 +186,10 @@ MainScreenForm {
         pluginDistPath.text = ""
         pluginName    = ""
         pluginVersion = ""
-        for (var i = 0; i < ueVersions.count; i++) {
-            var v = ueVersions.get(i).ver
-            ueVersions.setProperty(i, "versionChecked", v === "5.3" || v === "5.4")
-        }
+        // Coche la version la plus recente disponible plutot que 5.3/5.4 en
+        // dur : ces deux-la peuvent tres bien ne pas etre installees.
+        for (var i = 0; i < ueVersions.count; i++)
+            ueVersions.setProperty(i, "versionChecked", i === ueVersions.count - 1)
         for (var j = 0; j < platforms.count; j++) {
             var p = platforms.get(j).plat
             platforms.setProperty(j, "platChecked", p === "Win64" || p === "Linux")
@@ -217,6 +219,38 @@ MainScreenForm {
         displayJobPriority     = j.priority
         displayJobUEVersions   = j.ueVersions.join(",")
         displayJobPlatforms    = j.platforms.join(",")
+    }
+
+    // ── Versions UE disponibles ───────────────────────────────────
+    //
+    // Le modele des chips est alimente par les installations reellement
+    // detectees, pas par une liste ecrite en dur. Sur cette machine cela fait
+    // apparaitre UE 5.6, 5.7 et 5.8, qui existaient sur le disque mais que
+    // l ancienne liste figee (5.1 a 5.7) ne pouvait pas proposer.
+    function syncUeVersions() {
+        // On memorise ce qui etait coche pour ne pas perdre la selection de
+        // l utilisateur quand la liste est reconstruite.
+        var wasChecked = {}
+        for (var i = 0; i < ueVersions.count; i++) {
+            if (ueVersions.get(i).versionChecked)
+                wasChecked[ueVersions.get(i).ver] = true
+        }
+
+        var available = settingsManager.availableUeVersions
+        ueVersions.clear()
+        for (var j = 0; j < available.length; j++) {
+            ueVersions.append({
+                ver: available[j],
+                versionChecked: wasChecked[available[j]] === true
+            })
+        }
+    }
+
+    Component.onCompleted: syncUeVersions()
+
+    Connections {
+        target: settingsManager
+        function onUnrealInstallsChanged() { syncUeVersions() }
     }
 
     // ── Utilitaire ────────────────────────────────────────────────

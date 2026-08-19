@@ -75,36 +75,13 @@ Item {
     property int pendingDeleteIndex: -1
 
     // ── Modèle UE versions ─────────────────────────────────────────
-    property ListModel ueVersions: ListModel {
-        ListElement {
-            ver: "5.1"
-            versionChecked: false
-        }
-        ListElement {
-            ver: "5.2"
-            versionChecked: false
-        }
-        ListElement {
-            ver: "5.3"
-            versionChecked: true
-        }
-        ListElement {
-            ver: "5.4"
-            versionChecked: true
-        }
-        ListElement {
-            ver: "5.5"
-            versionChecked: false
-        }
-        ListElement {
-            ver: "5.6"
-            versionChecked: false
-        }
-        ListElement {
-            ver: "5.7"
-            versionChecked: false
-        }
-    }
+    //
+    // Volontairement vide : il est peuple a l execution par
+    // MainScreen.syncUeVersions() depuis les installations reellement
+    // presentes sur la machine. La liste etait auparavant ecrite en dur ici
+    // (5.1 a 5.7), ce qui affichait des versions non installees et masquait
+    // celles qui l etaient.
+    property ListModel ueVersions: ListModel {}
 
     property ListModel platforms: ListModel {
         ListElement {

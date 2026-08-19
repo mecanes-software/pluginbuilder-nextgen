@@ -8,6 +8,7 @@
 #include "App/settingsmanager.h"
 #include "App/buildqueue.h"
 #include "App/logmodel.h"
+#include "App/unrealinstallmodel.h"
 
 int main(int argc, char *argv[])
 {
@@ -35,6 +36,10 @@ int main(int argc, char *argv[])
     // BuildQueue réémet les logLine de BuildRunner via errorOccurred (temporaire)
     // À terme : exposer un signal logLine directement sur BuildQueue
 
+    // unrealInstalls : la liste dynamique des engines, qui remplace les cinq
+    // lignes UE 5.1..5.5 ecrites en dur dans le dialogue de reglages.
+    auto *unrealInstalls = new UnrealInstallModel(settings->registry(), &app);
+
     // ── Exposer les objets au QML ─────────────────────────────────────────────
     QQmlApplicationEngine engine;
 
@@ -46,6 +51,9 @@ int main(int argc, char *argv[])
 
     // settingsManager → utilisé par le dialog Settings dans App.qml
     engine.rootContext()->setContextProperty("settingsManager", settings);
+
+    // Modele des installations Unreal, pour le dialogue de reglages.
+    engine.rootContext()->setContextProperty("unrealInstalls",  unrealInstalls);
 
     const QUrl url(mainQmlFile);
     QObject::connect(

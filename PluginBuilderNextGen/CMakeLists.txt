@@ -31,7 +31,8 @@ qt_add_executable(${CMAKE_PROJECT_NAME}
     App/buildqueue.h App/buildqueue.cpp
     App/jobstorage.h App/jobstorage.cpp
     App/logmodel.h App/logmodel.cpp
-    App/settingsmanager.h App/settingsmanager.cpp)
+    App/settingsmanager.h App/settingsmanager.cpp
+    App/unrealinstallmodel.h App/unrealinstallmodel.cpp)
 qt_add_resources(${CMAKE_PROJECT_NAME} "configuration"
     PREFIX "/"
     FILES

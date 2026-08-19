@@ -424,7 +424,7 @@ ApplicationWindow {
                     spacing: 0
 
                     Label {
-                        text: "UNREAL ENGINE PATHS"
+                        text: "UNREAL ENGINE INSTALLATIONS"
                         font.pixelSize: 11
                         font.bold: true
                         color: main.txtDim
@@ -434,36 +434,133 @@ ApplicationWindow {
                         Layout.bottomMargin: 8
                     }
 
-                    // ── Ligne UE 5.1 ──────────────────────────────────────────
-                    SettingsUbtRow {
-                        label: "UE 5.1"
-                        pathText: settingsManager.ubtPath51
-                        onBrowseClicked: settingsManager.browseUbtPath("5.1")
-                        Layout.fillWidth: true
+                    // Liste dynamique : autant de lignes que d engines
+                    // reellement installes. Remplace les cinq lignes UE 5.1
+                    // a 5.5 qui etaient ecrites en dur ici et qui rendaient
+                    // les versions plus recentes inatteignables.
+                    Repeater {
+                        model: unrealInstalls
+
+                        delegate: SettingsUbtRow {
+                            label:    model.displayName
+                            pathText: model.enginePath
+                            removable: true
+                            warning:  !model.usable
+                            Layout.fillWidth: true
+
+                            onBrowseClicked: settingsManager.browseUbtPath(model.version)
+                            onRemoveClicked: settingsManager.removeUnrealInstall(model.version)
+                        }
                     }
-                    SettingsUbtRow {
-                        label: "UE 5.2"
-                        pathText: settingsManager.ubtPath52
-                        onBrowseClicked: settingsManager.browseUbtPath("5.2")
-                        Layout.fillWidth: true
+
+                    // Etat vide : sans cela l utilisateur voit une zone
+                    // blanche et ne sait pas quoi faire.
+                    Label {
+                        visible: unrealInstalls.count === 0
+                        text: "No Unreal Engine installation found.
+" +
+                              "Use Detect or Add below."
+                        font.pixelSize: 12
+                        color: main.txtDim
+                        Layout.leftMargin: 20
+                        Layout.topMargin: 4
+                        Layout.bottomMargin: 8
                     }
-                    SettingsUbtRow {
-                        label: "UE 5.3"
-                        pathText: settingsManager.ubtPath53
-                        onBrowseClicked: settingsManager.browseUbtPath("5.3")
+
+                    RowLayout {
+                        Layout.leftMargin: 20
+                        Layout.rightMargin: 20
+                        Layout.topMargin: 12
+                        Layout.bottomMargin: 20
                         Layout.fillWidth: true
+                        spacing: 10
+
+                        Rectangle {
+                            width: 150
+                            height: 34
+                            radius: 8
+                            color: detectHov.hovered ? main.panelHi : main.panel
+                            border.color: main.lineSoft
+                            border.width: 1
+                            Label {
+                                anchors.centerIn: parent
+                                text: "Detect installed"
+                                font.pixelSize: 12
+                                color: main.txtSoft
+                            }
+                            HoverHandler { id: detectHov }
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: settingsManager.detectUnrealInstalls()
+                            }
+                        }
+
+                        Rectangle {
+                            width: 130
+                            height: 34
+                            radius: 8
+                            color: addHov.hovered ? main.panelHi : main.panel
+                            border.color: main.lineSoft
+                            border.width: 1
+                            Label {
+                                anchors.centerIn: parent
+                                text: "Add engine..."
+                                font.pixelSize: 12
+                                color: main.txtSoft
+                            }
+                            HoverHandler { id: addHov }
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: settingsManager.browseUnrealInstall()
+                            }
+                        }
+
+                        Item { Layout.fillWidth: true }
                     }
-                    SettingsUbtRow {
-                        label: "UE 5.4"
-                        pathText: settingsManager.ubtPath54
-                        onBrowseClicked: settingsManager.browseUbtPath("5.4")
-                        Layout.fillWidth: true
+
+                    Label {
+                        text: "BUILD"
+                        font.pixelSize: 11
+                        font.bold: true
+                        color: main.txtDim
+                        font.letterSpacing: 0.9
+                        Layout.leftMargin: 20
+                        Layout.bottomMargin: 8
                     }
-                    SettingsUbtRow {
-                        label: "UE 5.5"
-                        pathText: settingsManager.ubtPath55
-                        onBrowseClicked: settingsManager.browseUbtPath("5.5")
+
+                    // Nombre de builds simultanes. 2 par defaut : UAT sature
+                    // deja plusieurs coeurs, au-dela la contention disque et
+                    // memoire annule le gain.
+                    RowLayout {
+                        Layout.leftMargin: 20
+                        Layout.rightMargin: 20
+                        Layout.bottomMargin: 20
                         Layout.fillWidth: true
+                        spacing: 12
+
+                        Label {
+                            text: "Parallel builds"
+                            font.pixelSize: 13
+                            color: main.txtSoft
+                            Layout.preferredWidth: 130
+                        }
+
+                        SpinBox {
+                            from: 1
+                            to: 8
+                            value: settingsManager.maxParallelJobs
+                            onValueModified: settingsManager.maxParallelJobs = value
+                        }
+
+                        Label {
+                            text: "builds at the same time"
+                            font.pixelSize: 12
+                            color: main.txtDim
+                        }
+
+                        Item { Layout.fillWidth: true }
                     }
 
                     }
