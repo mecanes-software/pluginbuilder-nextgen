@@ -388,6 +388,12 @@ ApplicationWindow {
     // ── Settings Dialog ────────────────────────────────────────
     Dialog {
             id: settingsDialog
+
+            // Voile modal sombre. Le style Material en applique un clair par
+            // defaut, qui delavait toute la fenetre derriere le dialogue.
+            Overlay.modal: Rectangle {
+                color: Qt.rgba(0, 0, 0, 0.62)
+            }
             width: 620
             height: 620
             x: Math.round((parent.width  - width)  / 2)
@@ -647,6 +653,12 @@ ApplicationWindow {
     // s interposer entre l utilisateur et ses builds.
     Dialog {
         id: updateDialog
+
+        // Voile modal sombre. Le style Material en applique un clair par
+        // defaut, qui delavait toute la fenetre derriere le dialogue.
+        Overlay.modal: Rectangle {
+            color: Qt.rgba(0, 0, 0, 0.62)
+        }
         width: 460
         // Hauteur fixe : le message d erreur du serveur peut etre long, et une
         // hauteur implicite laissait le texte deborder sur le pied de page.

@@ -32,12 +32,6 @@ Rectangle {
     property color colorAmber:   "#ffbe55"
     property color colorRed:     "#ff6d7a"
 
-    Rectangle {
-        anchors.bottom: parent.bottom
-        anchors.left: parent.left; anchors.right: parent.right
-        height: 1; color: root.colorLine
-    }
-
     RowLayout {
         anchors.fill: parent
         anchors.margins: 16
