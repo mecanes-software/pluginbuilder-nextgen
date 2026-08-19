@@ -1,0 +1,321 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+Rectangle {
+    id: root
+
+    // ── Signaux ────────────────────────────────────────────────────
+    signal clearLogRequested()
+
+    // ── Props contexte ─────────────────────────────────────────────
+    property bool   viewingJob:  false
+    property bool   wide:        false
+    property bool   medium:      false
+    property string jobName:     ""
+
+    property var logSource: null // sera passé depuis MainScreenForm
+
+    // Diagnostics compilateur extraits du journal (fichier, ligne, message).
+    property var diagnosticSource: null
+
+    // Onglet actif du panneau : journal complet ou erreurs seules.
+    property bool showingErrors: false
+
+    // ── Couleurs ───────────────────────────────────────────────────
+    property color colorBg:       "#0d1017"
+    property color colorBgSoft:   "#131820"
+    property color colorLine:     "#2a3447"
+    property color colorGreen:    "#39d08f"
+    property color colorAmber:    "#ffbe55"
+    property color colorAmberSoft:"#3a2a10"
+    property color colorGreenSoft:"#153728"
+    property color colorRed:      "#ff6d7a"
+    property color colorRedSoft:  "#421921"
+    property color colorTxt:      "#eef2fb"
+    property color colorTxtSoft:  "#b3bdd0"
+    property color colorTxtDim:   "#7f8aa1"
+    property color colorTxtHint:  "#3d4e66"
+
+    // ── Style ──────────────────────────────────────────────────────
+    color: root.colorBgSoft
+
+    Rectangle {
+        anchors.top:   parent.top
+        anchors.left:  parent.left
+        anchors.right: parent.right
+        height: 1
+        color:  root.colorLine
+    }
+
+    ColumnLayout {
+        anchors.fill:        parent
+        anchors.leftMargin:  root.wide ? 28 : 18
+        anchors.rightMargin: root.wide ? 28 : 18
+        anchors.topMargin:    14
+        anchors.bottomMargin: 14
+        spacing: 12
+
+        // ── Header ─────────────────────────────────────────────────
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 10
+
+            // Dot animé
+            Rectangle {
+                width: 8; height: 8; radius: 4
+                color: root.viewingJob ? root.colorTxtDim : root.colorGreen
+
+                SequentialAnimation on opacity {
+                    running: !root.viewingJob
+                    loops:   Animation.Infinite
+                    NumberAnimation { to: 0.15; duration: 850 }
+                    NumberAnimation { to: 1.0;  duration: 850 }
+                }
+            }
+
+            // Titre
+            Label {
+                text: root.viewingJob
+                      ? ("Log  —  " + root.jobName)
+                      : "Live build output"
+                font.pixelSize: 14
+                font.bold:      true
+                color:          root.colorTxt
+            }
+
+            // Timer elapsed
+            Rectangle {
+                visible: root.medium
+                width:   runtimeLbl.implicitWidth + 16
+                height:  22
+                radius:  11
+                color:   Qt.rgba(1, 1, 1, 0.05)
+                Label {
+                    id: runtimeLbl
+                    anchors.centerIn: parent
+                    text: qsTr("00:01:23 elapsed")
+                    font.pixelSize: 10
+                    font.family:    "Courier New"
+                    color:          root.colorTxtSoft
+                }
+            }
+
+            Item { Layout.fillWidth: true }
+
+            // Bascule Log / Errors. N apparait que s il y a quelque chose a
+            // montrer : un onglet vide en permanence n aide personne.
+            Row {
+                spacing: 6
+                visible: root.diagnosticSource && root.diagnosticSource.count > 0
+
+                Rectangle {
+                    width:  52
+                    height: 22
+                    radius: 11
+                    color: root.showingErrors ? "transparent" : Qt.rgba(1, 1, 1, 0.08)
+                    Label {
+                        anchors.centerIn: parent
+                        text: qsTr("Log")
+                        font.pixelSize: 10
+                        color: root.showingErrors ? root.colorTxtDim : root.colorTxt
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.showingErrors = false
+                    }
+                }
+
+                Rectangle {
+                    width:  Math.max(72, errLbl.implicitWidth + 20)
+                    height: 22
+                    radius: 11
+                    color: root.showingErrors ? root.colorRedSoft : "transparent"
+                    border.color: root.showingErrors ? root.colorRed : "transparent"
+                    border.width: 1
+                    Label {
+                        id: errLbl
+                        anchors.centerIn: parent
+                        text: qsTr("Errors") + " " + (root.diagnosticSource
+                                                      ? root.diagnosticSource.count : 0)
+                        font.pixelSize: 10
+                        color: root.showingErrors ? root.colorRed : root.colorTxtDim
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.showingErrors = true
+                    }
+                }
+            }
+
+            // Bouton Clear
+            Label {
+                text: qsTr("Clear")
+                font.pixelSize: 11
+                color:          root.colorTxtDim
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape:  Qt.PointingHandCursor
+                    onClicked:    root.clearLogRequested()
+                }
+            }
+        }
+
+        // ── Log entries ────────────────────────────────────────────
+        Rectangle {
+            Layout.fillWidth:  true
+            Layout.fillHeight: true
+            radius:       16
+            color:        root.colorBg
+            border.color: root.colorLine
+            border.width: 1
+
+            // ── Vue Errors ────────────────────────────────────
+            // Les diagnostics extraits par OutputParser : fichier, ligne et
+            // message, sans les milliers de lignes de progression autour.
+            ScrollView {
+                anchors.fill:    parent
+                anchors.margins: 12
+                clip: true
+                visible: root.showingErrors
+
+                Column {
+                    width:   parent.width
+                    spacing: 6
+
+                    Repeater {
+                        model: root.showingErrors ? root.diagnosticSource : null
+
+                        delegate: Rectangle {
+                            width:  parent.width
+                            height: 46
+                            radius: 10
+                            color: diagHov.hovered ? Qt.rgba(1, 1, 1, 0.04)
+                                                   : "transparent"
+
+                            HoverHandler { id: diagHov }
+
+                            Row {
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 10
+                                spacing: 10
+
+                                Rectangle {
+                                    width: 6; height: 6; radius: 3
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    color: model.level === "ERROR" ? root.colorRed
+                                                                   : root.colorAmber
+                                }
+
+                                Column {
+                                    width: parent.width - 30
+                                    spacing: 2
+
+                                    Label {
+                                        text: model.location
+                                        font.pixelSize: 11
+                                        font.family: "Courier New"
+                                        font.bold: true
+                                        color: model.level === "ERROR" ? root.colorRed
+                                                                       : root.colorAmber
+                                    }
+                                    Label {
+                                        width: parent.width
+                                        text: model.message
+                                        font.pixelSize: 12
+                                        color: root.colorTxtSoft
+                                        elide: Text.ElideRight
+                                    }
+                                }
+                            }
+
+                            // Ouvre le dossier du fichier fautif : le chemin
+                            // rapporte par le compilateur peut ne plus exister
+                            // (build sur une autre machine), auquel cas rien
+                            // ne se passe.
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.diagnosticSource.revealFile(index)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ── Vue Log ───────────────────────────────────────
+            ScrollView {
+                anchors.fill:    parent
+                anchors.margins: 12
+                clip: true
+                visible: !root.showingErrors
+
+                Column {
+                    width:   parent.width
+                    spacing: 8
+
+                    Repeater {
+                        id: logRepeater
+
+                        model: root.showingErrors ? null : root.logSource
+
+                        delegate: RowLayout {
+                            width:   parent.width
+                            spacing: 10
+
+                            // Timestamp
+                            Label {
+                                text: model.timeString
+                                font.pixelSize: 11
+                                font.family:    "Courier New"
+                                color:          root.colorTxtHint
+                                visible:        root.medium
+                            }
+
+                            // Badge niveau
+                            Rectangle {
+                                width:  64
+                                height: 20
+                                radius: 10
+                                color: model.level === "WARN"    ? root.colorAmberSoft
+                                     : model.level === "SUCCESS" ? root.colorGreenSoft
+                                     : model.level === "ERROR"   ? root.colorRedSoft
+                                     : Qt.rgba(1, 1, 1, 0.05)
+
+                                Label {
+                                    anchors.centerIn: parent
+                                    text:           model.level
+                                    font.pixelSize: 9
+                                    font.bold:      true
+                                    font.family:    "Courier New"
+                                    color: model.level === "WARN"    ? root.colorAmber
+                                         : model.level === "SUCCESS" ? root.colorGreen
+                                         : model.level === "ERROR"   ? root.colorRed
+                                         : root.colorTxtSoft
+                                }
+                            }
+
+                            // Message
+                            Label {
+                                text:           model.message
+                                font.pixelSize: 11
+                                font.family:    "Courier New"
+                                wrapMode:       Text.WrapAnywhere
+                                Layout.fillWidth: true
+                                color: model.level === "WARN"    ? root.colorAmber
+                                     : model.level === "SUCCESS" ? root.colorGreen
+                                     : root.colorTxt
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,3 @@
+[submodule "libs/QApi"]
+	path = libs/QApi
+	url = https://github.com/Mecanes-Org/QApi.git

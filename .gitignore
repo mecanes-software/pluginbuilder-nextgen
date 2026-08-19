@@ -1,54 +1,72 @@
-# C++ objects and libs
-*.slo
-*.lo
-*.o
-*.a
-*.la
-*.lai
-*.so
-*.so.*
-*.dll
-*.dylib
+# ─── Build output ──────────────────────────────────────────────────────────
+build/
+build-*/
+*-Debug/
+*-Release/
+PluginBuilderNextGenApp-*/
 
-# Qt-es
-object_script.*.Release
-object_script.*.Debug
-*_plugin_import.cpp
-/.qmake.cache
-/.qmake.stash
-*.pro.user
-*.pro.user.*
-*.qbs.user
-*.qbs.user.*
-*.moc
+# ─── CMake ─────────────────────────────────────────────────────────────────
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+CTestTestfile.cmake
+install_manifest.txt
+compile_commands.json
+CMakeUserPresets.json
+
+# ─── Qt generated (moc / uic / rcc / qmlcache / qmltypes) ──────────────────
+.qt/
+.rcc/
+meta_types/
+qmltypes/
+*_autogen/
 moc_*.cpp
 moc_*.h
 qrc_*.cpp
 ui_*.h
+*_qmlcache.qrc
 *.qmlc
 *.jsc
-Makefile*
-*build-*
+*.moc
 *.qm
-*.prl
 
-# Qt unit tests
-target_wrapper.*
-
-# QtCreator
-*.autosave
-
-# QtCreator Qml
-*.qmlproject.user
-*.qmlproject.user.*
-
-# QtCreator CMake
+# ─── Qt Creator / Qt Design Studio ─────────────────────────────────────────
+.qtcreator/
 CMakeLists.txt.user*
-
-# QtCreator 4.8< compilation database
-compile_commands.json
-
-# QtCreator local machine specific files for imported projects
+*.qmlproject.user*
+*.pro.user*
+*.qbs.user*
+*.autosave
 *creator.user*
+# QDS merge leftovers (*.qtds.<sha>)
+*.qmlproject.qtds.[0-9a-f]*
+# QDS per-user project settings: holds a machine-unique EnvironmentId and the
+# local build directory, exactly like CMakeLists.txt.user. Never share it.
+*.qmlproject.qtds
 
-*_qmlcache.qrc
+# ─── Binaries / objects ────────────────────────────────────────────────────
+*.exe
+*.dll
+*.so
+*.so.*
+*.dylib
+*.a
+*.lib
+*.o
+*.obj
+*.pdb
+*.ilk
+*.exp
+*.prl
+Makefile*
+object_script.*.Release
+object_script.*.Debug
+*_plugin_import.cpp
+
+# ─── IDE / OS ──────────────────────────────────────────────────────────────
+.vs/
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store
