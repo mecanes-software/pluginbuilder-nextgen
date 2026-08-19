@@ -1,0 +1,45 @@
+# ── Unit tests ────────────────────────────────────────────────────────────
+#
+# One executable per unit, so a failure names the area it came from and a
+# crash in one suite cannot hide the others.
+#
+# Every suite links PbCore only: no Quick, no Widgets, no QML engine. The
+# scheduler tests drive FakeTaskRunner rather than a real UAT process, which
+# is what makes concurrency and cancellation verifiable in milliseconds.
+
+find_package(Qt6 REQUIRED COMPONENTS Test)
+
+set(PB_TESTS
+    tst_uatcommandbuilder
+    tst_outputparser
+    tst_jobexecution
+    tst_taskscheduler
+)
+
+# FakeTaskRunner.h declares a Q_OBJECT, so it must be listed as a source for
+# AUTOMOC to generate its meta-object; a header that is merely #included by a
+# suite is not scanned.
+set(PB_TEST_HEADERS
+    FakeTaskRunner.h
+    TestFormatting.h
+)
+
+foreach(test_name IN LISTS PB_TESTS)
+    qt_add_executable(${test_name} ${test_name}.cpp ${PB_TEST_HEADERS})
+
+    target_link_libraries(${test_name} PRIVATE
+        PbCore
+        Qt${QT_VERSION_MAJOR}::Test
+    )
+
+    # FakeTaskRunner.h lives next to the suites.
+    target_include_directories(${test_name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+
+    add_test(NAME ${test_name} COMMAND ${test_name})
+
+    # Tests are developer tools, never part of an install image.
+    set_target_properties(${test_name} PROPERTIES
+        WIN32_EXECUTABLE FALSE
+        MACOSX_BUNDLE    FALSE
+    )
+endforeach()

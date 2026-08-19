@@ -1,0 +1,411 @@
+// Copyright (C) 2026 Mecanes.
+// SPDX-License-Identifier: MIT
+#include "FakeTaskRunner.h"
+#include "core/exec/TaskScheduler.h"
+#include "TestFormatting.h"
+
+#include <QSignalSpy>
+#include <QTest>
+
+using namespace pb;
+
+/*!
+ * \brief Concurrency, ordering and cancellation behaviour of the scheduler.
+ *
+ * EN: These are the tests that matter most. The scheduler is the only place
+ *     where several builds exist at the same time, so it is the only place
+ *     where ordering or cancellation can go wrong. Every case below runs
+ *     against FakeTaskRunner, so it is deterministic and completes in
+ *     milliseconds instead of launching real Unreal builds.
+ *
+ * FR: Ce sont les tests les plus importants. Le scheduler est le seul endroit
+ *     ou plusieurs builds coexistent, donc le seul ou l'ordonnancement ou
+ *     l'annulation peuvent mal tourner. Chaque cas ci-dessous s'appuie sur
+ *     FakeTaskRunner : deterministe, et termine en millisecondes au lieu de
+ *     lancer de vrais builds Unreal.
+ */
+class tst_TaskScheduler : public QObject
+{
+    Q_OBJECT
+
+private:
+    static BuildTask makeTask(const QString &jobId,
+                              const QString &ueVersion,
+                              Priority priority = Priority::Normal)
+    {
+        BuildTask t;
+        t.taskId     = jobId + QLatin1String("-") + ueVersion;
+        t.jobId      = jobId;
+        t.jobName    = jobId;
+        t.jobVersion = QStringLiteral("1.0");
+        t.pluginPath = QStringLiteral("C:/p/") + jobId + QLatin1String(".uplugin");
+        t.outputRoot = QStringLiteral("C:/out");
+        t.ueVersion  = ueVersion;
+        t.enginePath = QStringLiteral("C:/UE_") + ueVersion;
+        t.platforms  = QStringList{ QStringLiteral("Win64") };
+        t.priority   = priority;
+        return t;
+    }
+
+    static QString jobName(int i)
+    {
+        return QStringLiteral("job") + QString::number(i);
+    }
+
+    //! Tracks the peak number of simultaneously running tasks.
+    struct ConcurrencyWatcher {
+        int current { 0 };
+        int peak    { 0 };
+
+        void attach(TaskScheduler *s) {
+            QObject::connect(s, &TaskScheduler::taskStarted, s,
+                             [this](const BuildTask &) {
+                                 ++current;
+                                 peak = qMax(peak, current);
+                             });
+            QObject::connect(s, &TaskScheduler::taskFinished, s,
+                             [this](const ITaskRunner::Result &) { --current; });
+        }
+    };
+
+private slots:
+    void initTestCase()
+    {
+        qRegisterMetaType<pb::ITaskRunner::Result>("pb::ITaskRunner::Result");
+        qRegisterMetaType<pb::BuildTask>("pb::BuildTask");
+        qRegisterMetaType<pb::LogLevel>("pb::LogLevel");
+    }
+
+    // -- Parallelism -------------------------------------------------------
+
+    void neverExceedsMaxParallel()
+    {
+        FakeTaskRunnerFactory factory({ 20, TaskStatus::Succeeded, 0 });
+        TaskScheduler scheduler(&factory);
+        scheduler.setMaxParallel(2);
+
+        ConcurrencyWatcher watcher;
+        watcher.attach(&scheduler);
+
+        QSignalSpy finished(&scheduler, &TaskScheduler::taskFinished);
+
+        for (int i = 0; i < 6; ++i)
+            scheduler.enqueue(makeTask(jobName(i), QStringLiteral("5.4")));
+
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 6, 5000);
+        QCOMPARE(watcher.peak, 2);
+    }
+
+    void twoPluginsBuildSideBySideThenTheNextTakesTheFreedSlot()
+    {
+        // The real-world scenario: EOS_5.4 and ASA_5.4 run together; when one
+        // finishes, EOS_5.5 starts in the slot it freed.
+        FakeTaskRunnerFactory factory({ 20, TaskStatus::Succeeded, 0 });
+        TaskScheduler scheduler(&factory);
+        scheduler.setMaxParallel(2);
+
+        QStringList startOrder;
+        connect(&scheduler, &TaskScheduler::taskStarted, this,
+                [&startOrder](const BuildTask &t) { startOrder << t.taskId; });
+
+        QSignalSpy finished(&scheduler, &TaskScheduler::taskFinished);
+
+        scheduler.enqueue(makeTask(QStringLiteral("EOS"), QStringLiteral("5.4")));
+        scheduler.enqueue(makeTask(QStringLiteral("ASA"), QStringLiteral("5.4")));
+        scheduler.enqueue(makeTask(QStringLiteral("EOS"), QStringLiteral("5.5")));
+
+        // Only the first two may start immediately.
+        QCOMPARE(startOrder.size(), 2);
+        QCOMPARE(scheduler.activeCount(), 2);
+        QCOMPARE(scheduler.pendingCount(), 1);
+
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 3, 5000);
+
+        QStringList expected;
+        expected << QStringLiteral("EOS-5.4")
+                 << QStringLiteral("ASA-5.4")
+                 << QStringLiteral("EOS-5.5");
+        QCOMPARE(startOrder, expected);
+    }
+
+    void raisingMaxParallelStartsQueuedTasksImmediately()
+    {
+        FakeTaskRunnerFactory factory({ 200, TaskStatus::Succeeded, 0 });
+        TaskScheduler scheduler(&factory);
+        scheduler.setMaxParallel(1);
+
+        for (int i = 0; i < 4; ++i)
+            scheduler.enqueue(makeTask(jobName(i), QStringLiteral("5.4")));
+
+        QCOMPARE(scheduler.activeCount(), 1);
+        scheduler.setMaxParallel(3);
+        QCOMPARE(scheduler.activeCount(), 3);
+    }
+
+    void loweringMaxParallelNeverKillsARunningTask()
+    {
+        FakeTaskRunnerFactory factory({ 200, TaskStatus::Succeeded, 0 });
+        TaskScheduler scheduler(&factory);
+        scheduler.setMaxParallel(3);
+
+        for (int i = 0; i < 3; ++i)
+            scheduler.enqueue(makeTask(jobName(i), QStringLiteral("5.4")));
+        QCOMPARE(scheduler.activeCount(), 3);
+
+        scheduler.setMaxParallel(1);
+        // Work already in flight is never thrown away.
+        QCOMPARE(scheduler.activeCount(), 3);
+    }
+
+    // -- Priority ----------------------------------------------------------
+
+    void higherPriorityIsDequeuedFirst()
+    {
+        FakeTaskRunnerFactory factory({ 10, TaskStatus::Succeeded, 0 });
+        TaskScheduler scheduler(&factory);
+        scheduler.setMaxParallel(1);
+
+        QStringList startOrder;
+        connect(&scheduler, &TaskScheduler::taskStarted, this,
+                [&startOrder](const BuildTask &t) { startOrder << t.taskId; });
+        QSignalSpy finished(&scheduler, &TaskScheduler::taskFinished);
+
+        // The first one starts at once; the rest are ordered by priority.
+        scheduler.enqueue(makeTask(QStringLiteral("first"),  QStringLiteral("5.4"), Priority::Normal));
+        scheduler.enqueue(makeTask(QStringLiteral("normal"), QStringLiteral("5.4"), Priority::Normal));
+        scheduler.enqueue(makeTask(QStringLiteral("urgent"), QStringLiteral("5.4"), Priority::Urgent));
+        scheduler.enqueue(makeTask(QStringLiteral("high"),   QStringLiteral("5.4"), Priority::High));
+
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 4, 5000);
+
+        QStringList expected;
+        expected << QStringLiteral("first-5.4")
+                 << QStringLiteral("urgent-5.4")
+                 << QStringLiteral("high-5.4")
+                 << QStringLiteral("normal-5.4");
+        QCOMPARE(startOrder, expected);
+    }
+
+    void equalPrioritiesKeepInsertionOrder()
+    {
+        FakeTaskRunnerFactory factory({ 5, TaskStatus::Succeeded, 0 });
+        TaskScheduler scheduler(&factory);
+        scheduler.setMaxParallel(1);
+
+        QStringList startOrder;
+        connect(&scheduler, &TaskScheduler::taskStarted, this,
+                [&startOrder](const BuildTask &t) { startOrder << t.taskId; });
+        QSignalSpy finished(&scheduler, &TaskScheduler::taskFinished);
+
+        for (int i = 0; i < 5; ++i)
+            scheduler.enqueue(makeTask(jobName(i), QStringLiteral("5.4")));
+
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 5, 5000);
+
+        QStringList expected;
+        for (int i = 0; i < 5; ++i)
+            expected << (jobName(i) + QLatin1String("-5.4"));
+        QCOMPARE(startOrder, expected);
+    }
+
+    void priorityDoesNotPreemptARunningTask()
+    {
+        FakeTaskRunnerFactory factory({ 100, TaskStatus::Succeeded, 0 });
+        TaskScheduler scheduler(&factory);
+        scheduler.setMaxParallel(1);
+
+        scheduler.enqueue(makeTask(QStringLiteral("running"), QStringLiteral("5.4"), Priority::Normal));
+        QCOMPARE(scheduler.activeCount(), 1);
+
+        scheduler.enqueue(makeTask(QStringLiteral("urgent"), QStringLiteral("5.4"), Priority::Urgent));
+        // The urgent task waits; killing a live UAT would waste its work.
+        QCOMPARE(scheduler.activeCount(), 1);
+        QCOMPARE(scheduler.pendingCount(), 1);
+        QCOMPARE(scheduler.activeTasks().first().jobId, QStringLiteral("running"));
+    }
+
+    // -- Cancellation ------------------------------------------------------
+
+    void cancellingOneJobLeavesTheOthersRunning()
+    {
+        FakeTaskRunnerFactory factory({ 60, TaskStatus::Succeeded, 0 });
+        TaskScheduler scheduler(&factory);
+        scheduler.setMaxParallel(2);
+
+        QHash<QString, TaskStatus> outcomes;
+        connect(&scheduler, &TaskScheduler::taskFinished, this,
+                [&outcomes](const ITaskRunner::Result &r) {
+                    outcomes.insert(r.taskId, r.status);
+                });
+        QSignalSpy finished(&scheduler, &TaskScheduler::taskFinished);
+
+        scheduler.enqueue(makeTask(QStringLiteral("EOS"), QStringLiteral("5.4")));
+        scheduler.enqueue(makeTask(QStringLiteral("ASA"), QStringLiteral("5.4")));
+        QCOMPARE(scheduler.activeCount(), 2);
+
+        scheduler.cancelJob(QStringLiteral("EOS"));
+
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 2, 5000);
+        QCOMPARE(outcomes.value(QStringLiteral("EOS-5.4")), TaskStatus::Cancelled);
+        // The untouched job still completes normally.
+        QCOMPARE(outcomes.value(QStringLiteral("ASA-5.4")), TaskStatus::Succeeded);
+    }
+
+    void cancellingAJobDropsItsPendingTasksOnly()
+    {
+        FakeTaskRunnerFactory factory({ 80, TaskStatus::Succeeded, 0 });
+        TaskScheduler scheduler(&factory);
+        scheduler.setMaxParallel(1);
+
+        QHash<QString, TaskStatus> outcomes;
+        connect(&scheduler, &TaskScheduler::taskFinished, this,
+                [&outcomes](const ITaskRunner::Result &r) {
+                    outcomes.insert(r.taskId, r.status);
+                });
+        QSignalSpy finished(&scheduler, &TaskScheduler::taskFinished);
+
+        scheduler.enqueue(makeTask(QStringLiteral("ASA"), QStringLiteral("5.4")));  // runs
+        scheduler.enqueue(makeTask(QStringLiteral("EOS"), QStringLiteral("5.4")));  // pending
+        scheduler.enqueue(makeTask(QStringLiteral("EOS"), QStringLiteral("5.5")));  // pending
+        scheduler.enqueue(makeTask(QStringLiteral("ASA"), QStringLiteral("5.5")));  // pending
+
+        scheduler.cancelJob(QStringLiteral("EOS"));
+
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 4, 5000);
+        QCOMPARE(outcomes.value(QStringLiteral("EOS-5.4")), TaskStatus::Cancelled);
+        QCOMPARE(outcomes.value(QStringLiteral("EOS-5.5")), TaskStatus::Cancelled);
+        QCOMPARE(outcomes.value(QStringLiteral("ASA-5.4")), TaskStatus::Succeeded);
+        QCOMPARE(outcomes.value(QStringLiteral("ASA-5.5")), TaskStatus::Succeeded);
+    }
+
+    void cancellationIsReportedAsCancelledNotFailed()
+    {
+        // The legacy path marked a killed build "failed", so the user could
+        // not tell an abort from a broken build.
+        FakeTaskRunnerFactory factory({ 100, TaskStatus::Succeeded, 0 });
+        TaskScheduler scheduler(&factory);
+
+        QSignalSpy finished(&scheduler, &TaskScheduler::taskFinished);
+        scheduler.enqueue(makeTask(QStringLiteral("EOS"), QStringLiteral("5.4")));
+        scheduler.cancelTask(QStringLiteral("EOS-5.4"));
+
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 5000);
+        const ITaskRunner::Result r =
+            finished.first().first().value<ITaskRunner::Result>();
+        QCOMPARE(r.status, TaskStatus::Cancelled);
+        QVERIFY(r.status != TaskStatus::Failed);
+    }
+
+    void everyEnqueuedTaskYieldsExactlyOneResult()
+    {
+        // The job aggregate counts results; a missing or duplicated one would
+        // leave a job stuck "building" forever.
+        FakeTaskRunnerFactory factory({ 15, TaskStatus::Succeeded, 0 });
+        TaskScheduler scheduler(&factory);
+        scheduler.setMaxParallel(3);
+
+        QHash<QString, int> resultCount;
+        connect(&scheduler, &TaskScheduler::taskFinished, this,
+                [&resultCount](const ITaskRunner::Result &r) { ++resultCount[r.taskId]; });
+        QSignalSpy finished(&scheduler, &TaskScheduler::taskFinished);
+
+        for (int i = 0; i < 8; ++i)
+            scheduler.enqueue(makeTask(jobName(i), QStringLiteral("5.4")));
+
+        scheduler.cancelJob(jobName(5));
+
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 8, 5000);
+        QCOMPARE(resultCount.size(), 8);
+        for (auto it = resultCount.cbegin(); it != resultCount.cend(); ++it)
+            QCOMPARE(it.value(), 1);
+    }
+
+    void cancelAllStopsEverything()
+    {
+        FakeTaskRunnerFactory factory({ 100, TaskStatus::Succeeded, 0 });
+        TaskScheduler scheduler(&factory);
+        scheduler.setMaxParallel(2);
+
+        QSignalSpy finished(&scheduler, &TaskScheduler::taskFinished);
+        for (int i = 0; i < 5; ++i)
+            scheduler.enqueue(makeTask(jobName(i), QStringLiteral("5.4")));
+
+        scheduler.cancelAll();
+
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 5, 5000);
+        QVERIFY(scheduler.isIdle());
+    }
+
+    // -- Pause -------------------------------------------------------------
+
+    void pauseStopsNewStartsButLetsRunningTasksFinish()
+    {
+        FakeTaskRunnerFactory factory({ 30, TaskStatus::Succeeded, 0 });
+        TaskScheduler scheduler(&factory);
+        scheduler.setMaxParallel(1);
+
+        QSignalSpy finished(&scheduler, &TaskScheduler::taskFinished);
+
+        scheduler.enqueue(makeTask(QStringLiteral("running"), QStringLiteral("5.4")));
+        scheduler.enqueue(makeTask(QStringLiteral("waiting"), QStringLiteral("5.4")));
+        scheduler.setPaused(true);
+
+        // The in-flight task still completes.
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 5000);
+        QCOMPARE(scheduler.activeCount(), 0);
+        QCOMPARE(scheduler.pendingCount(), 1);
+
+        scheduler.setPaused(false);
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 2, 5000);
+    }
+
+    // -- Lifecycle ---------------------------------------------------------
+
+    void idleIsEmittedOnceTheQueueDrains()
+    {
+        FakeTaskRunnerFactory factory({ 10, TaskStatus::Succeeded, 0 });
+        TaskScheduler scheduler(&factory);
+
+        QSignalSpy idle(&scheduler, &TaskScheduler::idle);
+        scheduler.enqueue(makeTask(QStringLiteral("EOS"), QStringLiteral("5.4")));
+        QTRY_VERIFY_WITH_TIMEOUT(idle.count() > 0, 5000);
+        QVERIFY(scheduler.isIdle());
+    }
+
+    void failingTaskDoesNotStopTheQueue()
+    {
+        FakeTaskRunnerFactory factory;
+        factory.pushScript({ 10, TaskStatus::Failed, 1 });
+        factory.setDefaultScript({ 10, TaskStatus::Succeeded, 0 });
+
+        TaskScheduler scheduler(&factory);
+        scheduler.setMaxParallel(1);
+
+        QSignalSpy finished(&scheduler, &TaskScheduler::taskFinished);
+        for (int i = 0; i < 3; ++i)
+            scheduler.enqueue(makeTask(jobName(i), QStringLiteral("5.4")));
+
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 3, 5000);
+        QCOMPARE(finished.at(0).first().value<ITaskRunner::Result>().status,
+                 TaskStatus::Failed);
+        QCOMPARE(finished.at(1).first().value<ITaskRunner::Result>().status,
+                 TaskStatus::Succeeded);
+    }
+
+    void taskCountForJobCountsPendingAndRunning()
+    {
+        FakeTaskRunnerFactory factory({ 200, TaskStatus::Succeeded, 0 });
+        TaskScheduler scheduler(&factory);
+        scheduler.setMaxParallel(1);
+
+        scheduler.enqueue(makeTask(QStringLiteral("EOS"), QStringLiteral("5.4")));
+        scheduler.enqueue(makeTask(QStringLiteral("EOS"), QStringLiteral("5.5")));
+        scheduler.enqueue(makeTask(QStringLiteral("ASA"), QStringLiteral("5.4")));
+
+        QCOMPARE(scheduler.taskCountForJob(QStringLiteral("EOS")), 2);
+        QCOMPARE(scheduler.taskCountForJob(QStringLiteral("ASA")), 1);
+    }
+};
+
+QTEST_MAIN(tst_TaskScheduler)
+#include "tst_taskscheduler.moc"
