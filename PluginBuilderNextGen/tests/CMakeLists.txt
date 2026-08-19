@@ -15,6 +15,7 @@ set(PB_TESTS
     tst_jobexecution
     tst_taskscheduler
     tst_archiver
+    tst_unrealregistry
 )
 
 # FakeTaskRunner.h declares a Q_OBJECT, so it must be listed as a source for
