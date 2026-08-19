@@ -5,7 +5,7 @@ import QmlProject
 
 Project {
     mainFile: "PluginBuilderNextGenContent/App.qml"
-    mainUiFile: "PluginBuilderNextGenContent/MainScreen.ui.qml"
+    mainUiFile: "PluginBuilderNextGenContent/UI/MainScreenForm.ui.qml"
     targetDirectory: "/opt/PluginBuilderNextGen"
     enableCMakeGeneration: true
     widgetApp: true
