@@ -27,7 +27,7 @@ set(QML_IMPORT_PATH ${QT_QML_OUTPUT_DIRECTORY}
     FORCE
 )
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickTimeline ShaderTools Network)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickTimeline ShaderTools Network LinguistTools)
 qt_standard_project_setup()
 
 
@@ -85,6 +85,19 @@ target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE PbCore QApi)
 # La version du projet est lue a l execution par UpdateChecker.
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
     PB_APP_VERSION="${PB_VERSION}")
+
+# ── Traductions ───────────────────────────────────────────────────────────
+# L interface est ecrite en anglais : l outil s adresse a la communaute FAB.
+# Le francais est fourni en traduction, sur le meme modele que les README
+# bilingues des autres projets Mecanes.
+#
+# qt_add_translations compile les .ts en .qm et les embarque dans les
+# ressources ; `cmake --build . --target update_translations` rafraichit les
+# .ts depuis les sources.
+qt_add_translations(${CMAKE_PROJECT_NAME}
+    TS_FILES i18n/PluginBuilderNextGen_fr_FR.ts
+    LUPDATE_OPTIONS -no-obsolete
+)
 
 if (BUILD_PB_TESTS)
     enable_testing()

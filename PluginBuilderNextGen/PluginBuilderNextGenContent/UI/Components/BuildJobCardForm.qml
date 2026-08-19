@@ -110,7 +110,7 @@ Rectangle {
                 RowLayout {
                     spacing: 4
                     Label {
-                        text: "UE"
+                        text: qsTr("UE")
                         font.pixelSize: 11
                         font.bold: true
                         color: root.colorAccent
@@ -128,7 +128,7 @@ Rectangle {
                 RowLayout {
                     spacing: 4
                     Label {
-                        text: "OS"
+                        text: qsTr("OS")
                         font.pixelSize: 11
                         font.bold: true
                         color: root.colorTxtSoft
@@ -260,7 +260,7 @@ Rectangle {
             onTriggered: root.deleteRequested()
 
             contentItem: Label {
-                text:           "Supprimer"
+                text: qsTr("Delete")
                 font.pixelSize: 13
                 color:          parent.highlighted ? root.colorRed : root.colorTxtSoft
                 leftPadding:    12

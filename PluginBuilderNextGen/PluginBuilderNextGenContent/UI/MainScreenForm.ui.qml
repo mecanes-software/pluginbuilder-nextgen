@@ -249,7 +249,7 @@ Item {
                                 spacing: 2
                                 Layout.fillWidth: true
                                 Label {
-                                    text: "Build Queue"
+                                    text: qsTr("Build Queue")
                                     font.pixelSize: 14
                                     font.bold: true
                                     color: root.txt
@@ -374,7 +374,7 @@ Item {
                 }
 
                 Label {
-                    text: "Current jobs"
+                    text: qsTr("Current jobs")
                     font.pixelSize: 11
                     font.bold: true
                     color: root.txtSoft
@@ -465,14 +465,14 @@ Item {
                         }
                         Label {
                             Layout.alignment: Qt.AlignHCenter
-                            text: "No jobs yet"
+                            text: qsTr("No jobs yet")
                             font.pixelSize: 13
                             font.bold: true
                             color: root.txtSoft
                         }
                         Label {
                             Layout.alignment: Qt.AlignHCenter
-                            text: "Create your first build"
+                            text: qsTr("Create your first build")
                             font.pixelSize: 11
                             color: root.txtDim
                         }
@@ -547,13 +547,13 @@ Item {
                     ColumnLayout {
                         spacing: 2
                         Label {
-                            text: "Plugin Builder Next Gen"
+                            text: qsTr("Plugin Builder Next Gen")
                             font.pixelSize: root.medium ? 18 : 15
                             font.bold: true
                             color: root.txt
                         }
                         Label {
-                            text: "Create, queue and build multiple plugins from a single screen"
+                            text: qsTr("Create, queue and build multiple plugins from a single screen")
                             font.pixelSize: 12
                             color: root.txtDim
                             visible: root.medium
@@ -575,7 +575,7 @@ Item {
                         Label {
                             id: mecanesLbl
                             anchors.centerIn: parent
-                            text: "Mecanes"
+                            text: qsTr("Mecanes")
                             font.pixelSize: 11
                             font.bold: true
                             color: root.green
@@ -592,7 +592,7 @@ Item {
                         Label {
                             id: unrealLbl
                             anchors.centerIn: parent
-                            text: "Unreal Engine"
+                            text: qsTr("Unreal Engine")
                             font.pixelSize: 11
                             font.bold: true
                             color: root.accent
@@ -654,7 +654,7 @@ Item {
 
                                     Label {
                                         id: closeLabel
-                                        text: "✕ Fermer"
+                                        text: qsTr("✕ Close")
                                         font.pixelSize: 11
                                         color: root.accent
                                     }
@@ -854,7 +854,7 @@ Item {
                                         Label {
                                             visible: !pluginsInfo
                                                      || pluginsInfo.count === 0
-                                            text: "Add your first job below"
+                                            text: qsTr("Add your first job below")
                                             font.pixelSize: 10
                                             color: root.txtHint
                                         }
@@ -903,7 +903,7 @@ Item {
                                                 color: root.accentSoft
                                                 Label {
                                                     anchors.centerIn: parent
-                                                    text: "UE"
+                                                    text: qsTr("UE")
                                                     font.pixelSize: 9
                                                     font.bold: true
                                                     color: root.accent
@@ -990,7 +990,7 @@ Item {
                                                     }
                                                     Label {
                                                         anchors.centerIn: parent
-                                                        text: "PX"
+                                                        text: qsTr("PX")
                                                         font.pixelSize: 9
                                                         font.bold: true
                                                         font.family: "Courier New"
@@ -1090,7 +1090,7 @@ Item {
                                     RowLayout {
                                         spacing: 6
                                         Label {
-                                            text: "Packaging"
+                                            text: qsTr("Packaging")
                                             font.pixelSize: 11
                                             color: root.txtDim
                                         }
@@ -1136,7 +1136,7 @@ Item {
                                             Label {
                                                 id: cFAB
                                                 anchors.centerIn: parent
-                                                text: "FAB"
+                                                text: qsTr("FAB")
                                                 font.pixelSize: 9
                                                 font.bold: true
                                                 color: root.optFAB ? root.accent : root.txtHint
@@ -1162,7 +1162,7 @@ Item {
                                             Label {
                                                 id: cZIP
                                                 anchors.centerIn: parent
-                                                text: "ZIP"
+                                                text: qsTr("ZIP")
                                                 font.pixelSize: 9
                                                 font.bold: true
                                                 color: root.optZIP ? root.accent : root.txtHint
@@ -1190,7 +1190,7 @@ Item {
                                             Label {
                                                 id: cCI
                                                 anchors.centerIn: parent
-                                                text: "Clean Inter."
+                                                text: qsTr("Clean Inter.")
                                                 font.pixelSize: 9
                                                 font.bold: true
                                                 color: root.optCleanInter ? root.green : root.txtHint
@@ -1217,7 +1217,7 @@ Item {
                                             Label {
                                                 id: cCB
                                                 anchors.centerIn: parent
-                                                text: "Clean Bin."
+                                                text: qsTr("Clean Bin.")
                                                 font.pixelSize: 9
                                                 font.bold: true
                                                 color: root.optCleanBin ? root.green : root.txtHint
@@ -1245,7 +1245,7 @@ Item {
                                             Label {
                                                 id: cVal
                                                 anchors.centerIn: parent
-                                                text: "Validate"
+                                                text: qsTr("Validate")
                                                 font.pixelSize: 9
                                                 font.bold: true
                                                 color: root.optValidation ? root.amber : root.txtHint
@@ -1275,7 +1275,7 @@ Item {
                                     color: root.accent
                                 }
                                 Label {
-                                    text: "PATHS"
+                                    text: qsTr("PATHS")
                                     font.pixelSize: 11
                                     font.bold: true
                                     color: root.txtDim
@@ -1301,13 +1301,13 @@ Item {
                                         ColumnLayout {
                                             spacing: 3
                                             Label {
-                                                text: "Plugin source"
+                                                text: qsTr("Plugin source")
                                                 font.pixelSize: 15
                                                 font.bold: true
                                                 color: root.txt
                                             }
                                             Label {
-                                                text: "Choose your .uplugin file"
+                                                text: qsTr("Choose your .uplugin file")
                                                 font.pixelSize: 12
                                                 color: root.txtDim
                                             }
@@ -1316,7 +1316,7 @@ Item {
                                             Layout.fillWidth: true
                                             spacing: 6
                                             Label {
-                                                text: "Source file (.uplugin)"
+                                                text: qsTr("Source file (.uplugin)")
                                                 font.pixelSize: 12
                                                 font.bold: true
                                                 color: root.txtSoft
@@ -1360,7 +1360,7 @@ Item {
                                                             clip: true
                                                             Text {
                                                                 anchors.fill: parent
-                                                                text: "Select your .uplugin source file…"
+                                                                text: qsTr("Select your .uplugin source file…")
                                                                 color: root.txtHint
                                                                 font.pixelSize: 12
                                                                 font.family: "Courier New"
@@ -1385,7 +1385,7 @@ Item {
                                                     }
                                                     Label {
                                                         anchors.centerIn: parent
-                                                        text: "Browse"
+                                                        text: qsTr("Browse")
                                                         font.pixelSize: 12
                                                         font.bold: true
                                                         color: br1Hov.hovered ? root.txt : root.txtSoft
@@ -1425,13 +1425,13 @@ Item {
                                         ColumnLayout {
                                             spacing: 3
                                             Label {
-                                                text: "Distribution folder"
+                                                text: qsTr("Distribution folder")
                                                 font.pixelSize: 15
                                                 font.bold: true
                                                 color: root.txt
                                             }
                                             Label {
-                                                text: "Where packaged builds will be saved"
+                                                text: qsTr("Where packaged builds will be saved")
                                                 font.pixelSize: 12
                                                 color: root.txtDim
                                             }
@@ -1440,7 +1440,7 @@ Item {
                                             Layout.fillWidth: true
                                             spacing: 6
                                             Label {
-                                                text: "Output folder"
+                                                text: qsTr("Output folder")
                                                 font.pixelSize: 12
                                                 font.bold: true
                                                 color: root.txtSoft
@@ -1484,7 +1484,7 @@ Item {
                                                             clip: true
                                                             Text {
                                                                 anchors.fill: parent
-                                                                text: "Select output / distribution folder…"
+                                                                text: qsTr("Select output / distribution folder…")
                                                                 color: root.txtHint
                                                                 font.pixelSize: 12
                                                                 font.family: "Courier New"
@@ -1509,7 +1509,7 @@ Item {
                                                     }
                                                     Label {
                                                         anchors.centerIn: parent
-                                                        text: "Browse"
+                                                        text: qsTr("Browse")
                                                         font.pixelSize: 12
                                                         font.bold: true
                                                         color: br2Hov.hovered ? root.txt : root.txtSoft
@@ -1549,7 +1549,7 @@ Item {
                                     color: root.accent
                                 }
                                 Label {
-                                    text: "PLUGIN METADATA"
+                                    text: qsTr("PLUGIN METADATA")
                                     font.pixelSize: 11
                                     font.bold: true
                                     color: root.txtDim
@@ -1578,7 +1578,7 @@ Item {
                                                                      240) : parent.width
                                             spacing: 7
                                             Label {
-                                                text: "Plugin name"
+                                                text: qsTr("Plugin name")
                                                 font.pixelSize: 12
                                                 font.bold: true
                                                 color: root.txtSoft
@@ -1606,7 +1606,7 @@ Item {
                                                     leftPadding: 14
                                                     font.pixelSize: 13
                                                     color: root.txt
-                                                    placeholderText: "Ex: EOSAuth"
+                                                    placeholderText: qsTr("Ex: EOSAuth")
                                                     placeholderTextColor: root.txtHint
                                                     selectionColor: Qt.rgba(
                                                                         0.353,
@@ -1622,7 +1622,7 @@ Item {
                                                                      120) : parent.width
                                             spacing: 7
                                             Label {
-                                                text: "Version"
+                                                text: qsTr("Version")
                                                 font.pixelSize: 12
                                                 font.bold: true
                                                 color: root.txtSoft
@@ -1672,7 +1672,7 @@ Item {
                                                                      180) : parent.width
                                             spacing: 7
                                             Label {
-                                                text: "Build profile"
+                                                text: qsTr("Build profile")
                                                 font.pixelSize: 12
                                                 font.bold: true
                                                 color: root.txtSoft
@@ -1706,7 +1706,7 @@ Item {
                                                                      180) : parent.width
                                             spacing: 7
                                             Label {
-                                                text: "Priority"
+                                                text: qsTr("Priority")
                                                 font.pixelSize: 12
                                                 font.bold: true
                                                 color: root.txtSoft
@@ -1752,7 +1752,7 @@ Item {
                                     color: root.accent
                                 }
                                 Label {
-                                    text: "UNREAL ENGINE VERSIONS"
+                                    text: qsTr("UNREAL ENGINE VERSIONS")
                                     font.pixelSize: 11
                                     font.bold: true
                                     color: root.txtDim
@@ -1790,7 +1790,7 @@ Item {
                                     color: root.accent
                                 }
                                 Label {
-                                    text: "TARGET PLATFORMS"
+                                    text: qsTr("TARGET PLATFORMS")
                                     font.pixelSize: 11
                                     font.bold: true
                                     color: root.txtDim
@@ -1828,7 +1828,7 @@ Item {
                                     color: root.accent
                                 }
                                 Label {
-                                    text: "PACKAGING OPTIONS"
+                                    text: qsTr("PACKAGING OPTIONS")
                                     font.pixelSize: 11
                                     font.bold: true
                                     color: root.txtDim
@@ -1903,7 +1903,7 @@ Item {
                                                 Layout.fillWidth: true
                                                 spacing: 2
                                                 Label {
-                                                    text: "Prepare for FAB"
+                                                    text: qsTr("Prepare for FAB")
                                                     font.pixelSize: 13
                                                     font.bold: true
                                                     color: root.txt
@@ -1912,7 +1912,7 @@ Item {
                                                     leftPadding: 10
                                                 }
                                                 Label {
-                                                    text: "Marketplace-ready structure"
+                                                    text: qsTr("Marketplace-ready structure")
                                                     font.pixelSize: 11
                                                     color: root.txtDim
                                                     leftPadding: 10
@@ -1978,7 +1978,7 @@ Item {
                                                 Layout.fillWidth: true
                                                 spacing: 2
                                                 Label {
-                                                    text: "Generate ZIP export"
+                                                    text: qsTr("Generate ZIP export")
                                                     font.pixelSize: 13
                                                     font.bold: true
                                                     color: root.txt
@@ -1987,7 +1987,7 @@ Item {
                                                     leftPadding: 10
                                                 }
                                                 Label {
-                                                    text: "Single file artifact"
+                                                    text: qsTr("Single file artifact")
                                                     font.pixelSize: 11
                                                     color: root.txtDim
                                                     leftPadding: 10
@@ -2053,7 +2053,7 @@ Item {
                                                 Layout.fillWidth: true
                                                 spacing: 2
                                                 Label {
-                                                    text: "Delete Intermediate folder"
+                                                    text: qsTr("Delete Intermediate folder")
                                                     font.pixelSize: 13
                                                     font.bold: true
                                                     color: root.txt
@@ -2062,7 +2062,7 @@ Item {
                                                     leftPadding: 10
                                                 }
                                                 Label {
-                                                    text: "Smaller, cleaner output"
+                                                    text: qsTr("Smaller, cleaner output")
                                                     font.pixelSize: 11
                                                     color: root.txtDim
                                                     leftPadding: 10
@@ -2128,7 +2128,7 @@ Item {
                                                 Layout.fillWidth: true
                                                 spacing: 2
                                                 Label {
-                                                    text: "Delete Binaries folder"
+                                                    text: qsTr("Delete Binaries folder")
                                                     font.pixelSize: 13
                                                     font.bold: true
                                                     color: root.txt
@@ -2137,7 +2137,7 @@ Item {
                                                     leftPadding: 10
                                                 }
                                                 Label {
-                                                    text: "Optional aggressive cleanup"
+                                                    text: qsTr("Optional aggressive cleanup")
                                                     font.pixelSize: 11
                                                     color: root.txtDim
                                                     leftPadding: 10
@@ -2196,7 +2196,7 @@ Item {
                                                 Layout.fillWidth: true
                                                 spacing: 2
                                                 Label {
-                                                    text: "Run validation before build"
+                                                    text: qsTr("Run validation before build")
                                                     font.pixelSize: 13
                                                     font.bold: true
                                                     color: root.txt
@@ -2205,7 +2205,7 @@ Item {
                                                     leftPadding: 10
                                                 }
                                                 Label {
-                                                    text: "Detect common errors earlier"
+                                                    text: qsTr("Detect common errors earlier")
                                                     font.pixelSize: 11
                                                     color: root.txtDim
                                                     leftPadding: 10
@@ -2246,13 +2246,13 @@ Item {
                                     Layout.fillWidth: true
                                     spacing: 4
                                     Label {
-                                        text: "Action center"
+                                        text: qsTr("Action center")
                                         font.pixelSize: 16
                                         font.bold: true
                                         color: root.txt
                                     }
                                     Label {
-                                        text: "Save the job to the queue, or start an immediate build"
+                                        text: qsTr("Save the job to the queue, or start an immediate build")
                                         font.pixelSize: 12
                                         color: root.txtDim
                                     }

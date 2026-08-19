@@ -72,7 +72,7 @@ Rectangle {
         // Avertit quand le dossier ne contient pas de RunUAT.bat.
         Label {
             visible: root.warning
-            text: "no RunUAT"
+            text: qsTr("no RunUAT")
             font.pixelSize: 11
             color: root.colorAmber
         }
@@ -85,7 +85,7 @@ Rectangle {
 
             Label {
                 anchors.centerIn: parent
-                text: "Browse"
+                text: qsTr("Browse")
                 font.pixelSize: 12; font.bold: true
                 color: root.colorTxtSoft
             }

@@ -88,7 +88,7 @@ Rectangle {
                 Label {
                     id: runtimeLbl
                     anchors.centerIn: parent
-                    text:           "00:01:23 elapsed"
+                    text: qsTr("00:01:23 elapsed")
                     font.pixelSize: 10
                     font.family:    "Courier New"
                     color:          root.colorTxtSoft
@@ -99,7 +99,7 @@ Rectangle {
 
             // Bouton Clear
             Label {
-                text:           "Clear"
+                text: qsTr("Clear")
                 font.pixelSize: 11
                 color:          root.colorTxtDim
 

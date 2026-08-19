@@ -1,2 +1,217 @@
-# pluginBuilder-nextgen-source
-PluginBuilder is a lightweight and efficient tool designed to automate the build, organization, and export of your Unreal Engine plugins. With a single click, compile your plugins for multiple versions of Unreal, generate Fab-ready folders, and accelerate your development workflow. Simple, fast, indispensable.
+# Plugin Builder Next Gen
+
+![Qt](https://img.shields.io/badge/Qt-6.8%2B-green.svg) ![C++](https://img.shields.io/badge/C%2B%2B-17-blue.svg) ![License](https://img.shields.io/badge/License-MIT-yellow.svg)
+
+> Build, package and export Unreal Engine plugins for [FAB](https://www.fab.com/sellers/Mecanes) — several at a time, from one screen.
+
+🇫🇷 [Version française](README_FR.md)
+
+---
+
+## Table of Contents
+
+- [What it does](#what-it-does)
+- [Building several plugins at once](#building-several-plugins-at-once)
+- [Requirements](#requirements)
+- [Building from source](#building-from-source)
+- [Running the tests](#running-the-tests)
+- [How a build works](#how-a-build-works)
+- [Project layout](#project-layout)
+- [Translations](#translations)
+- [License](#license)
+- [Contact](#contact)
+
+---
+
+## What it does
+
+You point it at a `.uplugin` file, tick the engine versions and platforms you
+target, and it produces a distributable package for each version — cleaned,
+zipped and named the way FAB expects.
+
+| | |
+|---|---|
+| **Parallel builds** | Several plugins compile side by side instead of one after another. |
+| **Job queue** | Add jobs, reorder by priority, run them all or one at a time. |
+| **Per-job logs** | Each build has its own log, filtered per job, with severities parsed from the UAT output. |
+| **Individual cancel** | Stop one build without touching the others. |
+| **Auto-detected engines** | Installed Unreal Engine versions are found on first launch; any version can be added by hand. |
+| **FAB packaging** | Strips `Intermediate/` and `Binaries/`, archives the package, and names it `Plugin_UE5.4_v1.0.zip`. |
+| **Pre-flight validation** | The `.uplugin` is checked before a build starts, so a typo costs a second instead of ten minutes. |
+| **Crash recovery** | A build interrupted by a crash comes back as queued, ready to run again. |
+
+---
+
+## Building several plugins at once
+
+This is the part that changed most from the previous generation.
+
+A **job** is one plugin. A **task** is that plugin built for one engine
+version, with every selected platform packaged together in a single UAT call —
+which is both faster than one call per platform and the layout FAB expects.
+
+So a job targeting UE 5.4 and 5.5, on Win64 and Android, becomes two tasks:
+
+```
+EOSAuth · UE 5.4 · Win64+Android
+EOSAuth · UE 5.5 · Win64+Android
+```
+
+The scheduler runs up to *N* tasks at a time (2 by default, configurable up to
+8). When one finishes, the next queued task takes the slot it freed:
+
+```
+slot 1   EOSAuth 5.4  ████████████░░░░  →  EOSAuth 5.5  ████░░░░░░░░
+slot 2   ASA 5.4      ██████████████░░  →  ASA 5.5      ██░░░░░░░░░░
+waiting  EOSAuth 5.5, ASA 5.5
+```
+
+Two builds is the default on purpose: UAT already saturates several cores, and
+past two or three concurrent builds the gain collapses under disk and memory
+contention.
+
+A job only reports **done** once *all* of its tasks are — if UE 5.4 builds and
+UE 5.5 fails, the job reads *partially failed*, because neither "done" nor
+"failed" would be honest.
+
+Cancelling a job stops its tasks and drops its queued ones, and leaves every
+other build running. A cancelled build is reported as **cancelled**, never as
+failed, so you can tell "I stopped this" from "this is broken".
+
+---
+
+## Requirements
+
+| Tool | Version |
+|---|---|
+| Qt | 6.8 or newer |
+| CMake | 3.21.1+ |
+| Compiler | C++17 — MSVC 2022 and MinGW 13 are both tested |
+| Unreal Engine | Any version with `Engine/Build/BatchFiles/RunUAT.bat` |
+
+Windows 10 (1803) or newer for the archiving step, which uses the ZIP support
+already present in the system. No third-party library, no Python, nothing to
+ship alongside the executable.
+
+---
+
+## Building from source
+
+```bash
+git clone --recurse-submodules https://github.com/Mecanes-Org/pluginBuilder-nextgen-source.git
+cd pluginBuilder-nextgen-source
+```
+
+If you already cloned without the flag:
+
+```bash
+git submodule update --init
+```
+
+Then configure and build:
+
+```bash
+cmake -S PluginBuilderNextGen -B build -G Ninja -DCMAKE_PREFIX_PATH=/path/to/Qt/6.11.1/mingw_64
+cmake --build build
+```
+
+> **Windows note.** Build in a short path such as `C:\pbng-build`. A deep build
+> directory pushes generated file paths past the 260-character limit, and MSVC
+> fails with `C1041: cannot open program database` — an error that looks like a
+> code problem but is not.
+
+---
+
+## Running the tests
+
+```bash
+ctest --test-dir build --output-on-failure
+```
+
+Eight suites, around 130 cases, roughly two seconds. They need no network and
+no Unreal Engine installation: the scheduler tests drive a fake runner that
+completes on a timer instead of launching UAT, which is what makes concurrency
+and cancellation verifiable at all.
+
+| Suite | Covers |
+|---|---|
+| `tst_taskscheduler` | Parallelism limits, priority ordering, per-job cancellation |
+| `tst_jobexecution` | Aggregating task outcomes into a job status |
+| `tst_uatcommandbuilder` | The generated UAT command line, pinned by golden tests |
+| `tst_outputparser` | Progress and severity parsed from UAT output |
+| `tst_archiver` | Real compress-then-read-back round trip, on real files |
+| `tst_unrealregistry` | Engine discovery, ordering and persistence |
+| `tst_logmodel` | Log model contract, capping and filtering |
+| `tst_updatechecker` | Version ordering |
+
+---
+
+## How a build works
+
+```
+Job  ──►  planTasks()  ──►  one BuildTask per engine version
+                                    │
+                            TaskScheduler (N at a time)
+                                    │
+                            ProcessTaskRunner
+                                    ├── RunUAT.bat BuildPlugin …
+                                    ├── output parsed → progress + log
+                                    └── PostBuildPipeline
+                                            ├── remove Intermediate/
+                                            ├── remove Binaries/
+                                            └── archive, then drop the folder
+```
+
+The package folder is only deleted once its archive exists, so a failed
+compression can never cost you a successful build.
+
+---
+
+## Project layout
+
+```
+PluginBuilderNextGen/
+├─ App/
+│  ├─ core/                 PbCore — business logic, Qt Core only
+│  │   ├─ model/            job and task types, status aggregation
+│  │   ├─ exec/             scheduler, process runner, UAT command, output parsing
+│  │   ├─ config/           Unreal Engine registry and detection
+│  │   └─ post/             packaging pipeline and archiving
+│  └─ *.cpp                 QML-facing adapters (models, controllers)
+├─ PluginBuilderNextGenContent/   QML — user interface only
+├─ tests/                   Qt Test suites
+└─ i18n/                    translations
+libs/QApi/                  HTTP library (submodule), used by the update check
+```
+
+`PbCore` deliberately depends on Qt Core alone — no Quick, no Widgets, no QML.
+That is what lets the tests link it directly and exercise the scheduler without
+ever starting a GUI.
+
+---
+
+## Translations
+
+The interface is written in English; French is supplied as a translation.
+
+To refresh the catalogue after changing UI strings:
+
+```bash
+cmake --build build --target update_translations
+```
+
+Then edit `i18n/PluginBuilderNextGen_fr_FR.ts` with Qt Linguist. Untranslated
+entries fall back to English rather than showing a blank.
+
+---
+
+## License
+
+MIT — see [LICENSE](LICENSE).
+
+---
+
+## Contact
+
+- FAB — [fab.com/sellers/Mecanes](https://www.fab.com/sellers/Mecanes)
+- Discord — [join the server](https://discord.com/invite/xb78rVQ7F2)

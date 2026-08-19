@@ -13,7 +13,7 @@ ApplicationWindow {
     minimumWidth: 800
     minimumHeight: 700
     visible: true
-    title: "Plugin Builder Next Gen"
+    title: qsTr("Plugin Builder Next Gen")
 
     Material.theme: Material.Dark
 
@@ -96,7 +96,7 @@ ApplicationWindow {
 
         // ── FILE ──────────────────────────────────────────────────
         Menu {
-            title: "File"
+            title: qsTr("File")
 
             background: Rectangle {
                 implicitWidth:  200
@@ -107,7 +107,7 @@ ApplicationWindow {
             }
 
             MenuItem {
-                text: "New Job"
+                text: qsTr("New Job")
                 icon.name: "document-new"
                 onTriggered: mainScreen.newJobRequested()
 
@@ -138,7 +138,7 @@ ApplicationWindow {
 
 
             MenuItem {
-                text: "Exit"
+                text: qsTr("Exit")
                 icon.name: "application-exit"
                 onTriggered: {
                     Qt.quit()
@@ -166,7 +166,7 @@ ApplicationWindow {
 
         // ── QUEUE ─────────────────────────────────────────────────
         Menu {
-            title: "Queue"
+            title: qsTr("Queue")
 
             background: Rectangle {
                 implicitWidth: 210
@@ -177,14 +177,14 @@ ApplicationWindow {
             }
 
             MenuItem {
-                text: "Add"
+                text: qsTr("Add")
                 icon.name: "list-add"
                 contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.txt : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
                 background: Rectangle { implicitHeight: 40; radius: 6; color: parent.highlighted ? main.panelHi : "transparent"; Behavior on color { ColorAnimation { duration: 80 } } }
             }
 
             MenuItem {
-                text: "Start"
+                text: qsTr("Start")
                 onTriggered: buildQueue.startQueue()
                 icon.name: "media-playback-start"
                 contentItem: Text {
@@ -203,7 +203,7 @@ ApplicationWindow {
             }
 
             MenuItem {
-                text: "Pause"
+                text: qsTr("Pause")
                 onTriggered: buildQueue.pauseQueue()
                 icon.name: "media-playback-pause"
                 contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.txt : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
@@ -214,7 +214,7 @@ ApplicationWindow {
             }
 
             MenuItem {
-                text: "Cancel Running"
+                text: qsTr("Cancel Running")
                 onTriggered: buildQueue.cancelJob("")
                 icon.name: "media-playback-stop"
                 contentItem: Text {
@@ -234,7 +234,7 @@ ApplicationWindow {
             }
 
             MenuItem {
-                text: "Clear"
+                text: qsTr("Clear")
                 onTriggered: buildQueue.clearAll()
                 icon.name: "edit-clear"
                 contentItem: Text {
@@ -256,7 +256,7 @@ ApplicationWindow {
 
         // ── DATA ──────────────────────────────────────────────────
         Menu {
-            title: "Data"
+            title: qsTr("Data")
 
             background: Rectangle {
                 implicitWidth: 200
@@ -267,7 +267,7 @@ ApplicationWindow {
             }
 
             MenuItem {
-                text: "Export"
+                text: qsTr("Export")
                 onTriggered: exportDialog.open()
                 icon.name: "document-save"
                 contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.txt : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
@@ -275,7 +275,7 @@ ApplicationWindow {
             }
 
             MenuItem {
-                text: "Import"
+                text: qsTr("Import")
                 onTriggered: importDialog.open()
                 icon.name: "document-open"
                 contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.txt : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
@@ -287,7 +287,7 @@ ApplicationWindow {
             }
 
             MenuItem {
-                text: "Reset"
+                text: qsTr("Reset")
                 icon.name: "view-refresh"
                 contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.red : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
                 background: Rectangle { implicitHeight: 40; radius: 6; color: parent.highlighted ? main.redSoft : "transparent"; Behavior on color { ColorAnimation { duration: 80 } } }
@@ -296,7 +296,7 @@ ApplicationWindow {
 
         // ── TOOLS ─────────────────────────────────────────────────
         Menu {
-            title: "Tools"
+            title: qsTr("Tools")
 
             background: Rectangle {
                 implicitWidth: 210
@@ -307,7 +307,7 @@ ApplicationWindow {
             }
 
             MenuItem {
-                text: "Open Logs Folder"
+                text: qsTr("Open Logs Folder")
                 onTriggered: buildQueue.openLogsFolder()
                 icon.name: "folder-open"
                 contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.txt : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
@@ -315,7 +315,7 @@ ApplicationWindow {
             }
 
             MenuItem {
-                text: "Settings"
+                text: qsTr("Settings")
                 icon.name: "document-properties"
                 onTriggered: settingsDialog.open()
                 contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.txt : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
@@ -325,7 +325,7 @@ ApplicationWindow {
 
         // ── HELP / INFOS ──────────────────────────────────────────
         Menu {
-            title: "Help / Infos"
+            title: qsTr("Help / Infos")
 
             background: Rectangle {
                 implicitWidth: 220
@@ -336,14 +336,14 @@ ApplicationWindow {
             }
 
             MenuItem {
-                text: "Documentation"
+                text: qsTr("Documentation")
                 icon.name: "address-book-new"
                 contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.txt : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
                 background: Rectangle { implicitHeight: 40; radius: 6; color: parent.highlighted ? main.panelHi : "transparent"; Behavior on color { ColorAnimation { duration: 80 } } }
             }
 
             MenuItem {
-                text: "Report Issue"
+                text: qsTr("Report Issue")
                 icon.name: "dialog-warning"
                 contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.txt : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
                 background: Rectangle { implicitHeight: 40; radius: 6; color: parent.highlighted ? main.panelHi : "transparent"; Behavior on color { ColorAnimation { duration: 80 } } }
@@ -354,14 +354,14 @@ ApplicationWindow {
             }
 
             MenuItem {
-                text: "Check Update"
+                text: qsTr("Check Update")
                 icon.name: "system-software-update"
                 contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.accent : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
                 background: Rectangle { implicitHeight: 40; radius: 6; color: parent.highlighted ? main.accentSoft : "transparent"; Behavior on color { ColorAnimation { duration: 80 } } }
             }
 
             MenuItem {
-                text: "About Us"
+                text: qsTr("About Us")
                 icon.name: "help-about"
                 contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.txt : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
                 background: Rectangle { implicitHeight: 40; radius: 6; color: parent.highlighted ? main.panelHi : "transparent"; Behavior on color { ColorAnimation { duration: 80 } } }
@@ -403,7 +403,7 @@ ApplicationWindow {
                     anchors.left: parent.left
                     anchors.leftMargin: 24
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "Settings"
+                    text: qsTr("Settings")
                     font.pixelSize: 16
                     font.bold: true
                     color: main.txt
@@ -424,7 +424,7 @@ ApplicationWindow {
                     spacing: 0
 
                     Label {
-                        text: "UNREAL ENGINE INSTALLATIONS"
+                        text: qsTr("UNREAL ENGINE INSTALLATIONS")
                         font.pixelSize: 11
                         font.bold: true
                         color: main.txtDim
@@ -484,7 +484,7 @@ ApplicationWindow {
                             border.width: 1
                             Label {
                                 anchors.centerIn: parent
-                                text: "Detect installed"
+                                text: qsTr("Detect installed")
                                 font.pixelSize: 12
                                 color: main.txtSoft
                             }
@@ -505,7 +505,7 @@ ApplicationWindow {
                             border.width: 1
                             Label {
                                 anchors.centerIn: parent
-                                text: "Add engine..."
+                                text: qsTr("Add engine...")
                                 font.pixelSize: 12
                                 color: main.txtSoft
                             }
@@ -521,7 +521,7 @@ ApplicationWindow {
                     }
 
                     Label {
-                        text: "BUILD"
+                        text: qsTr("BUILD")
                         font.pixelSize: 11
                         font.bold: true
                         color: main.txtDim
@@ -541,7 +541,7 @@ ApplicationWindow {
                         spacing: 12
 
                         Label {
-                            text: "Parallel builds"
+                            text: qsTr("Parallel builds")
                             font.pixelSize: 13
                             color: main.txtSoft
                             Layout.preferredWidth: 130
@@ -555,7 +555,7 @@ ApplicationWindow {
                         }
 
                         Label {
-                            text: "builds at the same time"
+                            text: qsTr("builds at the same time")
                             font.pixelSize: 12
                             color: main.txtDim
                         }
@@ -590,7 +590,7 @@ ApplicationWindow {
                         border.width: 1
                         Label {
                             anchors.centerIn: parent
-                            text: "Cancel"
+                            text: qsTr("Cancel")
                             font.pixelSize: 13
                             color: main.txtSoft
                         }
@@ -607,7 +607,7 @@ ApplicationWindow {
                         color: main.accent
                         Label {
                             anchors.centerIn: parent
-                            text: "Save"
+                            text: qsTr("Save")
                             font.pixelSize: 13
                             font.bold: true
                             color: "white"

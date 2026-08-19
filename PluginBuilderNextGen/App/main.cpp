@@ -3,6 +3,8 @@
 #include <QApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QLocale>
+#include <QTranslator>
 
 #include "autogen/environment.h"
 #include "App/settingsmanager.h"
@@ -22,6 +24,21 @@ int main(int argc, char *argv[])
 #ifdef PB_APP_VERSION
     app.setApplicationVersion(QStringLiteral(PB_APP_VERSION));
 #endif
+
+    /*
+     * Traduction. L interface est ecrite en anglais -- l outil s adresse a la
+     * communaute FAB -- et le francais est fourni en traduction. Le
+     * traducteur est installe avant la creation du moteur QML pour que les
+     * qsTr() soient resolus des le premier rendu.
+     *
+     * Sans fichier correspondant a la langue du systeme, rien n est installe
+     * et l anglais s applique : c est le comportement voulu, pas un echec.
+     */
+    QTranslator translator;
+    if (translator.load(QLocale(), QStringLiteral("PluginBuilderNextGen"),
+                        QStringLiteral("_"), QStringLiteral(":/i18n"))) {
+        app.installTranslator(&translator);
+    }
 
     // ── Créer les objets C++ dans l'ordre des dépendances ────────────────────
     // 1. SettingsManager : pas de dépendance
