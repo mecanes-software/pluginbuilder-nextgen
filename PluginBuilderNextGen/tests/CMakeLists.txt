@@ -45,3 +45,4 @@ foreach(test_name IN LISTS PB_TESTS)
         MACOSX_BUNDLE    FALSE
     )
 endforeach()
+

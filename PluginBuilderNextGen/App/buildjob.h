@@ -82,6 +82,11 @@ class BuildJob : public QObject
     Q_PROPERTY(int      progress       READ progress       WRITE setProgress       NOTIFY progressChanged)
     Q_PROPERTY(QString  message        READ message        WRITE setMessage        NOTIFY messageChanged)
 
+    // lastOutputPath : chemin de l archive ou du dossier produit par le
+    // dernier build reussi. Permet au menu contextuel d ouvrir directement le
+    // resultat, sans que l utilisateur ait a retrouver le dossier a la main.
+    Q_PROPERTY(QString  lastOutputPath READ lastOutputPath WRITE setLastOutputPath NOTIFY lastOutputPathChanged)
+
 
 public:
     explicit BuildJob(QObject *parent = nullptr);
@@ -112,6 +117,7 @@ public:
     QString     status()        const { return m_status; }
     int         progress()      const { return m_progress; }
     QString     message()       const { return m_message; }
+    QString     lastOutputPath()const { return m_lastOutputPath; }
 
     // ── Setters (chaque setter émet son signal → QML se rafraîchit) ─
     void setName         (const QString &v);
@@ -130,6 +136,7 @@ public:
     void setStatus       (const QString &v);
     void setProgress     (int v);
     void setMessage      (const QString &v);
+    void setLastOutputPath(const QString &v);
 
 signals:
     /*
@@ -155,6 +162,7 @@ signals:
     void statusChanged();
     void progressChanged();
     void messageChanged();
+    void lastOutputPathChanged();
 
 private:
     // ── Données membres ───────────────────────────────────────────
@@ -176,6 +184,7 @@ private:
     QString     m_status        { "queued" };
     int         m_progress      { 0 };
     QString     m_message       { "Waiting for worker" };
+    QString     m_lastOutputPath;
 };
 
 #endif // BUILDJOB_H

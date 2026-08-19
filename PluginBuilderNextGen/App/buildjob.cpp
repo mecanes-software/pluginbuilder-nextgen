@@ -57,6 +57,7 @@ BuildJob* BuildJob::fromJson(const QJsonObject &obj, QObject *parent)
     job->m_status       = obj["status"].toString("queued");
     job->m_progress     = obj["progress"].toInt(0);
     job->m_message      = obj["message"].toString("Waiting for worker");
+    job->m_lastOutputPath = obj["lastOutputPath"].toString();
 
     // Relit les listes depuis les tableaux JSON
     for (const auto &v : obj["ueVersions"].toArray())
@@ -86,6 +87,7 @@ QJsonObject BuildJob::toJson() const
     obj["status"]       = m_status;
     obj["progress"]     = m_progress;
     obj["message"]      = m_message;
+    obj["lastOutputPath"] = m_lastOutputPath;
 
     QJsonArray ueArr, platArr;
     for (const auto &v : m_ueVersions)  ueArr   << v;
@@ -144,3 +146,6 @@ void BuildJob::setProgress(int v)
 
 void BuildJob::setMessage(const QString &v)
 { if (m_message == v) return; m_message = v; emit messageChanged(); }
+
+void BuildJob::setLastOutputPath(const QString &v)
+{ if (m_lastOutputPath == v) return; m_lastOutputPath = v; emit lastOutputPathChanged(); }

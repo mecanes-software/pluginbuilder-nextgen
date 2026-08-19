@@ -1,127 +1,110 @@
 #ifndef BUILDQUEUE_H
 #define BUILDQUEUE_H
 
+#include "App/buildjobmodel.h"
 #include "App/logmodel.h"
-#include "buildjobmodel.h"
+#include "core/exec/ProcessTaskRunner.h"
+#include "core/exec/TaskScheduler.h"
+#include "core/model/JobExecution.h"
+
+#include <QHash>
 #include <QObject>
 
-
-
 class JobStorage;
-class BuildRunner;
 class SettingsManager;
-
 
 /*
  * ════════════════════════════════════════════════════════════════════
- *  BuildQueue — Le chef d'orchestre central
+ *  BuildQueue — Facade exposee au QML
  * ════════════════════════════════════════════════════════════════════
  *
- *  C'est la classe principale que le QML "connaît".
- *  Elle est exposée au QML dans main.cpp :
+ *  EN: The QML-facing facade. Its public surface is unchanged from the
+ *      previous version -- App.qml and MainScreen.qml call exactly the same
+ *      methods -- but the machinery underneath is now PbCore: a TaskScheduler
+ *      running several ProcessTaskRunners at once, and one JobExecution per
+ *      job aggregating its tasks.
  *
- *    engine.rootContext()->setContextProperty("buildQueue", queue);
+ *      What that changes in practice:
+ *        - Builds actually run in parallel. Two plugins compile side by side
+ *          (EOS 5.4 and ASA 5.4), and the next queued task takes the first
+ *          slot that frees up (EOS 5.5).
+ *        - A job is only "done" once every one of its engine versions is,
+ *          instead of flipping as soon as the first finished.
+ *        - Cancelling one job leaves the others running, and reports the job
+ *          as cancelled rather than failed.
+ *        - Packaging (clean, zip) finally happens; the five options stored per
+ *          job used to be persisted and then ignored.
  *
- *  Toutes les actions de l'UI passent par ses méthodes Q_INVOKABLE :
+ *  FR: La facade cote QML. Sa surface publique est inchangee par rapport a la
+ *      version precedente -- App.qml et MainScreen.qml appellent exactement
+ *      les memes methodes -- mais la mecanique en dessous est desormais
+ *      PbCore : un TaskScheduler qui fait tourner plusieurs ProcessTaskRunner
+ *      simultanement, et un JobExecution par job qui agrege ses taches.
  *
- *    // Dans MainScreen.qml (remplacement des handlers actuels)
- *    Connections {
- *        target: actionButtons
- *        function onPrimaryActionRequested() {
- *            buildQueue.addJob(pluginName, pluginVersion, ...)
- *        }
- *    }
- *
- *  RESPONSABILITÉS :
- *    1. Créer / modifier / supprimer des BuildJob
- *    2. Demander à JobStorage de persister après chaque changement
- *    3. Déléguer l'exécution à BuildRunner
- *    4. Relayer les signaux de BuildRunner vers le QML
- *       (progression, logs, fin de build)
- *
- *  PROPRIÉTÉS EXPOSÉES AU QML :
- *    buildQueue.model        → le BuildJobModel (liste de la sidebar)
- *    buildQueue.running      → true si un build est en cours
- *    buildQueue.activeCount  → nombre de builds actifs
+ *      Ce que cela change concretement :
+ *        - Les builds tournent reellement en parallele. Deux plugins
+ *          compilent cote a cote (EOS 5.4 et ASA 5.4), et la tache suivante
+ *          prend le premier emplacement libere (EOS 5.5).
+ *        - Un job n est "done" qu une fois toutes ses versions d engine
+ *          terminees, au lieu de basculer des la fin de la premiere.
+ *        - Annuler un job laisse les autres tourner, et le rapporte comme
+ *          annule plutot qu en echec.
+ *        - Le packaging (nettoyage, zip) a enfin lieu ; les cinq options
+ *          stockees par job etaient jusqu ici persistees puis ignorees.
  * ════════════════════════════════════════════════════════════════════
  */
-
-
-
 class BuildQueue : public QObject
 {
     Q_OBJECT
 
-    /*
-     * model : le BuildJobModel qui remplace "pluginsInfo" dans le QML.
-     * CONSTANT signifie que le pointeur ne change jamais (pas de setter).
-     * Le QML l'utilise ainsi :
-     *   ListView { model: buildQueue.model }
-     */
     Q_PROPERTY(BuildJobModel* model       READ model       CONSTANT)
-
-    /*
-     * running : true dès qu'au moins un build est lancé.
-     * Permet de griser/activer les boutons dans l'UI.
-     */
-    Q_PROPERTY(bool running READ running NOTIFY runningChanged)
-
-    /*
-     * activeCount : nombre de builds simultanés en cours.
-     * Affiché dans le header de la sidebar ("2 building").
-     */
+    Q_PROPERTY(bool           running     READ running     NOTIFY runningChanged)
     Q_PROPERTY(int            activeCount READ activeCount NOTIFY activeCountChanged)
 
-    // buildqueue.h — ajouter
     Q_PROPERTY(int countBuilding READ countBuilding NOTIFY statsChanged)
     Q_PROPERTY(int countQueued   READ countQueued   NOTIFY statsChanged)
     Q_PROPERTY(int countDone     READ countDone     NOTIFY statsChanged)
     Q_PROPERTY(int countFailed   READ countFailed   NOTIFY statsChanged)
 
+    //! True while the scheduler is holding back new starts.
+    Q_PROPERTY(bool paused READ paused NOTIFY pausedChanged)
+
+    //! How many builds may run at once. Mirrors the setting.
+    Q_PROPERTY(int maxParallelJobs READ maxParallelJobs NOTIFY maxParallelJobsChanged)
+
 public:
-    // explicit BuildQueue(SettingsManager *settings, QObject *parent = nullptr);
     explicit BuildQueue(SettingsManager *settings,
-                        LogModel *logModel,          // ← ajouter
+                        LogModel *logModel,
                         QObject *parent = nullptr);
+    ~BuildQueue() override;
 
     BuildJobModel* model()       const { return m_model; }
     bool           running()     const { return m_running; }
     int            activeCount() const { return m_activeCount; }
+    bool           paused()      const;
+    int            maxParallelJobs() const;
 
-    int countBuilding() const { return countByStatus("building"); }
-    int countQueued()   const { return countByStatus("queued");   }
-    int countDone()     const { return countByStatus("done");     }
-    int countFailed()   const { return countByStatus("failed");   }
+    int countBuilding() const { return countByStatus(QStringLiteral("building")); }
+    int countQueued()   const { return countByStatus(QStringLiteral("queued"));   }
+    int countDone()     const { return countByStatus(QStringLiteral("done"));     }
+    int countFailed()   const { return countByStatus(QStringLiteral("failed"));   }
 
     // ══════════════════════════════════════════════════════════════
-    //  ACTIONS EXPOSÉES AU QML via Q_INVOKABLE
-    //  Ces méthodes remplacent tous les handlers JS de MainScreen.qml
+    //  Actions exposees au QML
     // ══════════════════════════════════════════════════════════════
 
-    /*
-     * addJob : crée un nouveau BuildJob et l'ajoute à la queue.
-     * Appelé quand l'utilisateur clique "Add to queue".
-     * Les paramètres correspondent aux champs du formulaire.
-     * Après l'ajout, sauvegarde automatiquement via JobStorage.
-     */
     Q_INVOKABLE void addJob(
         const QString     &name,
         const QString     &version,
         const QString     &pluginPath,
         const QString     &distPath,
-        const QStringList &ueVersions,   // Ex: ["5.3", "5.4"]
-        const QStringList &platforms,    // Ex: ["Win64", "Linux"]
-        const QString     &buildProfile, // "Production" ou "Debug"
-        const QString     &priority,     // "Normal", "High", "Urgent"
+        const QStringList &ueVersions,
+        const QStringList &platforms,
+        const QString     &buildProfile,
+        const QString     &priority,
         bool optFAB, bool optZIP,
-        bool optCleanInter, bool optCleanBin, bool optValidation
-        );
+        bool optCleanInter, bool optCleanBin, bool optValidation);
 
-    /*
-     * updateJob : modifie un job existant (mode viewingEditable).
-     * Appelé quand l'utilisateur clique "Save changes" sur un job queued.
-     * Le premier paramètre id identifie quel job modifier.
-     */
     Q_INVOKABLE void updateJob(
         const QString     &id,
         const QString     &name,
@@ -133,105 +116,114 @@ public:
         const QString     &buildProfile,
         const QString     &priority,
         bool optFAB, bool optZIP,
-        bool optCleanInter, bool optCleanBin, bool optValidation
-        );
+        bool optCleanInter, bool optCleanBin, bool optValidation);
 
-    /*
-     * removeJob : supprime un job par son UUID.
-     * Appelé via le menu contextuel (clic droit → Supprimer).
-     * Sauvegarde automatiquement.
-     */
-    Q_INVOKABLE void removeJob (const QString &id);
+    Q_INVOKABLE void removeJob(const QString &id);
+    Q_INVOKABLE void clearAll();
 
-    /*
-     * clearAll : vide toute la queue.
-     * Appelé via Queue → Clear dans le menu.
-     */
-    Q_INVOKABLE void clearAll  ();
-
-    /*
-     * startQueue : lance les builds de tous les jobs "queued"
-     * dans l'ordre de leur priorité (Urgent → High → Normal).
-     * Appelé via Queue → Start dans le menu.
-     */
+    //! Queue every job whose status is "queued".
     Q_INVOKABLE void startQueue();
 
-    /*
-     * buildNow : lance immédiatement UN job spécifique,
-     * sans attendre les autres dans la queue.
-     * Appelé quand l'utilisateur clique "Build now".
-     */
-    Q_INVOKABLE void buildNow  (const QString &id);
+    //! Queue one job straight away, ahead of nothing in particular.
+    Q_INVOKABLE void buildNow(const QString &id);
 
-    /*
-     * pauseQueue : met en pause les prochains lancements.
-     * Le build en cours se termine, mais le suivant ne démarre pas.
-     */
+    //! Stop starting new tasks; running ones finish.
     Q_INVOKABLE void pauseQueue();
 
-    /*
-     * cancelJob : arrête le build d'un job en cours (QProcess::kill).
-     * Le job repasse à "queued" pour pouvoir être relancé.
+    //! Resume after pauseQueue().
+    Q_INVOKABLE void resumeQueue();
+
+    //! Cancel one job. Every other job keeps running.
+    Q_INVOKABLE void cancelJob(const QString &id);
+
+    //! Cancel everything, pending and running.
+    Q_INVOKABLE void cancelAll();
+
+    /*!
+     * \brief True when this job can be edited.
+     *
+     * A job that is queued or finished may be edited; one that is currently
+     * building may not, since its tasks already carry the old values.
      */
-    Q_INVOKABLE void cancelJob (const QString &id);
+    Q_INVOKABLE bool isJobEditable(const QString &id) const;
+
+    //! Reveal a finished job's package or archive in the file manager.
+    Q_INVOKABLE void openJobOutput(const QString &id) const;
 
     // ── Menu Data ─────────────────────────────────────────────────
-    // Délèguent à JobStorage avec un chemin choisi par l'utilisateur
-    Q_INVOKABLE bool exportJobs (const QString &filePath);
-    Q_INVOKABLE bool importJobs (const QString &filePath);
+    Q_INVOKABLE bool exportJobs(const QString &filePath);
+    Q_INVOKABLE bool importJobs(const QString &filePath);
 
     // ── Menu Tools ────────────────────────────────────────────────
-    Q_INVOKABLE QString logsFolder    () const; // Retourne le chemin des logs
-    Q_INVOKABLE void    openLogsFolder();        // Ouvre le dossier dans l'explorateur
+    Q_INVOKABLE QString logsFolder() const;
+    Q_INVOKABLE void    openLogsFolder();
 
 signals:
-    void runningChanged    ();
+    void runningChanged();
     void activeCountChanged();
+    void pausedChanged();
+    void maxParallelJobsChanged();
 
-    // Signaux informatifs pour le QML (si besoin d'animations ou de toasts)
-    void jobAdded    (const QString &id);
-    void jobRemoved  (const QString &id);
-    void jobUpdated  (const QString &id);
-    void buildStarted(const QString &id);
+    void jobAdded     (const QString &id);
+    void jobRemoved   (const QString &id);
+    void jobUpdated   (const QString &id);
+    void buildStarted (const QString &id);
     void buildFinished(const QString &id, bool success);
     void errorOccurred(const QString &message);
 
     void statsChanged();
 
-private slots:
-    /*
-     * Ces 3 slots reçoivent les signaux de BuildRunner
-     * et les répercutent sur le BuildJob concerné.
-     * jobId permet de savoir quel job mettre à jour
-     * quand plusieurs builds tournent en parallèle.
-     */
-    void onRunnerProgress (const QString &jobId, int progress);
-    void onRunnerLogLine  (const QString &jobId, const QString &level, const QString &msg);
-    void onRunnerFinished (const QString &jobId, bool success);
-
 private:
-    BuildJobModel  *m_model;     // La liste de jobs (propriété exposée au QML)
-    JobStorage     *m_storage;   // Pour persister après chaque modif
-    BuildRunner    *m_runner;    // Pour lancer les builds
-    SettingsManager*m_settings;  // Pour lire les chemins UBT
+    // ── Scheduler callbacks ───────────────────────────────────────
+    void onTaskStarted (const pb::BuildTask &task);
+    void onTaskProgress(const QString &taskId, int percent);
+    void onTaskLog     (const QString &taskId, pb::LogLevel level, const QString &message);
+    void onTaskFinished(const pb::ITaskRunner::Result &result);
+    void onSchedulerIdle();
+
+    /*!
+     * \brief Turn a job into one task per Unreal Engine version.
+     *
+     * All selected platforms go into a single task per version: UAT compiles
+     * the shared modules once and packages them together, which is both
+     * faster and the layout FAB expects.
+     *
+     * \param error Filled when the job cannot be turned into runnable tasks.
+     */
+    QList<pb::BuildTask> planTasks(BuildJob *job, QString *error) const;
+
+    //! Queue \a job for execution. Returns false and reports why on failure.
+    bool submit(BuildJob *job);
+
+    //! Push the aggregate state of \a jobId onto its BuildJob.
+    void syncJobFromExecution(const QString &jobId);
+
+    //! Recompute running/activeCount from the scheduler.
+    void refreshActivity();
+
+    void persistAsync();
+
+    int countByStatus(const QString &status) const;
+
+    //! Owning job id for a task id, or empty.
+    QString jobIdForTask(const QString &taskId) const;
+
+    BuildJobModel   *m_model    { nullptr };
+    JobStorage      *m_storage  { nullptr };
+    SettingsManager *m_settings { nullptr };
+    LogModel        *m_logModel { nullptr };
+
+    pb::ProcessTaskRunnerFactory m_runnerFactory;
+    pb::TaskScheduler           *m_scheduler { nullptr };
+
+    //! jobId -> aggregate of that job's tasks.
+    QHash<QString, pb::JobExecution> m_executions;
+
+    //! taskId -> jobId, so a runner signal can be routed back to its job.
+    QHash<QString, QString> m_taskToJob;
 
     bool m_running     { false };
     int  m_activeCount { 0 };
-    LogModel       *m_logModel { nullptr };
-
-    /*
-     * persistAsync : sauvegarde en arrière-plan (thread séparé)
-     * pour ne pas bloquer l'UI pendant l'écriture du fichier JSON.
-     * Appelée après chaque addJob, updateJob, removeJob, etc.
-     */
-    void persistAsync();
-
-    int countByStatus(const QString &status) const {
-        int n = 0;
-        for (int i = 0; i < m_model->rowCount(); ++i)
-            if (m_model->jobAt(i)->status() == status) ++n;
-        return n;
-    }
 };
 
 #endif // BUILDQUEUE_H

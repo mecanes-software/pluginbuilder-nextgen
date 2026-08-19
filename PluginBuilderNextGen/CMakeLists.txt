@@ -29,11 +29,9 @@ qt_add_executable(${CMAKE_PROJECT_NAME}
     App/buildjob.h App/buildjob.cpp
     App/buildjobmodel.h App/buildjobmodel.cpp
     App/buildqueue.h App/buildqueue.cpp
-    App/buildrunner.h App/buildrunner.cpp
     App/jobstorage.h App/jobstorage.cpp
     App/logmodel.h App/logmodel.cpp
-    App/settingsmanager.h App/settingsmanager.cpp
-    App/ziphelper.h App/ziphelper.cpp)
+    App/settingsmanager.h App/settingsmanager.cpp)
 qt_add_resources(${CMAKE_PROJECT_NAME} "configuration"
     PREFIX "/"
     FILES

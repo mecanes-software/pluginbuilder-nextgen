@@ -1,120 +1,122 @@
 #ifndef SETTINGSMANAGER_H
 #define SETTINGSMANAGER_H
 
+#include "core/config/UnrealInstallRegistry.h"
+
 #include <QObject>
 #include <QString>
-#include <QMap>
+#include <QStringList>
 
 /*
  * ════════════════════════════════════════════════════════════════════
- *  SettingsManager — Préférences persistantes de l'application
+ *  SettingsManager — Preferences persistantes
  * ════════════════════════════════════════════════════════════════════
  *
- *  Gère deux types de données :
- *    1. Les chemins UBT par version d'Unreal Engine
- *       → Utilisés par BuildRunner pour savoir où trouver RunUBT.bat
- *    2. Les préférences générales (dossier de sortie, parallélisme...)
+ *  EN: Engine installations are no longer five hard-coded properties. They
+ *      live in an UnrealInstallRegistry, so any version can be added at
+ *      runtime -- UE 5.6, 5.7 and 5.8 were installed on the developer's
+ *      machine and simply unreachable before, because the code only knew
+ *      about 5.1 to 5.5.
  *
- *  PERSISTANCE :
- *    Utilise QSettings, qui écrit dans le registre Windows ou un fichier
- *    .ini selon l'OS. Pas de JSON ici, QSettings gère tout.
+ *      The ubtPath51..ubtPath55 properties are kept as thin shims over the
+ *      registry so the existing Settings dialog in App.qml keeps working
+ *      unchanged while the QML catches up. They are deprecated: new code
+ *      should use the registry API.
  *
- *  EXPOSÉ AU QML :
- *    engine.rootContext()->setContextProperty("settingsManager", settings);
+ *  FR: Les installations d engine ne sont plus cinq proprietes codees en dur.
+ *      Elles vivent dans un UnrealInstallRegistry, donc n importe quelle
+ *      version peut etre ajoutee a l execution -- UE 5.6, 5.7 et 5.8 etaient
+ *      installes sur la machine et simplement inatteignables, le code ne
+ *      connaissant que 5.1 a 5.5.
  *
- *  UTILISÉ DANS LE QML PAR :
- *    - Le dialog Settings (App.qml) → lit/écrit les chemins UBT
- *    - Les badges "UBT ready" dans la topbar → isVersionConfigured()
- *
- *  UTILISÉ EN C++ PAR :
- *    - BuildRunner → ubtPathForVersion("5.3") pour construire la commande
- *    - BuildQueue  → defaultDistPath() si l'utilisateur n'en a pas spécifié
+ *      Les proprietes ubtPath51..ubtPath55 sont conservees comme fines
+ *      passerelles vers le registre, afin que le dialogue de reglages actuel
+ *      d App.qml continue de fonctionner tel quel en attendant que le QML
+ *      rattrape. Elles sont depreciees : le nouveau code doit passer par
+ *      l API du registre.
  * ════════════════════════════════════════════════════════════════════
  */
-
-
 class SettingsManager : public QObject
 {
     Q_OBJECT
 
-    /*
-     * Un Q_PROPERTY par version UE.
-     * Le dialog Settings dans App.qml bind directement :
-     *   text: settingsManager.ubtPath53
-     *   onTextChanged: settingsManager.ubtPath53 = text
-     *
-     * Chaque setter appelle save() automatiquement.
-     */
+    // ── Deprecated compatibility shims ────────────────────────────
+    // Backed by the registry; kept so the current QML keeps working.
     Q_PROPERTY(QString ubtPath51 READ ubtPath51 WRITE setUbtPath51 NOTIFY ubtPath51Changed)
     Q_PROPERTY(QString ubtPath52 READ ubtPath52 WRITE setUbtPath52 NOTIFY ubtPath52Changed)
     Q_PROPERTY(QString ubtPath53 READ ubtPath53 WRITE setUbtPath53 NOTIFY ubtPath53Changed)
     Q_PROPERTY(QString ubtPath54 READ ubtPath54 WRITE setUbtPath54 NOTIFY ubtPath54Changed)
     Q_PROPERTY(QString ubtPath55 READ ubtPath55 WRITE setUbtPath55 NOTIFY ubtPath55Changed)
 
-    /*
-     * Dossier de sortie par défaut.
-     * Pré-remplit le champ "Distribution folder" quand l'utilisateur
-     * crée un nouveau job sans en spécifier un.
-     */
     Q_PROPERTY(QString defaultDistPath READ defaultDistPath WRITE setDefaultDistPath NOTIFY defaultDistPathChanged)
 
     /*
-     * maxParallelJobs : combien de BuildTask peuvent tourner simultanément.
-     * Si = 1 : séquentiel. Si = 4 : 4 builds en parallèle.
-     * Limité par les ressources CPU de la machine.
+     * maxParallelJobs : how many builds may run at the same time.
+     * 2 by default: UAT already saturates several cores, so beyond two or
+     * three concurrent builds the gain collapses under disk and RAM
+     * contention.
      */
     Q_PROPERTY(int maxParallelJobs READ maxParallelJobs WRITE setMaxParallelJobs NOTIFY maxParallelJobsChanged)
 
     Q_PROPERTY(bool checkUpdatesOnStartup READ checkUpdatesOnStartup WRITE setCheckUpdatesOnStartup NOTIFY checkUpdatesOnStartupChanged)
 
+    //! Versions that can be selected for a build, newest last.
+    Q_PROPERTY(QStringList availableUeVersions READ availableUeVersions NOTIFY unrealInstallsChanged)
 
 public:
     explicit SettingsManager(QObject *parent = nullptr);
 
-    /*
-     * ubtPathForVersion : point d'entrée pour BuildRunner.
-     * Convertit "5.3" → le chemin stocké en interne.
-     * Si la version n'est pas configurée, retourne "".
-     * BuildRunner doit vérifier avec isVersionConfigured() avant d'appeler.
+    // ── Engine installations ──────────────────────────────────────
+
+    pb::UnrealInstallRegistry* registry() { return &m_registry; }
+
+    //! Engine root for \a ueVersion, or empty when not configured.
+    Q_INVOKABLE QString enginePathForVersion(const QString &ueVersion) const;
+
+    Q_INVOKABLE bool isVersionConfigured(const QString &ueVersion) const;
+
+    //! Version labels that are usable and not obsolete.
+    QStringList availableUeVersions() const;
+
+    //! Display names paired with availableUeVersions(), for the UI.
+    Q_INVOKABLE QStringList availableUeDisplayNames() const;
+
+    Q_INVOKABLE bool addUnrealInstall(const QString &version, const QString &enginePath);
+    Q_INVOKABLE bool removeUnrealInstall(const QString &version);
+    Q_INVOKABLE bool setUnrealInstallObsolete(const QString &version, bool obsolete);
+
+    /*!
+     * \brief Pick an engine folder and register it.
      *
-     * Ex: ubtPathForVersion("5.3") → "C:/Epic/UE_5.3/Engine/Build/BatchFiles/RunUBT.bat"
+     * The version is derived from the folder name when possible, so a user
+     * choosing ".../UE_5.7" does not have to type "5.7" as well.
      */
-    Q_INVOKABLE QString ubtPathForVersion  (const QString &ueVersion) const;
+    Q_INVOKABLE void browseUnrealInstall();
 
-    /*
-     * isVersionConfigured : retourne true si un chemin est défini pour cette version.
-     * Utilisé par le badge "UBT ready" dans la topbar et pour valider
-     * qu'on peut lancer un build sur une version donnée.
+    /*!
+     * \brief Find engines already installed and add the missing ones.
+     * \return how many were added.
      */
-    Q_INVOKABLE bool    isVersionConfigured(const QString &ueVersion) const;
+    Q_INVOKABLE int detectUnrealInstalls();
 
-    /*
-     * save / load / reset : gestion du cycle de vie des préférences.
-     * save  : écrit dans QSettings (appelé automatiquement par les setters)
-     * load  : lit depuis QSettings (appelé dans le constructeur)
-     * reset : remet tout à vide (bouton Reset dans le dialog Settings)
-     */
-    Q_INVOKABLE void save ();
-    Q_INVOKABLE void load ();
+    // ── Lifecycle ─────────────────────────────────────────────────
+    Q_INVOKABLE void save();
+    Q_INVOKABLE void load();
     Q_INVOKABLE void reset();
 
-    /*
-     * browseUbtPath / browseDefaultDistPath :
-     * Ouvrent une QFileDialog native pour choisir un chemin.
-     * Appelées par les boutons "Browse" dans le dialog Settings.
-     * Émettent ubtPathPicked() avec le chemin sélectionné,
-     * que le QML peut écouter pour mettre à jour l'affichage.
-     */
-    Q_INVOKABLE void browseUbtPath       (const QString &ueVersion);
+    // ── Deprecated shims ──────────────────────────────────────────
+    //! \deprecated Use enginePathForVersion().
+    Q_INVOKABLE QString ubtPathForVersion(const QString &ueVersion) const;
+    //! \deprecated Use browseUnrealInstall().
+    Q_INVOKABLE void browseUbtPath(const QString &ueVersion);
     Q_INVOKABLE void browseDefaultDistPath();
 
-    // ── Getters / Setters ─────────────────────────────────────────
-    // Implémentés dans le .cpp, chaque setter appelle save() et émet son signal
     QString ubtPath51() const;    void setUbtPath51(const QString &v);
     QString ubtPath52() const;    void setUbtPath52(const QString &v);
     QString ubtPath53() const;    void setUbtPath53(const QString &v);
     QString ubtPath54() const;    void setUbtPath54(const QString &v);
     QString ubtPath55() const;    void setUbtPath55(const QString &v);
+
     QString defaultDistPath()       const;   void setDefaultDistPath(const QString &v);
     int     maxParallelJobs()       const;   void setMaxParallelJobs(int v);
     bool    checkUpdatesOnStartup() const;   void setCheckUpdatesOnStartup(bool v);
@@ -129,18 +131,16 @@ signals:
     void maxParallelJobsChanged();
     void checkUpdatesOnStartupChanged();
 
-    /*
-     * ubtPathPicked : émis par browseUbtPath() quand l'utilisateur
-     * a sélectionné un dossier dans la boîte de dialogue native.
-     * Le QML écoute ce signal pour mettre à jour l'affichage du champ
-     * sans avoir à faire de binding bidirectionnel complexe.
-     */
+    //! Emitted whenever the set of engine installations changes.
+    void unrealInstallsChanged();
+
     void ubtPathPicked(const QString &ueVersion, const QString &path);
 
 private:
-    // Map interne : "5.1" → chemin, "5.2" → chemin, etc.
-    // Plus pratique qu'un membre par version pour les méthodes génériques.
-    QMap<QString, QString> m_ubtPaths;
+    //! Emit the shim signal matching \a version, if there is one.
+    void emitLegacyShimSignal(const QString &version);
+
+    pb::UnrealInstallRegistry m_registry;
 
     QString m_defaultDistPath;
     int     m_maxParallelJobs       { 2 };

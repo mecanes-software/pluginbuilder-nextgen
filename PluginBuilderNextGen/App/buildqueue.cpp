@@ -1,60 +1,92 @@
 #include "buildqueue.h"
+
 #include "buildjob.h"
 #include "jobstorage.h"
-#include "buildrunner.h"
 #include "settingsmanager.h"
 
+#include "core/config/UnrealInstallRegistry.h"
+#include "core/model/BuildTypes.h"
+
 #include <QDesktopServices>
+#include <QDir>
+#include <QFileInfo>
 #include <QStandardPaths>
 #include <QUrl>
+#include <QUuid>
 
-// ── Constructeur : crée et connecte tous les sous-objets ──────────────────────
-// BuildQueue::BuildQueue(SettingsManager *settings, QObject *parent)
-//     : QObject{parent}
-//     , m_settings{settings}
-// {
-//     // Crée le modèle de liste (remplace pluginsInfo dans le QML)
-//     m_model   = new BuildJobModel(this);
+using namespace pb;
 
-//     // Crée le stockage JSON
-//     m_storage = new JobStorage(this);
-
-//     // Crée le runner UBT
-//     m_runner  = new BuildRunner(settings, this);
-
-//     // Connecter les signaux du runner vers les slots privés
-//     connect(m_runner, &BuildRunner::progressChanged, this, &BuildQueue::onRunnerProgress);
-//     connect(m_runner, &BuildRunner::logLine,         this, &BuildQueue::onRunnerLogLine);
-//     connect(m_runner, &BuildRunner::taskFinished,    this, &BuildQueue::onRunnerFinished);
-
-//     // Charge les jobs sauvegardés au démarrage
-//     m_storage->load(m_model);
-// }
+// ── Construction ──────────────────────────────────────────────────────────
 
 BuildQueue::BuildQueue(SettingsManager *settings, LogModel *logModel, QObject *parent)
     : QObject{parent}
     , m_settings{settings}
     , m_logModel{logModel}
 {
-    // Crée le modèle de liste
     m_model   = new BuildJobModel(this);
-
-    // Crée le stockage JSON
     m_storage = new JobStorage(this);
 
-    // Crée le runner UBT
-    m_runner  = new BuildRunner(settings, this);
+    m_scheduler = new TaskScheduler(&m_runnerFactory, this);
+    m_scheduler->setMaxParallel(settings ? settings->maxParallelJobs() : 2);
 
-    // Connecte les signaux du runner vers les slots privés
-    connect(m_runner, &BuildRunner::progressChanged, this, &BuildQueue::onRunnerProgress);
-    connect(m_runner, &BuildRunner::logLine,         this, &BuildQueue::onRunnerLogLine);
-    connect(m_runner, &BuildRunner::taskFinished,    this, &BuildQueue::onRunnerFinished);
+    connect(m_scheduler, &TaskScheduler::taskStarted,  this, &BuildQueue::onTaskStarted);
+    connect(m_scheduler, &TaskScheduler::taskProgress, this, &BuildQueue::onTaskProgress);
+    connect(m_scheduler, &TaskScheduler::taskLog,      this, &BuildQueue::onTaskLog);
+    connect(m_scheduler, &TaskScheduler::taskFinished, this, &BuildQueue::onTaskFinished);
+    connect(m_scheduler, &TaskScheduler::idle,         this, &BuildQueue::onSchedulerIdle);
 
-    // Charge les jobs sauvegardés au démarrage
+    connect(m_scheduler, &TaskScheduler::activeCountChanged,
+            this, &BuildQueue::refreshActivity);
+
+    if (settings) {
+        // Changing the limit takes effect on the running queue immediately.
+        connect(settings, &SettingsManager::maxParallelJobsChanged, this, [this]() {
+            m_scheduler->setMaxParallel(m_settings->maxParallelJobs());
+            emit maxParallelJobsChanged();
+        });
+    }
+
     m_storage->load(m_model);
 }
 
-// ── addJob : crée un nouveau BuildJob et l'ajoute ────────────────────────────
+BuildQueue::~BuildQueue()
+{
+    // Detach before teardown: a runner finishing during destruction must not
+    // call back into a half-destroyed queue.
+    if (m_scheduler) {
+        m_scheduler->disconnect(this);
+        m_scheduler->cancelAll();
+    }
+}
+
+bool BuildQueue::paused() const
+{
+    return m_scheduler && m_scheduler->isPaused();
+}
+
+int BuildQueue::maxParallelJobs() const
+{
+    return m_scheduler ? m_scheduler->maxParallel() : 1;
+}
+
+int BuildQueue::countByStatus(const QString &status) const
+{
+    int n = 0;
+    for (int i = 0; i < m_model->rowCount(); ++i) {
+        const BuildJob *job = m_model->jobAt(i);
+        if (!job)
+            continue;
+        // "partial" reads as a failure in the summary counters: something did
+        // not ship, and that is what the user needs to notice.
+        const QString s = job->status();
+        if (s == status || (status == QLatin1String("failed") && s == QLatin1String("partial")))
+            ++n;
+    }
+    return n;
+}
+
+// ── CRUD ──────────────────────────────────────────────────────────────────
+
 void BuildQueue::addJob(
     const QString &name, const QString &version,
     const QString &pluginPath, const QString &distPath,
@@ -66,7 +98,8 @@ void BuildQueue::addJob(
     job->setName         (name);
     job->setVersion      (version);
     job->setPluginPath   (pluginPath);
-    job->setDistPath     (distPath);
+    job->setDistPath     (distPath.isEmpty() && m_settings
+                              ? m_settings->defaultDistPath() : distPath);
     job->setUeVersions   (ueVersions);
     job->setPlatforms    (platforms);
     job->setBuildProfile (buildProfile);
@@ -83,7 +116,6 @@ void BuildQueue::addJob(
     persistAsync();
 }
 
-// ── updateJob : met à jour un job existant (bouton "Save changes") ────────────
 void BuildQueue::updateJob(
     const QString &id,
     const QString &name, const QString &version,
@@ -93,7 +125,16 @@ void BuildQueue::updateJob(
     bool optFAB, bool optZIP, bool optCleanInter, bool optCleanBin, bool optValidation)
 {
     BuildJob *job = m_model->jobById(id);
-    if (!job) return;
+    if (!job)
+        return;
+
+    // Editing a job whose tasks are already queued would silently disagree
+    // with what is actually being built.
+    if (!isJobEditable(id)) {
+        emit errorOccurred(tr("This job is building and cannot be edited. "
+                              "Cancel it first."));
+        return;
+    }
 
     job->setName         (name);
     job->setVersion      (version);
@@ -110,154 +151,420 @@ void BuildQueue::updateJob(
     job->setOptValidation(optValidation);
 
     emit jobUpdated(id);
+    emit statsChanged();
     persistAsync();
 }
 
-// ── removeJob : supprime un job par UUID (clic droit → Supprimer) ────────────
 void BuildQueue::removeJob(const QString &id)
 {
-    // Annule le build si ce job est en cours
-    m_runner->cancel(id);
+    m_scheduler->cancelJob(id);
+    m_executions.remove(id);
+
+    // QHash iterators are not random-access, so advance explicitly.
+    for (auto it = m_taskToJob.begin(); it != m_taskToJob.end(); ) {
+        if (it.value() == id)
+            it = m_taskToJob.erase(it);
+        else
+            ++it;
+    }
+
+    if (m_logModel)
+        m_logModel->clearForJob(id);
+
     m_model->removeJob(id);
     emit jobRemoved(id);
     emit statsChanged();
+    refreshActivity();
     persistAsync();
 }
 
-// ── clearAll : vide toute la queue (menu Queue → Clear) ───────────────────────
 void BuildQueue::clearAll()
 {
-    m_runner->cancelAll();
+    m_scheduler->cancelAll();
+    m_executions.clear();
+    m_taskToJob.clear();
     m_model->clear();
+    if (m_logModel)
+        m_logModel->clear();
     emit statsChanged();
+    refreshActivity();
     persistAsync();
 }
 
-// ── startQueue : lance tous les jobs "queued" ─────────────────────────────────
-// TODO : implémenter l'ordre par priorité et la limite maxParallelJobs
+bool BuildQueue::isJobEditable(const QString &id) const
+{
+    const BuildJob *job = m_model->jobById(id);
+    if (!job)
+        return false;
+    return job->status() != QLatin1String("building");
+}
+
+// ── Planning ──────────────────────────────────────────────────────────────
+
+QList<BuildTask> BuildQueue::planTasks(BuildJob *job, QString *error) const
+{
+    QList<BuildTask> tasks;
+    if (!job)
+        return tasks;
+
+    auto fail = [error](const QString &why) { if (error) *error = why; };
+
+    if (job->ueVersions().isEmpty()) {
+        fail(tr("%1: no Unreal Engine version selected.").arg(job->name()));
+        return tasks;
+    }
+
+    const QString distPath = job->distPath().isEmpty() && m_settings
+                                 ? m_settings->defaultDistPath()
+                                 : job->distPath();
+    if (distPath.isEmpty()) {
+        fail(tr("%1: no output folder set. Choose one on the job, or set a "
+                "default in Settings.").arg(job->name()));
+        return tasks;
+    }
+
+    PackagingOptions options;
+    options.fabPreset         = job->optFAB();
+    options.zip               = job->optZIP();
+    options.cleanIntermediate = job->optCleanInter();
+    options.cleanBinaries     = job->optCleanBin();
+    options.validate          = job->optValidation();
+
+    QStringList unconfigured;
+
+    // One task per engine version; every platform rides along in that task.
+    for (const QString &ueVersion : job->ueVersions()) {
+        const QString enginePath =
+            m_settings ? m_settings->enginePathForVersion(ueVersion) : QString();
+
+        if (enginePath.isEmpty()) {
+            unconfigured << ueVersion;
+            continue;
+        }
+
+        BuildTask task;
+        task.taskId     = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        task.jobId      = job->id();
+        task.jobName    = job->name();
+        task.jobVersion = job->version();
+        task.pluginPath = job->pluginPath();
+        task.outputRoot = distPath;
+        task.ueVersion  = ueVersion;
+        task.enginePath = enginePath;
+        task.platforms  = job->platforms();
+        task.profile    = buildProfileFromKey(job->buildProfile());
+        task.priority   = priorityFromKey(job->priority());
+        task.options    = options;
+
+        tasks.append(task);
+    }
+
+    if (!unconfigured.isEmpty()) {
+        fail(tr("%1: no engine configured for UE %2. Add it in Settings.")
+                 .arg(job->name(), unconfigured.join(QStringLiteral(", "))));
+    }
+
+    return tasks;
+}
+
+bool BuildQueue::submit(BuildJob *job)
+{
+    if (!job)
+        return false;
+
+    if (job->status() == QLatin1String("building")) {
+        emit errorOccurred(tr("%1 is already building.").arg(job->name()));
+        return false;
+    }
+
+    QString error;
+    const QList<BuildTask> tasks = planTasks(job, &error);
+
+    if (tasks.isEmpty()) {
+        if (error.isEmpty())
+            error = tr("%1 cannot be built.").arg(job->name());
+        if (m_logModel)
+            m_logModel->appendLine(job->id(), toKey(LogLevel::Error), error);
+        job->setStatus(toKey(JobStatus::Failed));
+        job->setMessage(error);
+        emit errorOccurred(error);
+        emit statsChanged();
+        return false;
+    }
+
+    // A partially plannable job still runs the versions that are configured;
+    // the missing ones were reported above.
+    if (!error.isEmpty()) {
+        if (m_logModel)
+            m_logModel->appendLine(job->id(), toKey(LogLevel::Warning), error);
+        emit errorOccurred(error);
+    }
+
+    // Fresh aggregate: re-running a job must not inherit its previous outcome.
+    JobExecution execution(job->id());
+    for (const BuildTask &task : tasks) {
+        execution.addTask(task.taskId);
+        m_taskToJob.insert(task.taskId, job->id());
+    }
+    m_executions.insert(job->id(), execution);
+
+    job->setStatus(toKey(JobStatus::Queued));
+    job->setProgress(0);
+    job->setMessage(tr("Waiting for a free slot"));
+
+    m_scheduler->enqueue(tasks);
+    emit statsChanged();
+    return true;
+}
+
 void BuildQueue::startQueue()
 {
+    // Resuming is part of "start": a paused queue that is asked to start
+    // should start.
+    m_scheduler->setPaused(false);
+    emit pausedChanged();
+
     for (int i = 0; i < m_model->rowCount(); ++i) {
         BuildJob *job = m_model->jobAt(i);
-        if (!job || job->status() != "queued") continue;
-
-        // Crée une tâche par combinaison version × platform
-        for (const auto &ver : job->ueVersions()) {
-            for (const auto &plat : job->platforms()) {
-                BuildRunner::BuildTask task;
-                task.jobId        = job->id();
-                task.pluginPath   = job->pluginPath();
-                task.distPath     = job->distPath();
-                task.ueVersion    = ver;
-                task.platform     = plat;
-                task.buildProfile = job->buildProfile();
-                task.optFAB       = job->optFAB();
-                task.optZIP       = job->optZIP();
-                task.optCleanInter= job->optCleanInter();
-                task.optCleanBin  = job->optCleanBin();
-                task.optValidation= job->optValidation();
-                m_runner->enqueue(task);
-            }
-        }
-        job->setStatus("building");
-        emit statsChanged();
+        if (job && job->status() == QLatin1String("queued"))
+            submit(job);
     }
-
-    m_running = true;
-    emit runningChanged();
+    refreshActivity();
 }
 
-// ── buildNow : lance UN job immédiatement ────────────────────────────────────
 void BuildQueue::buildNow(const QString &id)
 {
-    BuildJob *job = m_model->jobById(id);
-    if (!job) return;
+    if (BuildJob *job = m_model->jobById(id)) {
+        m_scheduler->setPaused(false);
+        emit pausedChanged();
+        if (submit(job))
+            emit buildStarted(id);
+    }
+    refreshActivity();
+}
 
-    for (const auto &ver : job->ueVersions()) {
-        for (const auto &plat : job->platforms()) {
-            BuildRunner::BuildTask task;
-            task.jobId        = job->id();
-            task.pluginPath   = job->pluginPath();
-            task.distPath     = job->distPath();
-            task.ueVersion    = ver;
-            task.platform     = plat;
-            task.buildProfile = job->buildProfile();
-            task.optFAB       = job->optFAB();
-            task.optZIP       = job->optZIP();
-            task.optCleanInter= job->optCleanInter();
-            task.optCleanBin  = job->optCleanBin();
-            task.optValidation= job->optValidation();
-            m_runner->enqueue(task);
-        }
+void BuildQueue::pauseQueue()
+{
+    m_scheduler->setPaused(true);
+    emit pausedChanged();
+}
+
+void BuildQueue::resumeQueue()
+{
+    m_scheduler->setPaused(false);
+    emit pausedChanged();
+    refreshActivity();
+}
+
+void BuildQueue::cancelJob(const QString &id)
+{
+    // Only this job's tasks are touched; every other build keeps going.
+    m_scheduler->cancelJob(id);
+    refreshActivity();
+}
+
+void BuildQueue::cancelAll()
+{
+    m_scheduler->cancelAll();
+    refreshActivity();
+}
+
+// ── Scheduler callbacks ───────────────────────────────────────────────────
+
+QString BuildQueue::jobIdForTask(const QString &taskId) const
+{
+    return m_taskToJob.value(taskId);
+}
+
+void BuildQueue::onTaskStarted(const BuildTask &task)
+{
+    if (BuildJob *job = m_model->jobById(task.jobId)) {
+        job->setStatus(toKey(JobStatus::Running));
+        job->setMessage(tr("Building UE %1").arg(task.ueVersion));
     }
 
-    m_running = true;
-    emit runningChanged();
+    if (m_logModel) {
+        m_logModel->appendLine(task.jobId, toKey(LogLevel::Info),
+                               tr("Started %1").arg(task.packageName()));
+    }
 
-    job->setStatus("building");
+    emit buildStarted(task.jobId);
     emit statsChanged();
-    emit buildStarted(id);
+    refreshActivity();
 }
 
-void BuildQueue::pauseQueue()   { /* TODO */ }
-void BuildQueue::cancelJob(const QString &id) { m_runner->cancel(id); }
-
-bool BuildQueue::exportJobs(const QString &filePath)
-{ return m_storage->exportToFile(m_model, filePath); }
-
-bool BuildQueue::importJobs(const QString &filePath)
-{ return m_storage->importFromFile(m_model, filePath); }
-
-QString BuildQueue::logsFolder() const
-{ return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/logs"; }
-
-void BuildQueue::openLogsFolder()
-{ QDesktopServices::openUrl(QUrl::fromLocalFile(logsFolder())); }
-
-// ── Slots privés : reçoivent les signaux de BuildRunner ───────────────────────
-
-void BuildQueue::onRunnerProgress(const QString &jobId, int progress)
+void BuildQueue::onTaskProgress(const QString &taskId, int percent)
 {
-    BuildJob *job = m_model->jobById(jobId);
-    if (job) job->setProgress(progress);
+    const QString jobId = jobIdForTask(taskId);
+    if (jobId.isEmpty())
+        return;
+
+    auto it = m_executions.find(jobId);
+    if (it == m_executions.end())
+        return;
+
+    it->setTaskProgress(taskId, percent);
+
+    // The job's bar is the average across its versions, so a two-version job
+    // at 100% and 0% reads 50%, not 100%.
+    if (BuildJob *job = m_model->jobById(jobId))
+        job->setProgress(it->progress());
 }
 
-void BuildQueue::onRunnerLogLine(const QString &jobId, const QString &level, const QString &msg)
+void BuildQueue::onTaskLog(const QString &taskId, LogLevel level, const QString &message)
 {
-    // Le LogModel sera connecté ici plus tard via un signal relayé
-    // emit errorOccurred(QString("[%1][%2] %3").arg(jobId, level, msg)); // Placeholder
+    const QString jobId = jobIdForTask(taskId);
     if (m_logModel)
-        m_logModel->appendLine(jobId, level, msg);
+        m_logModel->appendLine(jobId, toKey(level), message);
 }
 
-void BuildQueue::onRunnerFinished(const QString &jobId, bool success)
+void BuildQueue::onTaskFinished(const ITaskRunner::Result &result)
 {
-    BuildJob *job = m_model->jobById(jobId);
-    if (job) {
-        job->setStatus  (success ? "done" : "failed");
-        job->setProgress(success ? 100 : job->progress());
-        job->setMessage (success ? "Artifacts exported successfully" : "Build failed");
-        emit statsChanged();
+    const QString jobId = result.jobId.isEmpty() ? jobIdForTask(result.taskId)
+                                                 : result.jobId;
+    m_taskToJob.remove(result.taskId);
+
+    auto it = m_executions.find(jobId);
+    if (it == m_executions.end()) {
+        refreshActivity();
+        return;
     }
 
-    // Vérifie si tous les builds sont terminés
-    bool anyBuilding = false;
-    for (int i = 0; i < m_model->rowCount(); ++i) {
-        if (m_model->jobAt(i)->status() == "building") { anyBuilding = true; break; }
+    it->setTaskFinished(result.taskId, result.status);
+
+    if (m_logModel && !result.errorMessage.isEmpty()) {
+        const LogLevel level = (result.status == TaskStatus::Cancelled)
+                                   ? LogLevel::Warning : LogLevel::Error;
+        m_logModel->appendLine(jobId, toKey(level), result.errorMessage);
     }
-    if (!anyBuilding) {
-        m_running = false;
-        m_activeCount = 0;
-        emit runningChanged();
+
+    if (result.succeeded() && !result.producedPath.isEmpty()) {
+        if (BuildJob *job = m_model->jobById(jobId))
+            job->setLastOutputPath(result.producedPath);
+    }
+
+    syncJobFromExecution(jobId);
+
+    // The job is only finished once every one of its tasks is -- this is what
+    // stops a multi-version job reading "done" after its first version.
+    if (it->isComplete()) {
+        const JobStatus status = it->status();
+        emit buildFinished(jobId, status == JobStatus::Succeeded);
+        persistAsync();
+    }
+
+    emit statsChanged();
+    refreshActivity();
+}
+
+void BuildQueue::syncJobFromExecution(const QString &jobId)
+{
+    auto it = m_executions.constFind(jobId);
+    if (it == m_executions.constEnd())
+        return;
+
+    BuildJob *job = m_model->jobById(jobId);
+    if (!job)
+        return;
+
+    const JobExecution &execution = it.value();
+    job->setStatus(toKey(execution.status()));
+    job->setProgress(execution.progress());
+
+    if (!execution.isComplete()) {
+        job->setMessage(tr("%1 of %2 targets done")
+                            .arg(execution.finishedTasks())
+                            .arg(execution.totalTasks()));
+        return;
+    }
+
+    switch (execution.status()) {
+    case JobStatus::Succeeded:
+        job->setMessage(tr("Artifacts exported successfully"));
+        break;
+    case JobStatus::Cancelled:
+        job->setMessage(tr("Cancelled"));
+        break;
+    case JobStatus::PartiallyFailed:
+        job->setMessage(tr("%1 of %2 targets built")
+                            .arg(execution.succeededTasks())
+                            .arg(execution.totalTasks()));
+        break;
+    case JobStatus::Failed:
+        job->setMessage(tr("Build failed"));
+        break;
+    default:
+        break;
+    }
+}
+
+void BuildQueue::onSchedulerIdle()
+{
+    refreshActivity();
+}
+
+void BuildQueue::refreshActivity()
+{
+    const int active  = m_scheduler ? m_scheduler->activeCount() : 0;
+    const bool running = m_scheduler && (!m_scheduler->isIdle());
+
+    if (active != m_activeCount) {
+        m_activeCount = active;
         emit activeCountChanged();
     }
+    if (running != m_running) {
+        m_running = running;
+        emit runningChanged();
+    }
+}
 
-    emit buildFinished(jobId, success);
-    persistAsync();
+// ── Output / storage ──────────────────────────────────────────────────────
+
+void BuildQueue::openJobOutput(const QString &id) const
+{
+    const BuildJob *job = m_model->jobById(id);
+    if (!job)
+        return;
+
+    QString path = job->lastOutputPath();
+    if (path.isEmpty() || !QFileInfo::exists(path))
+        path = job->distPath();
+
+    if (path.isEmpty() || !QFileInfo::exists(path))
+        return;
+
+    // Reveal the containing folder for a file, or the folder itself.
+    const QFileInfo info(path);
+    const QString target = info.isDir() ? info.absoluteFilePath()
+                                        : info.absolutePath();
+    QDesktopServices::openUrl(QUrl::fromLocalFile(target));
+}
+
+bool BuildQueue::exportJobs(const QString &filePath)
+{
+    return m_storage->exportToFile(m_model, filePath);
+}
+
+bool BuildQueue::importJobs(const QString &filePath)
+{
+    const bool ok = m_storage->importFromFile(m_model, filePath);
+    emit statsChanged();
+    return ok;
+}
+
+QString BuildQueue::logsFolder() const
+{
+    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+           + QStringLiteral("/logs");
+}
+
+void BuildQueue::openLogsFolder()
+{
+    QDir{}.mkpath(logsFolder());
+    QDesktopServices::openUrl(QUrl::fromLocalFile(logsFolder()));
 }
 
 void BuildQueue::persistAsync()
 {
-    // TODO : lancer dans un thread séparé pour ne pas bloquer l'UI
     m_storage->save(m_model);
 }
