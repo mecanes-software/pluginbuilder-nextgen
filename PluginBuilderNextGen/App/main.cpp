@@ -10,6 +10,7 @@
 #include "App/settingsmanager.h"
 #include "App/buildqueue.h"
 #include "App/logmodel.h"
+#include "App/diagnosticmodel.h"
 #include "App/unrealinstallmodel.h"
 #include "App/updatechecker.h"
 
@@ -50,7 +51,10 @@ int main(int argc, char *argv[])
 
     // 2. BuildQueue : dépend de SettingsManager
     //    Crée en interne : BuildJobModel, JobStorage, BuildRunner
-    auto *queue    = new BuildQueue(settings, logModel, &app);
+    // diagnostics : les erreurs de compilation isolees du journal brut.
+    auto *diagnostics = new DiagnosticModel(&app);
+
+    auto *queue    = new BuildQueue(settings, logModel, diagnostics, &app);
 
 
     // Connecte les logs du runner → LogModel
@@ -75,6 +79,9 @@ int main(int argc, char *argv[])
 
     // logModel → remplace le ListModel statique dans BuildLogPanel.qml
     engine.rootContext()->setContextProperty("logModel",        logModel);
+
+    // diagnostics -> panneau "Errors" du BuildLogPanel
+    engine.rootContext()->setContextProperty("diagnostics",     diagnostics);
 
     // settingsManager → utilisé par le dialog Settings dans App.qml
     engine.rootContext()->setContextProperty("settingsManager", settings);

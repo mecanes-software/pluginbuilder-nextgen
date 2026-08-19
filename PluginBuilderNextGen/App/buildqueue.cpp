@@ -18,10 +18,12 @@ using namespace pb;
 
 // ── Construction ──────────────────────────────────────────────────────────
 
-BuildQueue::BuildQueue(SettingsManager *settings, LogModel *logModel, QObject *parent)
+BuildQueue::BuildQueue(SettingsManager *settings, LogModel *logModel,
+                       DiagnosticModel *diagnostics, QObject *parent)
     : QObject{parent}
     , m_settings{settings}
     , m_logModel{logModel}
+    , m_diagnostics{diagnostics}
 {
     m_model   = new BuildJobModel(this);
     m_storage = new JobStorage(this);
@@ -175,6 +177,8 @@ void BuildQueue::removeJob(const QString &id)
 
     if (m_logModel)
         m_logModel->clearForJob(id);
+    if (m_diagnostics)
+        m_diagnostics->clearForJob(id);
 
     m_model->removeJob(id);
     emit jobRemoved(id);
@@ -191,6 +195,8 @@ void BuildQueue::clearAll()
     m_model->clear();
     if (m_logModel)
         m_logModel->clear();
+    if (m_diagnostics)
+        m_diagnostics->clear();
     emit statsChanged();
     refreshActivity();
     persistAsync();
@@ -306,6 +312,11 @@ bool BuildQueue::submit(BuildJob *job)
     }
 
     // Fresh aggregate: re-running a job must not inherit its previous outcome.
+    // Relancer un job repart d une ardoise propre : les erreurs de la tentative
+    // precedente ne doivent pas se melanger a celles de la nouvelle.
+    if (m_diagnostics)
+        m_diagnostics->clearForJob(job->id());
+
     JobExecution execution(job->id());
     for (const BuildTask &task : tasks) {
         execution.addTask(task.taskId);
@@ -429,6 +440,12 @@ void BuildQueue::onTaskLog(const QString &taskId, LogLevel level, const QString 
     // Le fichier garde l historique complet, sans plafond.
     if (m_logWriter)
         m_logWriter->appendLine(jobId, level, message);
+
+    // Les lignes qui portent un diagnostic compilateur sont aussi collectees a
+    // part : c est la seule question qui compte apres un echec, quel fichier
+    // et quelle ligne.
+    if (m_diagnostics && (level == LogLevel::Error || level == LogLevel::Warning))
+        m_diagnostics->ingest(jobId, message);
 }
 
 void BuildQueue::onTaskFinished(const ITaskRunner::Result &result)

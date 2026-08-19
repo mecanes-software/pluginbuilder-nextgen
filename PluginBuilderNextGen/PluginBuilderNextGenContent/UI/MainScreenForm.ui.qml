@@ -2441,6 +2441,7 @@ Item {
                 medium: root.medium
                 jobName: jobListView.currentItem ? jobListView.currentItem.jobName : ""
                 logSource: logModel
+                diagnosticSource: diagnostics
 
                 colorBg: root.bg
                 colorBgSoft: root.bgSoft

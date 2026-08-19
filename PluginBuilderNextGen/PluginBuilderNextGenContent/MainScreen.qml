@@ -33,6 +33,7 @@ MainScreenForm {
         function onBuildStarted(id) {
             // 1. Basculer le log sur ce job
             logModel.setFilter(id)
+            diagnostics.setFilter(id)
 
             // 2. Sélectionner automatiquement ce job dans la sidebar
             var idx = buildQueue.model.rowOf(id)  // si tu ajoutes cette méthode
@@ -55,6 +56,7 @@ MainScreenForm {
             // Deselection : on montre tout le log. setFilter("__empty__")
             // filtrait sur un identifiant inexistant et masquait donc tout.
             logModel.clearFilter()
+            diagnostics.clearFilter()
             return
         }
 
@@ -63,6 +65,7 @@ MainScreenForm {
         if (!job) return
 
         logModel.setFilter(job.id)   // sélection → log filtré sur ce job
+        diagnostics.setFilter(job.id)
 
         pluginName          = job.name
         pluginVersion       = job.version

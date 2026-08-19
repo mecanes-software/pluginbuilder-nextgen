@@ -16,6 +16,12 @@ Rectangle {
 
     property var logSource: null // sera passé depuis MainScreenForm
 
+    // Diagnostics compilateur extraits du journal (fichier, ligne, message).
+    property var diagnosticSource: null
+
+    // Onglet actif du panneau : journal complet ou erreurs seules.
+    property bool showingErrors: false
+
     // ── Couleurs ───────────────────────────────────────────────────
     property color colorBg:       "#0d1017"
     property color colorBgSoft:   "#131820"
@@ -97,6 +103,53 @@ Rectangle {
 
             Item { Layout.fillWidth: true }
 
+            // Bascule Log / Errors. N apparait que s il y a quelque chose a
+            // montrer : un onglet vide en permanence n aide personne.
+            Row {
+                spacing: 6
+                visible: root.diagnosticSource && root.diagnosticSource.count > 0
+
+                Rectangle {
+                    width:  52
+                    height: 22
+                    radius: 11
+                    color: root.showingErrors ? "transparent" : Qt.rgba(1, 1, 1, 0.08)
+                    Label {
+                        anchors.centerIn: parent
+                        text: qsTr("Log")
+                        font.pixelSize: 10
+                        color: root.showingErrors ? root.colorTxtDim : root.colorTxt
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.showingErrors = false
+                    }
+                }
+
+                Rectangle {
+                    width:  Math.max(72, errLbl.implicitWidth + 20)
+                    height: 22
+                    radius: 11
+                    color: root.showingErrors ? root.colorRedSoft : "transparent"
+                    border.color: root.showingErrors ? root.colorRed : "transparent"
+                    border.width: 1
+                    Label {
+                        id: errLbl
+                        anchors.centerIn: parent
+                        text: qsTr("Errors") + " " + (root.diagnosticSource
+                                                      ? root.diagnosticSource.count : 0)
+                        font.pixelSize: 10
+                        color: root.showingErrors ? root.colorRed : root.colorTxtDim
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.showingErrors = true
+                    }
+                }
+            }
+
             // Bouton Clear
             Label {
                 text: qsTr("Clear")
@@ -120,10 +173,88 @@ Rectangle {
             border.color: root.colorLine
             border.width: 1
 
+            // ── Vue Errors ────────────────────────────────────
+            // Les diagnostics extraits par OutputParser : fichier, ligne et
+            // message, sans les milliers de lignes de progression autour.
             ScrollView {
                 anchors.fill:    parent
                 anchors.margins: 12
                 clip: true
+                visible: root.showingErrors
+
+                Column {
+                    width:   parent.width
+                    spacing: 6
+
+                    Repeater {
+                        model: root.showingErrors ? root.diagnosticSource : null
+
+                        delegate: Rectangle {
+                            width:  parent.width
+                            height: 46
+                            radius: 10
+                            color: diagHov.hovered ? Qt.rgba(1, 1, 1, 0.04)
+                                                   : "transparent"
+
+                            HoverHandler { id: diagHov }
+
+                            Row {
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 10
+                                spacing: 10
+
+                                Rectangle {
+                                    width: 6; height: 6; radius: 3
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    color: model.level === "ERROR" ? root.colorRed
+                                                                   : root.colorAmber
+                                }
+
+                                Column {
+                                    width: parent.width - 30
+                                    spacing: 2
+
+                                    Label {
+                                        text: model.location
+                                        font.pixelSize: 11
+                                        font.family: "Courier New"
+                                        font.bold: true
+                                        color: model.level === "ERROR" ? root.colorRed
+                                                                       : root.colorAmber
+                                    }
+                                    Label {
+                                        width: parent.width
+                                        text: model.message
+                                        font.pixelSize: 12
+                                        color: root.colorTxtSoft
+                                        elide: Text.ElideRight
+                                    }
+                                }
+                            }
+
+                            // Ouvre le dossier du fichier fautif : le chemin
+                            // rapporte par le compilateur peut ne plus exister
+                            // (build sur une autre machine), auquel cas rien
+                            // ne se passe.
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.diagnosticSource.revealFile(index)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ── Vue Log ───────────────────────────────────────
+            ScrollView {
+                anchors.fill:    parent
+                anchors.margins: 12
+                clip: true
+                visible: !root.showingErrors
 
                 Column {
                     width:   parent.width
@@ -132,7 +263,7 @@ Rectangle {
                     Repeater {
                         id: logRepeater
 
-                        model: root.logSource
+                        model: root.showingErrors ? null : root.logSource
 
                         delegate: RowLayout {
                             width:   parent.width

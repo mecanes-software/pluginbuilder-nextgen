@@ -2,6 +2,7 @@
 #define BUILDQUEUE_H
 
 #include "App/buildjobmodel.h"
+#include "App/diagnosticmodel.h"
 #include "App/logmodel.h"
 #include "core/exec/ProcessTaskRunner.h"
 #include "core/exec/TaskScheduler.h"
@@ -76,6 +77,7 @@ class BuildQueue : public QObject
 public:
     explicit BuildQueue(SettingsManager *settings,
                         LogModel *logModel,
+                        DiagnosticModel *diagnostics = nullptr,
                         QObject *parent = nullptr);
     ~BuildQueue() override;
 
@@ -216,6 +218,9 @@ private:
     JobStorage      *m_storage  { nullptr };
     SettingsManager *m_settings { nullptr };
     LogModel        *m_logModel { nullptr };
+    // Erreurs de compilation extraites du flot de lignes : sans elles,
+    // les seules lignes utiles restent noyees dans le journal brut.
+    DiagnosticModel *m_diagnostics { nullptr };
 
     pb::ProcessTaskRunnerFactory m_runnerFactory;
     pb::TaskScheduler           *m_scheduler { nullptr };

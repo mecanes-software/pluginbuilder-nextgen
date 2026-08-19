@@ -57,7 +57,8 @@ qt_add_executable(${CMAKE_PROJECT_NAME}
     App/logmodel.h App/logmodel.cpp
     App/settingsmanager.h App/settingsmanager.cpp
     App/unrealinstallmodel.h App/unrealinstallmodel.cpp
-    App/updatechecker.h App/updatechecker.cpp)
+    App/updatechecker.h App/updatechecker.cpp
+    App/diagnosticmodel.h App/diagnosticmodel.cpp)
 qt_add_resources(${CMAKE_PROJECT_NAME} "configuration"
     PREFIX "/"
     FILES

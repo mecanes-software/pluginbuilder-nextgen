@@ -19,6 +19,7 @@ set(PB_TESTS
     tst_logmodel
     tst_updatechecker
     tst_joblogwriter
+    tst_diagnosticmodel
 )
 
 # Certaines suites exercent des classes qui vivent dans l executable plutot
@@ -29,6 +30,13 @@ set(tst_logmodel_EXTRA_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/../App/logmodel.h
     ${CMAKE_CURRENT_SOURCE_DIR}/../App/logmodel.cpp
 )
+
+set(tst_diagnosticmodel_EXTRA_SOURCES
+    ${CMAKE_CURRENT_SOURCE_DIR}/../App/diagnosticmodel.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/../App/diagnosticmodel.cpp
+)
+# QDesktopServices, utilise pour reveler le fichier fautif, vit dans QtGui.
+set(tst_diagnosticmodel_EXTRA_LIBS Qt${QT_VERSION_MAJOR}::Gui)
 
 set(tst_updatechecker_EXTRA_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/../App/updatechecker.h
