@@ -3,6 +3,7 @@ cmake_minimum_required(VERSION 3.21.1)
 
 option(LINK_INSIGHT "Link Qt Insight Tracker library" ON)
 option(BUILD_QDS_COMPONENTS "Build design studio components" ON)
+option(BUILD_PB_TESTS "Build Plugin Builder unit tests" ON)
 
 project(PluginBuilderNextGenApp LANGUAGES CXX)
 
@@ -19,6 +20,10 @@ set(QML_IMPORT_PATH ${QT_QML_OUTPUT_DIRECTORY}
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickTimeline ShaderTools)
 qt_standard_project_setup()
 
+
+# Business logic lives in its own Qt-Core-only static library so that the
+# unit tests can link it without dragging in QML or Widgets.
+add_subdirectory(App/core)
 
 qt_add_executable(${CMAKE_PROJECT_NAME}
     App/buildjob.h App/buildjob.cpp
@@ -43,6 +48,13 @@ endif()
 if (LINK_INSIGHT)
     include(insight OPTIONAL)
 endif ()
+
+target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE PbCore)
+
+if (BUILD_PB_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+endif()
 
 include(GNUInstallDirs)
 install(TARGETS ${CMAKE_PROJECT_NAME}
