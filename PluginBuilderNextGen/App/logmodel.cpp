@@ -1,44 +1,39 @@
 #include "logmodel.h"
 
-// ── Constructeur ──────────────────────────────────────────────────────────────
-LogModel::LogModel(QObject *parent)
-    : QAbstractListModel{parent}
-{}
+// ══════════════════════════════════════════════════════════════════════════
+//  LogEntryModel — stockage brut
+// ══════════════════════════════════════════════════════════════════════════
 
-// ── rowCount : combien de lignes sont visibles (selon le filtre actif) ────────
-int LogModel::rowCount(const QModelIndex &parent) const
+LogEntryModel::LogEntryModel(QObject *parent)
+    : QAbstractListModel{parent}
 {
-    if (parent.isValid()) return 0;
-    // Si filtre actif → seulement les indices filtrés, sinon toutes les entrées
-    return m_currentFilter.isEmpty() ? m_entries.size() : m_filteredIndices.size();
 }
 
-// ── data : retourne la valeur d'une cellule pour un rôle donné ────────────────
-QVariant LogModel::data(const QModelIndex &index, int role) const
+int LogEntryModel::rowCount(const QModelIndex &parent) const
 {
-    if (!index.isValid()) return {};
+    if (parent.isValid())
+        return 0;
+    return int(m_entries.size());
+}
 
-    // Récupère l'entrée réelle selon que le filtre est actif ou non
-    int realIndex = m_currentFilter.isEmpty()
-                        ? index.row()
-                        : m_filteredIndices.value(index.row(), -1);
+QVariant LogEntryModel::data(const QModelIndex &index, int role) const
+{
+    if (!index.isValid() || index.row() < 0 || index.row() >= m_entries.size())
+        return {};
 
-    if (realIndex < 0 || realIndex >= m_entries.size()) return {};
-
-    const LogEntry &e = m_entries[realIndex];
+    const LogEntry &e = m_entries.at(index.row());
 
     switch (role) {
     case TimestampRole:  return e.timestamp;
     case LevelRole:      return e.level;
     case MessageRole:    return e.message;
     case JobIdRole:      return e.jobId;
-    case TimeStringRole: return e.timestamp.toString("hh:mm:ss");
+    case TimeStringRole: return e.timestamp.toString(QStringLiteral("hh:mm:ss"));
     default:             return {};
     }
 }
 
-// ── roleNames : mappe les entiers vers les noms utilisables dans le QML ───────
-QHash<int, QByteArray> LogModel::roleNames() const
+QHash<int, QByteArray> LogEntryModel::roleNames() const
 {
     return {
         { TimestampRole,  "timestamp"  },
@@ -49,87 +44,137 @@ QHash<int, QByteArray> LogModel::roleNames() const
     };
 }
 
-// ── appendLine : ajoute une ligne de log (appelée par BuildQueue) ─────────────
-void LogModel::appendLine(const QString &jobId, const QString &level, const QString &message)
+void LogEntryModel::append(const QString &jobId, const QString &level, const QString &message)
 {
+    // Trim first, so the insertion below is a plain single-row append with no
+    // other structural change in flight.
+    trimToCap();
+
     LogEntry entry;
     entry.timestamp = QDateTime::currentDateTime();
     entry.level     = level;
     entry.message   = message;
     entry.jobId     = jobId;
 
-    // Supprime les entrées les plus anciennes si la limite est dépassée
-    if (m_entries.size() >= m_maxEntries) {
-        beginRemoveRows({}, 0, 0);
-        m_entries.removeFirst();
-        endRemoveRows();
-        // Recalcule les indices filtrés après suppression
-        rebuildFilter();
-    }
-
-    // Ajoute la nouvelle entrée en fin de liste
-    const int newRow = rowCount();
-    beginInsertRows({}, newRow, newRow);
+    const int row = int(m_entries.size());
+    beginInsertRows({}, row, row);
     m_entries.append(entry);
-
-    // Si filtre actif et que ce job correspond → l'ajouter aux indices visibles
-    if (!m_currentFilter.isEmpty() && jobId == m_currentFilter)
-        m_filteredIndices.append(m_entries.size() - 1);
-
     endInsertRows();
-    emit countChanged();
 }
 
-// ── clear : vide tout le log (bouton "Clear" dans le panel) ──────────────────
-void LogModel::clear()
+void LogEntryModel::trimToCap()
 {
+    if (m_maxEntries <= 0 || m_entries.size() < m_maxEntries)
+        return;
+
+    // Remove enough rows to leave room for one more.
+    const int excess = int(m_entries.size()) - m_maxEntries + 1;
+    beginRemoveRows({}, 0, excess - 1);
+    m_entries.remove(0, excess);
+    endRemoveRows();
+}
+
+void LogEntryModel::clearAll()
+{
+    if (m_entries.isEmpty())
+        return;
     beginResetModel();
     m_entries.clear();
-    m_filteredIndices.clear();
     endResetModel();
-    emit countChanged();
 }
 
-// ── clearForJob : supprime seulement les lignes d'un job spécifique ──────────
+void LogEntryModel::clearForJob(const QString &jobId)
+{
+    // Walk backwards and drop contiguous runs, so the view is told exactly
+    // which rows disappeared instead of being reset wholesale.
+    int end = int(m_entries.size()) - 1;
+    while (end >= 0) {
+        if (m_entries.at(end).jobId != jobId) {
+            --end;
+            continue;
+        }
+        int start = end;
+        while (start > 0 && m_entries.at(start - 1).jobId == jobId)
+            --start;
+
+        beginRemoveRows({}, start, end);
+        m_entries.remove(start, end - start + 1);
+        endRemoveRows();
+
+        end = start - 1;
+    }
+}
+
+void LogEntryModel::setMaxEntries(int max)
+{
+    m_maxEntries = qMax(1, max);
+    // Applying a smaller cap must take effect right away, not on next append.
+    if (int(m_entries.size()) > m_maxEntries) {
+        const int excess = int(m_entries.size()) - m_maxEntries;
+        beginRemoveRows({}, 0, excess - 1);
+        m_entries.remove(0, excess);
+        endRemoveRows();
+    }
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+//  LogModel — vue filtree
+// ══════════════════════════════════════════════════════════════════════════
+
+LogModel::LogModel(QObject *parent)
+    : QSortFilterProxyModel{parent}
+    , m_source(new LogEntryModel(this))
+{
+    setSourceModel(m_source);
+
+    // The proxy's own row count is what QML sees, so mirror every change.
+    connect(this, &QAbstractItemModel::rowsInserted, this, &LogModel::countChanged);
+    connect(this, &QAbstractItemModel::rowsRemoved,  this, &LogModel::countChanged);
+    connect(this, &QAbstractItemModel::modelReset,   this, &LogModel::countChanged);
+}
+
+int LogModel::rowCount(const QModelIndex &parent) const
+{
+    return QSortFilterProxyModel::rowCount(parent);
+}
+
+void LogModel::appendLine(const QString &jobId, const QString &level, const QString &message)
+{
+    // Qt decides whether the new row is visible under the current filter;
+    // there is no bookkeeping left to get wrong.
+    m_source->append(jobId, level, message);
+}
+
+void LogModel::clear()
+{
+    m_source->clearAll();
+}
+
 void LogModel::clearForJob(const QString &jobId)
 {
-    beginResetModel();
-    m_entries.erase(
-        std::remove_if(m_entries.begin(), m_entries.end(),
-                       [&](const LogEntry &e){ return e.jobId == jobId; }),
-        m_entries.end()
-        );
-    rebuildFilter();
-    endResetModel();
+    m_source->clearForJob(jobId);
+}
+
+void LogModel::setFilter(const QString &jobId)
+{
+    if (m_jobFilter == jobId)
+        return;
+    m_jobFilter = jobId;
+    invalidateFilter();
+    emit filterChanged();
     emit countChanged();
 }
 
-// ── setFilter : active le filtre pour n'afficher qu'un job ───────────────────
-void LogModel::setFilter(const QString &jobId)
-{
-    m_currentFilter = jobId;
-    rebuildFilter();
-}
-
-// ── clearFilter : désactive le filtre → tout le log est visible ──────────────
 void LogModel::clearFilter()
 {
-    m_currentFilter.clear();
-    beginResetModel();
-    m_filteredIndices.clear();
-    endResetModel();
+    setFilter(QString());
 }
 
-// ── rebuildFilter : recalcule les indices visibles selon le filtre courant ────
-void LogModel::rebuildFilter()
+bool LogModel::filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const
 {
-    beginResetModel();
-    m_filteredIndices.clear();
-    if (!m_currentFilter.isEmpty()) {
-        for (int i = 0; i < m_entries.size(); ++i) {
-            if (m_entries[i].jobId == m_currentFilter)
-                m_filteredIndices.append(i);
-        }
-    }
-    endResetModel();
+    if (m_jobFilter.isEmpty())
+        return true;   // No filter: everything is visible.
+
+    const QModelIndex index = m_source->index(sourceRow, 0, sourceParent);
+    return m_source->data(index, LogEntryModel::JobIdRole).toString() == m_jobFilter;
 }

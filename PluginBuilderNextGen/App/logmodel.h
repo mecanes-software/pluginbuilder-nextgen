@@ -3,145 +3,154 @@
 
 #include <QAbstractListModel>
 #include <QDateTime>
-#include <QList>
-
+#include <QSortFilterProxyModel>
 
 /*
  * ════════════════════════════════════════════════════════════════════
- *  LogModel — Le modèle de log live du BuildLogPanel
+ *  LogModel — Les lignes de build, filtrables par job
  * ════════════════════════════════════════════════════════════════════
  *
- *  Remplace le ListModel statique hardcodé dans BuildLogPanel.qml.
- *  Alimenté ligne par ligne par BuildRunner pendant l'exécution d'UBT.
+ *  EN: Split in two on purpose.
  *
- *  EXPOSÉ AU QML :
- *    engine.rootContext()->setContextProperty("logModel", logModel);
+ *      LogEntryModel is the storage: an append-only list with a cap, and
+ *      nothing else. LogModel is a QSortFilterProxyModel on top of it that
+ *      narrows the view to one job.
  *
- *  DANS BuildLogPanel.qml (remplacement du Repeater statique) :
- *    Repeater {
- *        model: logModel          ← ce modèle
- *        delegate: RowLayout {
- *            Label { text: model.timeString }   ← "12:04:01"
- *            Label { text: model.level }        ← "WARN"
- *            Label { text: model.message }      ← le texte
- *        }
- *    }
+ *      The previous single-class version filtered by hand, keeping a list of
+ *      accepted indices, and that hand-rolled bookkeeping broke the
+ *      QAbstractItemModel contract in two ways:
+ *        - when the cap was reached it called beginResetModel() from *inside*
+ *          a beginRemoveRows() block, which is not allowed;
+ *        - it emitted beginInsertRows() for every new line, including lines
+ *          the active filter excluded, so the view believed it had rows the
+ *          model would not return.
+ *      Both drift silently until a view asks for a row that is not there.
+ *      Letting Qt do the filtering removes the whole class of problem.
  *
- *  FILTRE PAR JOB :
- *    En mode "viewingJob", le log affiche seulement les entrées
- *    du job sélectionné. setFilter(jobId) active ce filtre.
- *    setFilter("") ou clearFilter() revient au log global.
+ *      The QML-facing API is unchanged: `logModel` is still both the model
+ *      bound to the ListView and the object that receives setFilter(),
+ *      clear() and appendLine().
  *
- *  LIMITE MÉMOIRE :
- *    Par défaut, garde les 5000 dernières lignes.
- *    Les plus anciennes sont supprimées automatiquement (FIFO).
+ *  FR: Scinde en deux a dessein.
+ *
+ *      LogEntryModel est le stockage : une liste en ajout seul avec un
+ *      plafond, rien de plus. LogModel est un QSortFilterProxyModel pose
+ *      dessus, qui restreint la vue a un job.
+ *
+ *      La version precedente, en une seule classe, filtrait a la main en
+ *      maintenant une liste d indices acceptes, et cette comptabilite
+ *      artisanale violait le contrat de QAbstractItemModel de deux facons :
+ *        - au plafond atteint, elle appelait beginResetModel() *a l interieur*
+ *          d un bloc beginRemoveRows(), ce qui est interdit ;
+ *        - elle emettait beginInsertRows() pour chaque nouvelle ligne, y
+ *          compris celles que le filtre actif excluait, si bien que la vue
+ *          croyait a des lignes que le modele ne rendait pas.
+ *      Les deux derivent en silence jusqu a ce qu une vue demande une ligne
+ *      absente. Laisser Qt filtrer supprime toute cette classe de defauts.
+ *
+ *      L API vue du QML est inchangee : `logModel` reste a la fois le modele
+ *      lie a la ListView et l objet qui recoit setFilter(), clear() et
+ *      appendLine().
  * ════════════════════════════════════════════════════════════════════
  */
 
-
-class LogModel : public QAbstractListModel
+/*!
+ * \brief Append-only storage for build log lines.
+ *
+ * Never filters. Its only clever behaviour is dropping the oldest entries
+ * once the cap is reached, which it does with a plain removeRows.
+ */
+class LogEntryModel : public QAbstractListModel
 {
     Q_OBJECT
 
-    // count : affiché nulle part dans l'UI mais utile pour du debug
-    Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
-
 public:
-    explicit LogModel(QObject *parent = nullptr);
+    explicit LogEntryModel(QObject *parent = nullptr);
 
-    /*
-     * LogEntry : une ligne de log.
-     * Correspond à une ligne de la sortie UBT parsée par BuildRunner.
-     */
     struct LogEntry {
-        QDateTime timestamp;  // Moment exact de réception de la ligne
-        QString   level;      // "INFO" | "WARN" | "ERROR" | "SUCCESS"
-        QString   message;    // La ligne UBT nettoyée
-        QString   jobId;      // UUID du job qui a généré cette ligne
-        // → permet le filtre par job
+        QDateTime timestamp;
+        QString   level;    //!< "INFO" | "WARN" | "ERROR" | "SUCCESS"
+        QString   message;
+        QString   jobId;
     };
 
-    /*
-     * Roles : les champs accessibles depuis le QML.
-     * Chaque rôle correspond à un champ de LogEntry (ou dérivé).
-     */
     enum Roles {
         TimestampRole = Qt::UserRole + 1,
-        LevelRole,      // "INFO", "WARN", "ERROR", "SUCCESS" → couleur du badge
-        MessageRole,    // Le texte affiché dans la dernière colonne
-        JobIdRole,      // UUID du job (pour info, pas affiché directement)
-        TimeStringRole  // "12:04:01" — timestamp formaté, prêt à afficher
+        LevelRole,
+        MessageRole,
+        JobIdRole,
+        TimeStringRole  //!< "12:04:01", ready to display
     };
     Q_ENUM(Roles)
 
-
-    // ── Interface QAbstractListModel ──────────────────────────────
     int      rowCount(const QModelIndex &parent = {}) const override;
     QVariant data    (const QModelIndex &index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
 
-    // ── Alimentation (appelée par BuildQueue depuis onRunnerLogLine) ─
-    /*
-     * appendLine : ajoute une ligne au log.
-     * Si m_currentFilter est actif et que jobId ne correspond pas,
-     * la ligne est stockée mais n'apparaît pas dans la vue filtrée.
-     * Si le nombre d'entrées dépasse m_maxEntries, les plus anciennes
-     * sont supprimées (FIFO).
-     */
+    void append(const QString &jobId, const QString &level, const QString &message);
+    void clearAll();
+    void clearForJob(const QString &jobId);
+
+    void setMaxEntries(int max);
+    int  maxEntries() const { return m_maxEntries; }
+
+private:
+    //! Drop the oldest rows until the cap is respected.
+    void trimToCap();
+
+    QList<LogEntry> m_entries;
+    int             m_maxEntries { 5000 };
+};
+
+/*!
+ * \brief Filtered view of the build log, exposed to QML as `logModel`.
+ */
+class LogModel : public QSortFilterProxyModel
+{
+    Q_OBJECT
+
+    Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
+
+    //! Job currently filtered on, empty when showing everything.
+    Q_PROPERTY(QString filterJobId READ filterJobId NOTIFY filterChanged)
+
+public:
+    explicit LogModel(QObject *parent = nullptr);
+
+    //! rowCount() with no argument, so QML can read `count`.
+    int rowCount(const QModelIndex &parent = {}) const override;
+
+    QString filterJobId() const { return m_jobFilter; }
+
+    // ── Feeding (called by BuildQueue, and from QML) ──────────────
     Q_INVOKABLE void appendLine(const QString &jobId,
                                 const QString &level,
                                 const QString &message);
 
-    // ── Actions exposées au QML ───────────────────────────────────
-    /*
-     * clear : vide toutes les entrées (bouton "Clear" dans BuildLogPanel).
-     * Appelé depuis Connections { target: buildLog; function onClearLogRequested() }
-     */
+    // ── Actions exposed to QML ────────────────────────────────────
     Q_INVOKABLE void clear();
-
-    /*
-     * clearForJob : supprime uniquement les entrées d'un job spécifique.
-     * Utile quand on relance un job qui avait échoué.
-     */
     Q_INVOKABLE void clearForJob(const QString &jobId);
 
-    /*
-     * setFilter / clearFilter : active/désactive le filtre par job.
-     *
-     * Quand un job est sélectionné dans la sidebar (viewingJob = true),
-     * MainScreen.qml appelle :
-     *   logModel.setFilter(currentJobId)
-     * → Le log n'affiche que les lignes de ce job.
-     *
-     * Quand l'utilisateur désélectionne (✕ Fermer) :
-     *   logModel.clearFilter()
-     * → Le log affiche toutes les lignes de tous les jobs.
+    /*!
+     * \brief Show only \a jobId's lines. An empty id shows everything.
      */
-    Q_INVOKABLE void setFilter  (const QString &jobId);
+    Q_INVOKABLE void setFilter(const QString &jobId);
+
+    //! Show every job's lines again.
     Q_INVOKABLE void clearFilter();
 
-    /*
-     * setMaxEntries : configure la limite mémoire.
-     * Par défaut 5000 lignes. Suffisant pour des builds normaux.
-     * Au-delà, les plus anciennes sont supprimées automatiquement.
-     */
-    void setMaxEntries(int max) { m_maxEntries = max; }
+    void setMaxEntries(int max) { m_source->setMaxEntries(max); }
 
 signals:
     void countChanged();
+    void filterChanged();
+
+protected:
+    bool filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const override;
 
 private:
-    QList<LogEntry> m_entries;          // Toutes les entrées (filtrées ou non)
-    QList<int>      m_filteredIndices;  // Indices de m_entries passant le filtre
-    QString         m_currentFilter;    // "" = pas de filtre, sinon UUID du job
-    int             m_maxEntries { 5000 };
-
-    /*
-     * rebuildFilter : recalcule m_filteredIndices quand le filtre change.
-     * Appelé par setFilter() et clearFilter().
-     * Émet beginResetModel/endResetModel pour forcer le re-rendu du QML.
-     */
-    void rebuildFilter();
+    LogEntryModel *m_source { nullptr };
+    QString        m_jobFilter;
 };
 
 #endif // LOGMODEL_H

@@ -16,6 +16,16 @@ set(PB_TESTS
     tst_taskscheduler
     tst_archiver
     tst_unrealregistry
+    tst_logmodel
+)
+
+# Certaines suites exercent des classes qui vivent dans l executable plutot
+# que dans PbCore (les modeles exposes au QML). On les compile directement
+# dans la suite concernee : les tirer dans PbCore imposerait a la lib de
+# dependre de QML, ce qu on veut precisement eviter.
+set(tst_logmodel_EXTRA_SOURCES
+    ${CMAKE_CURRENT_SOURCE_DIR}/../App/logmodel.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/../App/logmodel.cpp
 )
 
 # FakeTaskRunner.h declares a Q_OBJECT, so it must be listed as a source for
@@ -27,7 +37,11 @@ set(PB_TEST_HEADERS
 )
 
 foreach(test_name IN LISTS PB_TESTS)
-    qt_add_executable(${test_name} ${test_name}.cpp ${PB_TEST_HEADERS})
+    qt_add_executable(${test_name}
+        ${test_name}.cpp
+        ${PB_TEST_HEADERS}
+        ${${test_name}_EXTRA_SOURCES}
+    )
 
     target_link_libraries(${test_name} PRIVATE
         PbCore
@@ -35,7 +49,10 @@ foreach(test_name IN LISTS PB_TESTS)
     )
 
     # FakeTaskRunner.h lives next to the suites.
-    target_include_directories(${test_name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_include_directories(${test_name} PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR}/..   # pour "App/<x>.h"
+    )
 
     add_test(NAME ${test_name} COMMAND ${test_name})
 

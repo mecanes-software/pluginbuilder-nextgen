@@ -4,6 +4,7 @@
 #include <QObject>
 #include <QString>
 #include <QList>
+#include <QTimer>
 
 class BuildJob;
 class BuildJobModel;
@@ -50,12 +51,26 @@ class JobStorage : public QObject
 public:
     explicit JobStorage(QObject *parent = nullptr);
 
+    ~JobStorage() override;
+
     /*
-     * save : sérialise tous les jobs du modèle en JSON et écrit le fichier.
-     *        Retourne false si l'écriture échoue (disque plein, droits...).
-     *        En cas d'erreur, le signal saveError() est émis.
+     * save : programme une sauvegarde groupee (300 ms).
+     *
+     * Les appels rapproches sont fusionnes en une seule ecriture : editer un
+     * job champ par champ ne doit pas reserialiser toute la file a chaque
+     * frappe. L ecriture elle-meme est atomique (QSaveFile), donc un plantage
+     * en cours ne peut pas laisser un jobs.json tronque.
+     *
+     * Retourne false uniquement si le modele est nul ; les erreurs d ecriture
+     * arrivent plus tard via saveError().
      */
     bool save(const BuildJobModel *model);
+
+    /*
+     * flush : force immediatement l ecriture d une sauvegarde en attente.
+     * Appele a la destruction, pour ne pas perdre la derniere modification.
+     */
+    bool flush();
 
     /*
      * load : lit le fichier JSON et remplit le modèle avec les jobs trouvés.
@@ -86,8 +101,15 @@ signals:
     void loadError(const QString &reason);
 
 private:
+    // Ecriture atomique effective, appelee par le timer ou par flush().
+    bool writeNow(const BuildJobModel *model);
+
     // Chemin calculé une fois dans le constructeur, réutilisé ensuite
     QString m_filePath;
+
+    // Sauvegarde groupee : modele en attente et minuterie de regroupement.
+    QTimer                m_saveTimer;
+    const BuildJobModel  *m_pendingModel { nullptr };
 
     // Helpers privés : séparation entre la logique métier et le format JSON
     QList<BuildJob*> parseJson    (const QByteArray &data);
