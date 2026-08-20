@@ -178,11 +178,13 @@ MainScreenForm {
     // reellement se passer, et restent decochables : un plugin qui doit
     // embarquer ses binaires se traite en decochant "Delete Binaries folder".
     onOptFABChanged: {
-        if (optFAB) {
-            optZIP        = true
-            optCleanInter = true
-            optCleanBin   = true
-        }
+        // Le preset est un raccourci, il doit fonctionner dans les deux sens :
+        // le cocher coche ce qu il implique, le decocher les rend. Ne faire que
+        // la moitie laissait les cases cochees sans qu on sache si c etait un
+        // choix explicite ou le reliquat du preset.
+        optZIP        = optFAB
+        optCleanInter = optFAB
+        optCleanBin   = optFAB
     }
 
     // ── Lecture du formulaire ─────────────────────────────────────
