@@ -6,6 +6,7 @@
 #include "UatCommandBuilder.h"
 #include "core/post/IArchiver.h"
 #include "core/post/PostBuildPipeline.h"
+#include "core/config/PlatformSupport.h"
 #include "core/post/SystemZipArchiver.h"
 
 #include <QDir>
@@ -112,6 +113,9 @@ void ProcessTaskRunner::start(const BuildTask &task)
     m_cancelRequested = false;
     m_resultEmitted   = false;
     m_sawErrorLine    = false;
+    m_lastRawPercent  = -1;
+    m_completedCycles = 0;
+    m_highestProgress = 0;
 
     if (!task.isValid()) {
         emitResult(TaskStatus::Failed, -1,
@@ -131,6 +135,17 @@ void ProcessTaskRunner::start(const BuildTask &task)
         }
         emit logLine(m_task.taskId, LogLevel::Info,
                      QStringLiteral("Plugin descriptor validated."));
+    }
+
+    // Une plateforme manifestement inconstructible fait echouer le job apres
+    // avoir compile l hote avec succes, soixante-dix secondes plus tard. Le
+    // dire tout de suite coute une seconde.
+    if (const QString blocked = PlatformSupport::describeUnavailable(task.platforms);
+        !blocked.isEmpty()) {
+        // Pas de logLine ici : le message du resultat est deja journalise par
+        // l appelant, et l emettre deux fois donne une erreur en double.
+        emitResult(TaskStatus::Failed, -1, blocked);
+        return;
     }
 
     const UatCommandBuilder::Command cmd =
@@ -194,8 +209,23 @@ void ProcessTaskRunner::onReadyRead()
 
 void ProcessTaskRunner::reportBuildProgress(int percent)
 {
-    const int mapped = qBound(0, percent, 100) * kBuildProgressCeiling / 100;
-    emit progress(m_task.taskId, mapped);
+    const int raw = qBound(0, percent, 100);
+
+    // A counter that goes backwards means UAT moved on to the next platform.
+    if (m_lastRawPercent >= 0 && raw < m_lastRawPercent)
+        ++m_completedCycles;
+    m_lastRawPercent = raw;
+
+    // One compilation cycle per target platform, at least one.
+    const int cycles = qMax(1, int(m_task.platforms.size()));
+    const double done = (m_completedCycles + raw / 100.0) / cycles;
+
+    const int mapped = qBound(0, int(done * kBuildProgressCeiling),
+                              kBuildProgressCeiling);
+
+    // Never retreat: a bar that goes back down reads as a failure.
+    m_highestProgress = qMax(m_highestProgress, mapped);
+    emit progress(m_task.taskId, m_highestProgress);
 }
 
 // ── Termination ───────────────────────────────────────────────────────────

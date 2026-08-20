@@ -79,8 +79,34 @@ private:
     void emitResult(TaskStatus status, int exitCode,
                     const QString &error, const QString &producedPath = {});
 
-    //! Map a build-phase percentage into the 0-85 band reserved for it.
+    /*!
+     * rief Map a raw UBT percentage into the 0-85 band reserved for building.
+     *
+     * EN: UAT restarts its [X/Y] counter for every platform it compiles, so
+     *     feeding the raw value straight through made the bar climb to the
+     *     top, drop back to zero and climb again -- once per platform. Useless
+     *     as an indication of how far along the build is.
+     *
+     *     Each restart is counted as a completed cycle and the fraction is
+     *     spread over the number of target platforms. The result is also
+     *     clamped so it can never move backwards: a progress bar that
+     *     retreats is worse than one that pauses.
+     *
+     * FR: UAT redemarre son compteur [X/Y] pour chaque plateforme compilee, si
+     *     bien que transmettre la valeur brute faisait monter la barre jusqu
+     *     en haut, retomber a zero et remonter -- une fois par plateforme.
+     *     Inutilisable pour savoir ou en est le build.
+     *
+     *     Chaque redemarrage est compte comme un cycle acheve et la fraction
+     *     est repartie sur le nombre de plateformes visees. Le resultat est en
+     *     outre borne pour ne jamais reculer : une barre qui recule est pire
+     *     qu une barre qui marque une pause.
+     */
     void reportBuildProgress(int percent);
+
+    int m_lastRawPercent   { -1 };
+    int m_completedCycles  { 0 };
+    int m_highestProgress  { 0 };
 
     QProcess          *m_process  { nullptr };
     IArchiver         *m_archiver { nullptr };
