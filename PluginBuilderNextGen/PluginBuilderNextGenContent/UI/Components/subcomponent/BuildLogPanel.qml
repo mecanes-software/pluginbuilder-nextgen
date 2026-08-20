@@ -274,14 +274,54 @@ Rectangle {
 
             // ── Vue Log ───────────────────────────────────────
             ScrollView {
+                id: logScroll
+
                 anchors.fill:    parent
                 anchors.margins: 12
                 clip: true
                 visible: !root.showingErrors
 
+                //! Vrai tant que la vue est collee a la derniere ligne.
+                //
+                // Le journal suit sa fin par defaut : un build ecrit des
+                // milliers de lignes et personne ne veut faire glisser la barre
+                // toutes les deux secondes. Des que l utilisateur remonte, le
+                // suivi s arrete -- lire une erreur cinquante lignes plus haut
+                // ne doit pas etre interrompu par la ligne suivante.
+                property bool followTail: true
+
+                //! Colle la vue au bas du contenu.
+                function tail() {
+                    const flick = logScroll.contentItem
+                    flick.contentY = Math.max(0, flick.contentHeight - flick.height)
+                }
+
+                Connections {
+                    target: logScroll.contentItem
+                    function onContentYChanged() {
+                        const flick = logScroll.contentItem
+                        // Une marge de quelques pixels : arriver "presque" en
+                        // bas compte comme y etre, sinon le suivi se coupait
+                        // sur un arrondi.
+                        logScroll.followTail =
+                            flick.contentHeight <= flick.height
+                            || flick.contentY >= flick.contentHeight - flick.height - 4
+                    }
+                }
+
                 Column {
                     width:   parent.width
                     spacing: 8
+
+                    // Le contenu grandit a chaque ligne, et retombe a zero sur
+                    // "Clear". Dans les deux cas la position de defilement doit
+                    // etre revue : apres un effacement elle restait haute, et
+                    // les lignes suivantes tombaient hors du viewport -- le
+                    // journal paraissait vide alors qu il se remplissait.
+                    //
+                    // Qt.callLater laisse la mise en page se terminer, faute de
+                    // quoi contentHeight est encore celle d avant.
+                    onHeightChanged: if (logScroll.followTail) Qt.callLater(logScroll.tail)
 
                     Repeater {
                         id: logRepeater
