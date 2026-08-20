@@ -20,6 +20,7 @@ set(PB_TESTS
     tst_updatechecker
     tst_joblogwriter
     tst_diagnosticmodel
+    tst_platformsupport
 )
 
 # Certaines suites exercent des classes qui vivent dans l executable plutot

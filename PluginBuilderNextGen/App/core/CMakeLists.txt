@@ -16,6 +16,7 @@ qt_add_library(PbCore STATIC
     exec/TaskScheduler.h        exec/TaskScheduler.cpp
     exec/ProcessTaskRunner.h    exec/ProcessTaskRunner.cpp
 
+    config/PlatformSupport.h        config/PlatformSupport.cpp
     config/UnrealInstall.h
     config/UnrealInstallRegistry.h  config/UnrealInstallRegistry.cpp
 

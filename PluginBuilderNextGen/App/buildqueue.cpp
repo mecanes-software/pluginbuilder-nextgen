@@ -94,7 +94,7 @@ int BuildQueue::countByStatus(const QString &status) const
 
 // ── CRUD ──────────────────────────────────────────────────────────────────
 
-void BuildQueue::addJob(
+QString BuildQueue::addJob(
     const QString &name, const QString &version,
     const QString &pluginPath, const QString &distPath,
     const QStringList &ueVersions, const QStringList &platforms,
@@ -121,6 +121,7 @@ void BuildQueue::addJob(
     emit jobAdded(job->id());
     emit statsChanged();
     persistAsync();
+    return job->id();
 }
 
 void BuildQueue::updateJob(
