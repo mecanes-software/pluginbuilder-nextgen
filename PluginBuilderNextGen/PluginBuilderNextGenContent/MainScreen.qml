@@ -216,12 +216,35 @@ MainScreenForm {
 
     // Cree un job depuis le formulaire. Retourne son identifiant, ou une
     // chaine vide si le formulaire n est pas exploitable.
+    // Ce qui manque pour lancer un build, vide quand tout est pret.
+    //
+    // La validation vit en C++ : elle lit le .uplugin, verifie qu un engine est
+    // configure pour chaque version cochee et rejette les plateformes que la
+    // machine ne sait pas construire. Le QML se contente de l afficher.
+    function buildProblems() {
+        return buildQueue.validationProblems(
+            pluginFilePath.text, pluginDistPath.text,
+            checkedUeVersions(), checkedPlatforms())
+    }
+
+    // Vrai quand le formulaire est complet ; sinon montre ce qui manque.
+    //
+    // Se contenter d un console.warn revenait, vu de l utilisateur, a un bouton
+    // qui ne fait rien -- et il decouvrait les manques un par un. Tout est donc
+    // dit d un coup, dans une liste.
+    function ensureBuildable() {
+        var problems = buildProblems()
+        if (problems.length === 0)
+            return true
+        validationDialog.problems = problems
+        validationDialog.open()
+        return false
+    }
+
     function createJob() {
-        var vers = checkedUeVersions()
-        if (vers.length === 0) {
-            console.warn("No UE version selected")
+        if (!ensureBuildable())
             return ""
-        }
+        var vers = checkedUeVersions()
         return buildQueue.addJob(
             pluginName !== "" ? pluginName : "Untitled",
             pluginVersion !== "" ? pluginVersion : "1.0",
@@ -233,11 +256,9 @@ MainScreenForm {
 
     // Applique le formulaire a un job existant.
     function saveInto(jobId) {
-        var vers = checkedUeVersions()
-        if (vers.length === 0) {
-            console.warn("No UE version selected")
+        if (!ensureBuildable())
             return false
-        }
+        var vers = checkedUeVersions()
         buildQueue.updateJob(
             jobId,
             pluginName, pluginVersion,
@@ -350,4 +371,88 @@ MainScreenForm {
         var cut = p.lastIndexOf("/")
         return pathToUrl(cut > 0 ? p.substring(0, cut) : p)
     }
+
+    // ── Ce qui manque pour construire ──────────────────────────────
+    Dialog {
+        id: validationDialog
+
+        //! Une phrase par probleme, telle que rendue par le C++.
+        property var problems: []
+
+        // Le style Material pose un voile clair par defaut, qui delavait la
+        // fenetre entiere derriere le dialogue.
+        Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.62) }
+
+        width: 480
+        x: Math.round((parent.width  - width)  / 2)
+        y: Math.round((parent.height - height) / 2)
+        modal: true
+
+        background: Rectangle {
+            radius: 16
+            color: panel
+            border.color: line
+            border.width: 1
+        }
+
+        header: Rectangle {
+            height: 56
+            color: "transparent"
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: parent.left
+                anchors.leftMargin: 20
+                text: qsTr("Cannot start this build")
+                color: txt
+                font.pixelSize: 16
+                font.bold: true
+            }
+        }
+
+        contentItem: Column {
+            spacing: 12
+
+            Text {
+                width: parent.width
+                text: qsTr("Fix the following before building:")
+                color: txtSoft
+                font.pixelSize: 13
+                wrapMode: Text.WordWrap
+            }
+
+            Repeater {
+                model: validationDialog.problems
+                Row {
+                    width: validationDialog.availableWidth
+                    spacing: 10
+
+                    Rectangle {
+                        width: 6; height: 6; radius: 3
+                        color: amber
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                    Text {
+                        width: parent.width - 16
+                        text: modelData
+                        color: txt
+                        font.pixelSize: 13
+                        wrapMode: Text.WordWrap
+                    }
+                }
+            }
+        }
+
+        footer: Rectangle {
+            height: 60
+            color: "transparent"
+            Button {
+                anchors.right: parent.right
+                anchors.rightMargin: 20
+                anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("Got it")
+                onClicked: validationDialog.close()
+            }
+        }
+    }
+
 }
