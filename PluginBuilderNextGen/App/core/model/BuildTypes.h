@@ -113,16 +113,31 @@ LogLevel     logLevelFromKey    (const QString &v, LogLevel     fallback = LogLe
  * EN: `fabPreset` mirrors the single "Prepare build for Fab distribution"
  *     checkbox of the legacy application, whose code path was:
  *     delete Intermediate/, delete Binaries/, zip, delete the source folder.
- *     Here that behaviour is decomposed into individual toggles, and the
- *     preset simply forces them on -- hence the `effective*()` accessors:
- *     they are what the pipeline actually reads.
+ *     Here that behaviour is decomposed into individual toggles.
+ *
+ *     The preset used to force the three it implies, which made the
+ *     individual checkboxes lie: unticking "Delete Binaries folder" changed
+ *     nothing while "Prepare for FAB" stayed on, and the user got a
+ *     source-only archive they had explicitly asked to keep binaries in.
+ *
+ *     Ticking the preset now ticks those boxes in the interface instead, so
+ *     what is shown is what happens and any of them can be untTicked
+ *     afterwards. Every flag here is read as-is by the pipeline.
  *
  * FR: `fabPreset` reprend l'unique case "Prepare build for Fab distribution"
  *     du logiciel legacy, dont le code faisait : suppression de Intermediate/,
  *     suppression de Binaries/, zip, puis suppression du dossier source.
- *     Ce comportement est ici decompose en options individuelles, le preset
- *     se contentant de les forcer -- d'ou les accesseurs `effective*()` :
- *     ce sont eux que le pipeline lit reellement.
+ *     Ce comportement est ici decompose en options individuelles.
+ *
+ *     Le preset forcait auparavant les trois qu'il implique, ce qui faisait
+ *     mentir les cases individuelles : decocher "Delete Binaries folder" ne
+ *     changeait rien tant que "Prepare for FAB" restait coche, et
+ *     l'utilisateur obtenait une archive sans binaires alors qu'il avait
+ *     explicitement demande a les garder.
+ *
+ *     Cocher le preset coche desormais ces cases dans l'interface, de sorte
+ *     que ce qui est affiche est ce qui se produit, et que chacune reste
+ *     decochable. Chaque drapeau est ici lu tel quel par le pipeline.
  */
 struct PackagingOptions
 {
@@ -132,12 +147,12 @@ struct PackagingOptions
     bool cleanBinaries     { false };  //!< Delete Binaries/ from the package.
     bool validate          { true };   //!< Validate the .uplugin before building.
 
-    //! Intermediate/ is removed when explicitly asked, or implied by the preset.
-    bool effectiveCleanIntermediate() const { return cleanIntermediate || fabPreset; }
-    //! Binaries/ is removed when explicitly asked, or implied by the preset.
-    bool effectiveCleanBinaries()     const { return cleanBinaries     || fabPreset; }
-    //! Zipping is performed when explicitly asked, or implied by the preset.
-    bool effectiveZip()               const { return zip               || fabPreset; }
+    //! Intermediate/ is removed when the box is ticked, and only then.
+    bool effectiveCleanIntermediate() const { return cleanIntermediate; }
+    //! Binaries/ is removed when the box is ticked, and only then.
+    bool effectiveCleanBinaries()     const { return cleanBinaries; }
+    //! The package is archived when the box is ticked, and only then.
+    bool effectiveZip()               const { return zip; }
 
     bool operator==(const PackagingOptions &o) const
     {

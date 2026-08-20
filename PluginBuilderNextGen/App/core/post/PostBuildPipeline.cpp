@@ -3,6 +3,7 @@
 #include "PostBuildPipeline.h"
 
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
@@ -10,6 +11,24 @@
 #include <QTimer>
 
 namespace pb {
+namespace {
+
+//! How many regular files \a root holds, recursively.
+int countFilesIn(const QString &root)
+{
+    int count = 0;
+    QDirIterator it(root, QDir::Files | QDir::NoDotAndDotDot,
+                    QDirIterator::Subdirectories);
+    while (it.hasNext()) {
+        it.next();
+        ++count;
+        if (count > 0)
+            break;   // Presence is all that matters; stop at the first hit.
+    }
+    return count;
+}
+
+} // namespace
 
 PostBuildPipeline::PostBuildPipeline(IArchiver *archiver, QObject *parent)
     : QObject(parent)
@@ -126,7 +145,24 @@ void PostBuildPipeline::run(const BuildTask &task)
         return;
     }
 
-    // -- Stage 2: archive --------------------------------------------------
+    // -- Stage 2: refuse to ship nothing -----------------------------------
+    //
+    // Cleaning can empty a package: a Blueprint-only plugin whose whole output
+    // was Binaries/, or a descriptor pointing somewhere unexpected. Archiving
+    // that produces a valid but empty zip, and the job reports "Artifacts
+    // exported successfully" over nothing at all. Better to say so.
+    if (countFilesIn(staging) == 0) {
+        const QString why =
+            QStringLiteral("The package is empty after cleaning: nothing was "
+                           "left to archive in %1. Untick \"Delete Binaries "
+                           "folder\" if this plugin ships compiled binaries.")
+                .arg(staging);
+        emit log(LogLevel::Error, why);
+        finish(false, staging, why);
+        return;
+    }
+
+    // -- Stage 3: archive --------------------------------------------------
     if (!opt.effectiveZip()) {
         emit log(LogLevel::Success,
                  QStringLiteral("Package ready: ") + staging);

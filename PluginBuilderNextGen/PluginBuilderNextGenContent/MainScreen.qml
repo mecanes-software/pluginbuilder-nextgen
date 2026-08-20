@@ -173,6 +173,18 @@ MainScreenForm {
         pluginDistPath.text = ""
     }
 
+    // Cocher "Prepare for FAB" coche les trois options qu il implique, plutot
+    // que de les forcer en silence cote C++. Les cases disent alors ce qui va
+    // reellement se passer, et restent decochables : un plugin qui doit
+    // embarquer ses binaires se traite en decochant "Delete Binaries folder".
+    onOptFABChanged: {
+        if (optFAB) {
+            optZIP        = true
+            optCleanInter = true
+            optCleanBin   = true
+        }
+    }
+
     // ── Lecture du formulaire ─────────────────────────────────────
 
     function checkedUeVersions() {

@@ -242,6 +242,52 @@ private slots:
         QCOMPARE(done.first().at(1).toString(), task.stagingDir());
     }
 
+    void pipelineRefusesToShipAnEmptyPackage()
+    {
+        // Cleaning can empty a package -- a Blueprint-only plugin whose whole
+        // output was Binaries/, for instance. Archiving that yields a valid
+        // but empty zip while the job reports success over nothing at all.
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+
+        BuildTask task = taskFor(tmp.path(), QString());
+        const QString pkg = tmp.path() + QLatin1Char('/') + task.packageName();
+        QDir().mkpath(pkg + QStringLiteral("/Binaries/Win64"));
+        writeFile(pkg + QStringLiteral("/Binaries/Win64/Plugin.dll"),
+                  QStringLiteral("dll"));
+
+        task.options.fabPreset         = false;
+        task.options.zip               = true;
+        task.options.cleanIntermediate = true;
+        task.options.cleanBinaries     = true;   // removes the only content
+        task.options.validate          = false;
+
+        SystemZipArchiver archiver;
+        PostBuildPipeline pipeline(&archiver);
+        QSignalSpy done(&pipeline, &PostBuildPipeline::finished);
+        pipeline.run(task);
+
+        QTRY_COMPARE_WITH_TIMEOUT(done.count(), 1, 20000);
+        QVERIFY(!done.first().at(0).toBool());
+        QVERIFY(done.first().at(2).toString().contains(QLatin1String("empty")));
+        // Nothing was shipped, so no archive was produced either.
+        QVERIFY(!QFile::exists(tmp.path() + QLatin1Char('/')
+                               + task.packageName() + QStringLiteral(".zip")));
+    }
+
+    void fabPresetNoLongerOverridesTheIndividualBoxes()
+    {
+        // Unticking "Delete Binaries folder" used to change nothing while the
+        // FAB preset stayed on, so a plugin that ships binaries lost them.
+        PackagingOptions options;
+        options.fabPreset     = true;
+        options.cleanBinaries = false;
+        QVERIFY(!options.effectiveCleanBinaries());
+
+        options.zip = false;
+        QVERIFY(!options.effectiveZip());
+    }
+
     void pipelineFailsWhenUatProducedNothing()
     {
         QTemporaryDir tmp;
