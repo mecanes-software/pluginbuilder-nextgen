@@ -1,7 +1,12 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Dialogs
-import Qt.labs.platform
+// Qt.labs.platform is namespaced on purpose: it and QtQuick.Dialogs both
+// define FileDialog, and importing both unqualified made the type in use
+// depend on import order. The platform dialogs are the native Windows ones,
+// which is what we want here -- and their API is `file` / `folder`, where
+// QtQuick.Dialogs uses `selectedFile` / `currentFolder`. Mixing the two up
+// fails silently: the assignment does nothing and the result is undefined.
+import Qt.labs.platform as Platform
 import "UI"
 
 MainScreenForm {
@@ -10,11 +15,12 @@ MainScreenForm {
     Connections {
         target: browseBtnPluginPath
         function onClicked() {
-            // Reprendre le chemin deja saisi : rouvrir sur le dossier de
-            // depart obligeait a refaire toute la navigation a chaque
-            // correction.
+            // Chaque dialogue repart de son propre chemin. Sans cette ligne
+            // les deux heritent du dernier dossier retenu par Windows, si
+            // bien qu ouvrir la source du plugin atterrissait la ou on avait
+            // choisi le dossier de sortie.
             if (pluginFilePath.text !== "")
-                pluginFileDialog.currentFolder = folderUrlOf(pluginFilePath.text)
+                pluginFileDialog.folder = folderUrlOf(pluginFilePath.text)
             pluginFileDialog.open()
         }
     }
@@ -22,17 +28,17 @@ MainScreenForm {
         target: browseBtnPluginDistPath
         function onClicked() {
             if (pluginDistPath.text !== "")
-                pluginDistFolderDialog.currentFolder = pathToUrl(pluginDistPath.text)
+                pluginDistFolderDialog.folder = pathToUrl(pluginDistPath.text)
             pluginDistFolderDialog.open()
         }
     }
 
-    FileDialog {
+    Platform.FileDialog {
         id: pluginFileDialog
         nameFilters: ["Plugin file (*.uplugin)"]
-        onAccepted: pluginFilePath.text = urlToPath(pluginFileDialog.selectedFile)
+        onAccepted: pluginFilePath.text = urlToPath(pluginFileDialog.file)
     }
-    FolderDialog {
+    Platform.FolderDialog {
         id: pluginDistFolderDialog
         onAccepted: pluginDistPath.text = urlToPath(pluginDistFolderDialog.folder)
     }
@@ -272,7 +278,12 @@ MainScreenForm {
     }
 
     // ── Utilitaires chemin <-> URL ────────────────────────────────
+    // Defensive: a dialog property that does not exist on the type in use
+    // yields undefined, and calling toString() on it throws a TypeError that
+    // only shows up in the console while the field silently stays empty.
     function urlToPath(url) {
+        if (url === undefined || url === null)
+            return ""
         return decodeURIComponent(url.toString().replace("file:///", ""))
     }
 
