@@ -1,5 +1,8 @@
 #include "logmodel.h"
 
+#include <QClipboard>
+#include <QGuiApplication>
+
 // ══════════════════════════════════════════════════════════════════════════
 //  LogEntryModel — stockage brut
 // ══════════════════════════════════════════════════════════════════════════
@@ -168,6 +171,54 @@ void LogModel::setFilter(const QString &jobId)
 void LogModel::clearFilter()
 {
     setFilter(QString());
+}
+
+// ── Copie ─────────────────────────────────────────────────────────────────
+
+QString LogModel::lineText(int row) const
+{
+    if (row < 0 || row >= rowCount())
+        return {};
+
+    const QModelIndex idx = index(row, 0);
+    return QStringLiteral("%1 [%2] %3")
+        .arg(data(idx, LogEntryModel::TimeStringRole).toString(),
+             data(idx, LogEntryModel::LevelRole).toString(),
+             data(idx, LogEntryModel::MessageRole).toString());
+}
+
+QString LogModel::allText() const
+{
+    const int count = rowCount();
+
+    QStringList lines;
+    lines.reserve(count);
+    for (int row = 0; row < count; ++row)
+        lines << lineText(row);
+
+    return lines.join(QLatin1Char('\n'));
+}
+
+int LogModel::copyAll() const
+{
+    const int count = rowCount();
+    if (count == 0)
+        return 0;   // Never wipe the clipboard over an empty log.
+
+    if (QClipboard *clipboard = QGuiApplication::clipboard())
+        clipboard->setText(allText());
+    return count;
+}
+
+bool LogModel::copyLine(int row) const
+{
+    const QString text = lineText(row);
+    if (text.isEmpty())
+        return false;
+
+    if (QClipboard *clipboard = QGuiApplication::clipboard())
+        clipboard->setText(text);
+    return true;
 }
 
 bool LogModel::filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const
