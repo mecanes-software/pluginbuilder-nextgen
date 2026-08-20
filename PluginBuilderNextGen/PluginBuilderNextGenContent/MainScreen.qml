@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Layouts
 // Qt.labs.platform is namespaced on purpose: it and QtQuick.Dialogs both
 // define FileDialog, and importing both unqualified made the type in use
 // depend on import order. The platform dialogs are the native Windows ones,
@@ -384,9 +385,16 @@ MainScreenForm {
         Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.62) }
 
         width: 480
+        // La hauteur suit le contenu : le nombre de problemes varie, et une
+        // hauteur fixe couperait la liste ou laisserait un grand vide.
+        height: implicitHeight
         x: Math.round((parent.width  - width)  / 2)
         y: Math.round((parent.height - height) / 2)
         modal: true
+
+        leftPadding: 20
+        rightPadding: 20
+        bottomPadding: 8
 
         background: Rectangle {
             radius: 16
@@ -396,7 +404,7 @@ MainScreenForm {
         }
 
         header: Rectangle {
-            height: 56
+            implicitHeight: 56
             color: "transparent"
             Text {
                 anchors.verticalCenter: parent.verticalCenter
@@ -409,11 +417,17 @@ MainScreenForm {
             }
         }
 
-        contentItem: Column {
+        // Des layouts, pas des Column/Row : un enfant qui prend
+        // `width: parent.width` dans une Column est circulaire -- la Column se
+        // dimensionne sur ses enfants pendant que ses enfants se dimensionnent
+        // sur elle. La largeur implicite tombait a zero, le Dialog ne savait
+        // plus quelle hauteur donner a son contenu, et les puces debordaient du
+        // fond avec le bouton par-dessus.
+        contentItem: ColumnLayout {
             spacing: 12
 
-            Text {
-                width: parent.width
+            Label {
+                Layout.fillWidth: true
                 text: qsTr("Fix the following before building:")
                 color: txtSoft
                 font.pixelSize: 13
@@ -422,17 +436,21 @@ MainScreenForm {
 
             Repeater {
                 model: validationDialog.problems
-                Row {
-                    width: validationDialog.availableWidth
+
+                RowLayout {
+                    Layout.fillWidth: true
                     spacing: 10
 
                     Rectangle {
-                        width: 6; height: 6; radius: 3
+                        Layout.alignment: Qt.AlignTop
+                        Layout.topMargin: 6
+                        implicitWidth: 6
+                        implicitHeight: 6
+                        radius: 3
                         color: amber
-                        anchors.verticalCenter: parent.verticalCenter
                     }
-                    Text {
-                        width: parent.width - 16
+                    Label {
+                        Layout.fillWidth: true
                         text: modelData
                         color: txt
                         font.pixelSize: 13
@@ -443,7 +461,7 @@ MainScreenForm {
         }
 
         footer: Rectangle {
-            height: 60
+            implicitHeight: 60
             color: "transparent"
             Button {
                 anchors.right: parent.right
