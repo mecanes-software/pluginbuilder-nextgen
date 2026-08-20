@@ -200,13 +200,18 @@ Rectangle {
             // Les diagnostics extraits par OutputParser : fichier, ligne et
             // message, sans les milliers de lignes de progression autour.
             ScrollView {
+                id: errorScroll
+
                 anchors.fill:    parent
                 anchors.margins: 12
                 clip: true
                 visible: root.showingErrors
 
                 Column {
-                    width:   parent.width
+                    // Meme raison que pour le journal : une largeur qui depend
+                    // du contenu du ScrollView qui depend d elle finit par se
+                    // resoudre a zero.
+                    width:   errorScroll.availableWidth
                     spacing: 6
 
                     Repeater {
@@ -310,7 +315,19 @@ Rectangle {
                 }
 
                 Column {
-                    width:   parent.width
+                    // Surtout pas `parent.width` : ScrollView deduit sa taille
+                    // de contenu de cette Column pendant que la Column tirerait
+                    // sa largeur du contenu du ScrollView. La boucle se resout
+                    // par chance au premier remplissage, mais une fois la
+                    // colonne videe par "Clear" elle retombe a zero -- et
+                    // chaque ligne qui arrive ensuite est mise en page sur zero
+                    // pixel de large. Les lignes sont bien la, aucune n est
+                    // visible : c est exactement ce qu affichait le panneau.
+                    //
+                    // availableWidth est la largeur du viewport moins le
+                    // padding : une donnee d entree de la mise en page, pas son
+                    // resultat.
+                    width:   logScroll.availableWidth
                     spacing: 8
 
                     // Le contenu grandit a chaque ligne, et retombe a zero sur
