@@ -89,6 +89,18 @@ endif ()
 # de vrais points d acces reseau. La tirer telle quelle rendrait notre ctest
 # dependant d une connexion. On compile donc ses sources en statique, ce qui
 # evite en prime une DLL a livrer.
+# Un clone sans --recurse-submodules laisse libs/QApi vide, et CMake echouait
+# alors sur un "Cannot find source file" peu parlant. Mieux vaut dire quoi
+# faire.
+if (NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../libs/QApi/qapi.h")
+    message(FATAL_ERROR
+        "The QApi submodule is missing.
+"
+        "Run:  git submodule update --init
+"
+        "or clone with:  git clone --recurse-submodules <url>")
+endif()
+
 qt_add_library(QApi STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../libs/QApi/QApi_global.h
     ${CMAKE_CURRENT_SOURCE_DIR}/../libs/QApi/qapi.h

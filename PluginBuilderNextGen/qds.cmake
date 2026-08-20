@@ -6,16 +6,18 @@ add_subdirectory(PluginBuilderNextGenContent)
 add_subdirectory(App)
 add_subdirectory(Dependencies)
 
-qt6_add_resources(${CMAKE_PROJECT_NAME} MainResource
-    PREFIX "/qt/qml"
-    VERSION 1.0
-    FILES 
-        "CMakeFiles/PluginBuilderNextGen_autogen.dir/AutogenInfo.json"
-        "CMakeFiles/PluginBuilderNextGenplugin_autogen.dir/AutogenInfo.json"
-        "CMakeFiles/PluginBuilderNextGenplugin_init_autogen.dir/AutogenInfo.json"
-        "meta_types/qt6pluginbuildernextgen_metatypes.json"
-        "meta_types/qt6pluginbuildernextgenplugin_init_metatypes.json"
-)
+# NOTE (Mecanes): Qt Design Studio generated a qt6_add_resources(MainResource)
+# block here listing five build artifacts -- CMake AUTOMOC bookkeeping
+# (AutogenInfo.json) and moc metatype data (meta_types/*.json) -- and embedding
+# them into the application's QML resources.
+#
+# Nothing reads them at runtime: they are compiler bookkeeping, not application
+# content. QDS appears to have swept up whatever files it found in the project
+# directory. Keeping the block made a fresh clone fail to configure, because
+# those files only exist after a build has already run.
+#
+# The block is therefore removed. If Qt Design Studio ever writes it back,
+# delete it again rather than committing the generated files.
 
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE
     PluginBuilderNextGenplugin
