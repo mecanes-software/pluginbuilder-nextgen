@@ -29,6 +29,16 @@ QString BuildTask::stagingDir() const
     return QDir::cleanPath(outputRoot + QLatin1Char('/') + packageName());
 }
 
+QString BuildTask::resourceKey() const
+{
+    // The engine installation is what UAT's mutex is keyed on. Normalised so
+    // two spellings of the same path are recognised as one resource.
+    QString key = QDir::fromNativeSeparators(enginePath).toLower();
+    while (key.endsWith(QLatin1Char('/')))
+        key.chop(1);
+    return key;
+}
+
 bool BuildTask::isValid() const
 {
     return !jobId.isEmpty()

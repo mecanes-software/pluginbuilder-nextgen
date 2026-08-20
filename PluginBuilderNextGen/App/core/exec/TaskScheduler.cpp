@@ -23,6 +23,7 @@ TaskScheduler::~TaskScheduler()
         }
     }
     m_active.clear();
+    m_activeKeys.clear();
     m_pending.clear();
 }
 
@@ -153,6 +154,17 @@ void TaskScheduler::emitCancelledForPending(const BuildTask &task)
 
 // ── Scheduling ────────────────────────────────────────────────────────────
 
+int TaskScheduler::indexOfNextRunnable() const
+{
+    for (int i = 0; i < m_pending.size(); ++i) {
+        const QString key = m_pending.at(i).resourceKey();
+        // An empty key means the task claims no exclusive resource.
+        if (key.isEmpty() || !m_activeKeys.contains(key))
+            return i;
+    }
+    return -1;
+}
+
 void TaskScheduler::pump()
 {
     if (m_pumping)
@@ -168,7 +180,13 @@ void TaskScheduler::pump()
            && !m_pending.isEmpty()
            && int(m_active.size()) < m_maxParallel)
     {
-        const BuildTask task = m_pending.takeFirst();
+        // Skip past tasks whose engine is busy instead of stalling the whole
+        // queue behind them: another version can start right now.
+        const int index = indexOfNextRunnable();
+        if (index < 0)
+            break;
+
+        const BuildTask task = m_pending.takeAt(index);
         emit pendingCountChanged();
 
         if (!m_factory) {
@@ -193,6 +211,8 @@ void TaskScheduler::pump()
         }
 
         m_active.insert(task.taskId, runner);
+        if (!task.resourceKey().isEmpty())
+            m_activeKeys[task.resourceKey()] += 1;
         startedAny = true;
 
         connect(runner, &ITaskRunner::progress, this, &TaskScheduler::taskProgress);
@@ -217,6 +237,19 @@ void TaskScheduler::pump()
 
 void TaskScheduler::onRunnerFinished(ITaskRunner *runner, const ITaskRunner::Result &result)
 {
+    // Release the engine before re-pumping, so a task waiting on it can start
+    // in the very same pass.
+    if (runner) {
+        const QString key = runner->task().resourceKey();
+        if (!key.isEmpty()) {
+            const int remaining = m_activeKeys.value(key) - 1;
+            if (remaining > 0)
+                m_activeKeys[key] = remaining;
+            else
+                m_activeKeys.remove(key);
+        }
+    }
+
     // Remove before re-pumping so the freed slot is visible to the loop.
     m_active.remove(result.taskId);
 

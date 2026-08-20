@@ -136,6 +136,21 @@ private:
     //! Sort pending tasks by descending priority, preserving insertion order.
     void sortPending();
 
+    /*!
+     * rief Index of the highest-priority pending task that can start now.
+     *
+     * A task can start only when no running task holds its resource key --
+     * the engine installation, which AutomationTool guards with a mutex. A
+     * blocked task is skipped rather than blocking the queue behind it, so a
+     * job on another engine version starts immediately instead of waiting.
+     *
+     * eturn -1 when every pending task is blocked.
+     */
+    int indexOfNextRunnable() const;
+
+    //! Resource keys held by the tasks currently running.
+    QHash<QString, int> m_activeKeys;
+
     //! Emit a synthetic Cancelled result for a task removed before starting.
     void emitCancelledForPending(const BuildTask &task);
 

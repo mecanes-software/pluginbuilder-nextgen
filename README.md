@@ -61,10 +61,22 @@ The scheduler runs up to *N* tasks at a time (2 by default, configurable up to
 8). When one finishes, the next queued task takes the slot it freed:
 
 ```
-slot 1   EOSAuth 5.4  ████████████░░░░  →  EOSAuth 5.5  ████░░░░░░░░
-slot 2   ASA 5.4      ██████████████░░  →  ASA 5.5      ██░░░░░░░░░░
-waiting  EOSAuth 5.5, ASA 5.5
+slot 1   EOSAuth 5.4  ████████████░░░░  →  EOSAuth 5.6  ████░░░░░░░░
+slot 2   ASA 5.5      ██████████████░░  →  ASA 5.6      ██░░░░░░░░░░
+waiting  EOSAuth 5.6, ASA 5.6
 ```
+
+**One build per engine version at a time.** AutomationTool guards itself with a
+mutex derived from the path of its own `AutomationTool.dll`, so two UAT runs
+started from the *same* engine installation collide and the second aborts with
+"A conflicting instance of AutomationTool is already running". The mutex is per
+installation, not global, which is why builds on *different* engine versions
+run genuinely side by side.
+
+The scheduler enforces this: a task whose engine is busy is stepped over rather
+than blocking the queue, so a job on another version starts immediately. UAT is
+also passed `-WaitForUATMutex`, so a build launched outside this application —
+from the editor, say — makes it wait rather than fail.
 
 Two builds is the default on purpose: UAT already saturates several cores, and
 past two or three concurrent builds the gain collapses under disk and memory

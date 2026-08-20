@@ -63,10 +63,24 @@ réglable jusqu'à 8). Dès qu'une se termine, la tâche suivante prend
 l'emplacement libéré :
 
 ```
-emplacement 1   EOSAuth 5.4  ████████████░░░░  →  EOSAuth 5.5  ████░░░░░░░░
-emplacement 2   ASA 5.4      ██████████████░░  →  ASA 5.5      ██░░░░░░░░░░
-en attente      EOSAuth 5.5, ASA 5.5
+emplacement 1   EOSAuth 5.4  ████████████░░░░  →  EOSAuth 5.6  ████░░░░░░░░
+emplacement 2   ASA 5.5      ██████████████░░  →  ASA 5.6      ██░░░░░░░░░░
+en attente      EOSAuth 5.6, ASA 5.6
 ```
+
+**Un seul build à la fois par version d'engine.** AutomationTool se protège par
+un mutex dérivé du chemin de son propre `AutomationTool.dll` : deux exécutions
+d'UAT lancées depuis la *même* installation entrent en collision, et la seconde
+s'interrompt sur « A conflicting instance of AutomationTool is already
+running ». Ce mutex est par installation, pas global — c'est précisément
+pourquoi des builds sur des versions d'engine *différentes* tournent réellement
+côte à côte.
+
+L'ordonnanceur applique cette règle : une tâche dont l'engine est occupé est
+enjambée plutôt que de bloquer la file, si bien qu'un job sur une autre version
+démarre immédiatement. UAT reçoit également `-WaitForUATMutex`, de sorte qu'un
+build lancé hors de cette application — depuis l'éditeur, par exemple — le fait
+attendre au lieu d'échouer.
 
 Deux builds par défaut, et c'est délibéré : UAT sature déjà plusieurs cœurs, et
 au-delà de deux ou trois builds simultanés le gain s'effondre sous la

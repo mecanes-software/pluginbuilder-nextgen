@@ -139,6 +139,38 @@ public:
     //! Show every job's lines again.
     Q_INVOKABLE void clearFilter();
 
+    // ── Copying ───────────────────────────────────────────────────
+    //
+    // EN: Qt Quick has no clipboard API, so the copying lives here rather
+    //     than in QML. Reporting a build failure means pasting the output
+    //     somewhere -- an issue, a Discord thread -- and re-typing it from a
+    //     screenshot is not a workflow.
+    //
+    //     The text follows what is on screen: the visible rows under the
+    //     current filter, in order, each prefixed with its timestamp and
+    //     severity so it stays readable once pasted.
+    //
+    // FR: Qt Quick n expose pas le presse-papier, la copie vit donc ici
+    //     plutot que dans le QML. Signaler un echec de build suppose de
+    //     coller la sortie quelque part -- une issue, un fil Discord -- et la
+    //     retaper depuis une capture n est pas un flux de travail.
+    //
+    //     Le texte suit ce qui est a l ecran : les lignes visibles sous le
+    //     filtre courant, dans l ordre, chacune prefixee de son horodatage et
+    //     de sa severite pour rester lisible une fois collee.
+
+    //! Every visible line as plain text.
+    Q_INVOKABLE QString allText() const;
+
+    //! One visible line as plain text. Empty when  row is out of range.
+    Q_INVOKABLE QString lineText(int row) const;
+
+    //! Put allText() on the clipboard. Returns the number of lines copied.
+    Q_INVOKABLE int copyAll() const;
+
+    //! Put one line on the clipboard. Returns false when  row is invalid.
+    Q_INVOKABLE bool copyLine(int row) const;
+
     void setMaxEntries(int max) { m_source->setMaxEntries(max); }
 
 signals:

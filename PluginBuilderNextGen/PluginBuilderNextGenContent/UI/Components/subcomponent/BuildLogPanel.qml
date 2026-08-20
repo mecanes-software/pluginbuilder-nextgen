@@ -8,6 +8,12 @@ Rectangle {
     // ── Signaux ────────────────────────────────────────────────────
     signal clearLogRequested()
 
+    // Copie du journal. Signaler un echec suppose de coller la sortie
+    // quelque part ; la retaper depuis une capture n est pas un flux de
+    // travail.
+    signal copyAllRequested()
+    signal copyLineRequested(int row)
+
     // ── Props contexte ─────────────────────────────────────────────
     property bool   viewingJob:  false
     property bool   wide:        false
@@ -150,6 +156,23 @@ Rectangle {
                 }
             }
 
+            // Bouton Copy all
+            Label {
+                text: qsTr("Copy all")
+                font.pixelSize: 11
+                color: copyHov.hovered ? root.colorTxt : root.colorTxtDim
+                visible: root.logSource && root.logSource.count > 0
+
+                Behavior on color { ColorAnimation { duration: 100 } }
+                HoverHandler { id: copyHov }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape:  Qt.PointingHandCursor
+                    onClicked:    root.copyAllRequested()
+                }
+            }
+
             // Bouton Clear
             Label {
                 text: qsTr("Clear")
@@ -266,8 +289,65 @@ Rectangle {
                         model: root.showingErrors ? null : root.logSource
 
                         delegate: RowLayout {
+                            id: logRow
                             width:   parent.width
                             spacing: 10
+
+                            // Clic droit sur la ligne : copier celle-ci, ou
+                            // tout le journal.
+                            MouseArea {
+                                anchors.fill: parent
+                                acceptedButtons: Qt.RightButton
+                                onClicked: logLineMenu.popup()
+
+                                Menu {
+                                    id: logLineMenu
+
+                                    background: Rectangle {
+                                        implicitWidth: 180
+                                        radius: 10
+                                        color: root.colorBgSoft
+                                        border.color: root.colorLine
+                                        border.width: 1
+                                    }
+
+                                    MenuItem {
+                                        text: qsTr("Copy this line")
+                                        onTriggered: root.copyLineRequested(index)
+                                        contentItem: Text {
+                                            text: parent.text
+                                            font.pixelSize: 12
+                                            color: parent.highlighted ? root.colorTxt
+                                                                      : root.colorTxtSoft
+                                            verticalAlignment: Text.AlignVCenter
+                                        }
+                                        background: Rectangle {
+                                            implicitHeight: 34
+                                            radius: 6
+                                            color: parent.highlighted ? Qt.rgba(1, 1, 1, 0.08)
+                                                                      : "transparent"
+                                        }
+                                    }
+
+                                    MenuItem {
+                                        text: qsTr("Copy whole log")
+                                        onTriggered: root.copyAllRequested()
+                                        contentItem: Text {
+                                            text: parent.text
+                                            font.pixelSize: 12
+                                            color: parent.highlighted ? root.colorTxt
+                                                                      : root.colorTxtSoft
+                                            verticalAlignment: Text.AlignVCenter
+                                        }
+                                        background: Rectangle {
+                                            implicitHeight: 34
+                                            radius: 6
+                                            color: parent.highlighted ? Qt.rgba(1, 1, 1, 0.08)
+                                                                      : "transparent"
+                                        }
+                                    }
+                                }
+                            }
 
                             // Timestamp
                             Label {

@@ -213,6 +213,68 @@ private slots:
         QCOMPARE(spy.count(), 1);
     }
 
+    // -- Copying -----------------------------------------------------------
+    //
+    // Reporting a build failure means pasting the output somewhere. Only the
+    // text building is tested here; putting it on the clipboard is a one-line
+    // Qt call whose behaviour depends on the windowing system.
+
+    void lineTextCarriesTimeLevelAndMessage()
+    {
+        LogModel model;
+        model.appendLine(QStringLiteral("job1"), QStringLiteral("ERROR"),
+                         QStringLiteral("undeclared identifier"));
+
+        const QString text = model.lineText(0);
+        QVERIFY(text.contains(QLatin1String("[ERROR]")));
+        QVERIFY(text.contains(QLatin1String("undeclared identifier")));
+        // A timestamp is prefixed, so a pasted excerpt keeps its ordering.
+        QVERIFY(text.contains(QLatin1Char(':')));
+    }
+
+    void allTextJoinsEveryVisibleLine()
+    {
+        LogModel model;
+        model.appendLine(QStringLiteral("job1"), QStringLiteral("INFO"), QStringLiteral("first"));
+        model.appendLine(QStringLiteral("job1"), QStringLiteral("INFO"), QStringLiteral("second"));
+
+        const QStringList lines =
+            model.allText().split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+        QCOMPARE(lines.size(), 2);
+        QVERIFY(lines.at(0).contains(QLatin1String("first")));
+        QVERIFY(lines.at(1).contains(QLatin1String("second")));
+    }
+
+    void copyingFollowsTheActiveFilter()
+    {
+        // What is copied must match what the user sees on screen.
+        LogModel model;
+        model.appendLine(QStringLiteral("job1"), QStringLiteral("INFO"), QStringLiteral("mine"));
+        model.appendLine(QStringLiteral("job2"), QStringLiteral("INFO"), QStringLiteral("theirs"));
+
+        model.setFilter(QStringLiteral("job1"));
+        const QString text = model.allText();
+        QVERIFY(text.contains(QLatin1String("mine")));
+        QVERIFY(!text.contains(QLatin1String("theirs")));
+    }
+
+    void outOfRangeLineYieldsNothing()
+    {
+        LogModel model;
+        model.appendLine(QStringLiteral("job1"), QStringLiteral("INFO"), QStringLiteral("only"));
+        QVERIFY(model.lineText(-1).isEmpty());
+        QVERIFY(model.lineText(5).isEmpty());
+        QVERIFY(!model.copyLine(5));
+    }
+
+    void copyingAnEmptyLogReportsNothingCopied()
+    {
+        // Never wipe the clipboard over an empty log.
+        LogModel model;
+        QCOMPARE(model.copyAll(), 0);
+        QVERIFY(model.allText().isEmpty());
+    }
+
     // -- Clearing ----------------------------------------------------------
 
     void clearEmptiesEverything()

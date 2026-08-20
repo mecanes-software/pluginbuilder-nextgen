@@ -30,6 +30,8 @@ set(tst_logmodel_EXTRA_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/../App/logmodel.h
     ${CMAKE_CURRENT_SOURCE_DIR}/../App/logmodel.cpp
 )
+# QClipboard, utilise pour copier le journal, vit dans QtGui.
+set(tst_logmodel_EXTRA_LIBS Qt${QT_VERSION_MAJOR}::Gui)
 
 set(tst_diagnosticmodel_EXTRA_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/../App/diagnosticmodel.h

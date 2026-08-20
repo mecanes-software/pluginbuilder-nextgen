@@ -166,6 +166,44 @@ private slots:
         QVERIFY(a.stagingDir() != b.stagingDir());
     }
 
+    void waitsForTheUatMutexRatherThanDying()
+    {
+        // AutomationTool holds a mutex per engine installation. One started
+        // outside this application -- from the editor, or a script -- would
+        // otherwise kill ours instantly with "A conflicting instance of
+        // AutomationTool is already running". A real build failed on exactly
+        // that before the flag was added.
+        QVERIFY(UatCommandBuilder::build(sampleTask()).arguments
+                    .contains(QStringLiteral("-WaitForUATMutex")));
+    }
+
+    void tasksOnTheSameEngineShareAResourceKey()
+    {
+        // The scheduler relies on this to keep two UAT runs off one engine.
+        BuildTask a = sampleTask();
+        BuildTask b = sampleTask();
+        b.jobName = QStringLiteral("Other");
+        QCOMPARE(a.resourceKey(), b.resourceKey());
+    }
+
+    void tasksOnDifferentEnginesHaveDistinctResourceKeys()
+    {
+        // This is where genuine parallelism lives.
+        BuildTask a = sampleTask();
+        BuildTask b = sampleTask();
+        b.enginePath = QStringLiteral("C:/Program Files/Epic Games/UE_5.5");
+        QVERIFY(a.resourceKey() != b.resourceKey());
+    }
+
+    void resourceKeyIgnoresPathSpellingDifferences()
+    {
+        // Backslashes, case and a trailing slash all name the same engine.
+        BuildTask a = sampleTask();
+        BuildTask b = sampleTask();
+        b.enginePath = QString::fromLatin1("c:\\Program Files\\Epic Games\\UE_5.4\\");
+        QCOMPARE(a.resourceKey(), b.resourceKey());
+    }
+
     void extraArgumentsArePassedThrough()
     {
         const auto cmd = UatCommandBuilder::build(
