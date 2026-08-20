@@ -9,17 +9,28 @@ MainScreenForm {
     // ── Browse dialogs (inchangés) ─────────────────────────────────
     Connections {
         target: browseBtnPluginPath
-        function onClicked() { pluginFileDialog.open() }
+        function onClicked() {
+            // Reprendre le chemin deja saisi : rouvrir sur le dossier de
+            // depart obligeait a refaire toute la navigation a chaque
+            // correction.
+            if (pluginFilePath.text !== "")
+                pluginFileDialog.currentFolder = folderUrlOf(pluginFilePath.text)
+            pluginFileDialog.open()
+        }
     }
     Connections {
         target: browseBtnPluginDistPath
-        function onClicked() { pluginDistFolderDialog.open() }
+        function onClicked() {
+            if (pluginDistPath.text !== "")
+                pluginDistFolderDialog.currentFolder = pathToUrl(pluginDistPath.text)
+            pluginDistFolderDialog.open()
+        }
     }
 
     FileDialog {
         id: pluginFileDialog
         nameFilters: ["Plugin file (*.uplugin)"]
-        onAccepted: pluginFilePath.text = urlToPath(pluginFileDialog.file)
+        onAccepted: pluginFilePath.text = urlToPath(pluginFileDialog.selectedFile)
     }
     FolderDialog {
         id: pluginDistFolderDialog
@@ -180,6 +191,10 @@ MainScreenForm {
         function onClearLogRequested() {
             logModel.clear()   // ← appel direct sur le LogModel C++
         }
+        // Le presse-papier n est pas accessible depuis QML : la copie est
+        // faite cote C++, sur les lignes visibles du filtre courant.
+        function onCopyAllRequested()      { logModel.copyAll() }
+        function onCopyLineRequested(row)  { logModel.copyLine(row) }
     }
 
     // ── New Job ───────────────────────────────────────────────────
@@ -256,8 +271,28 @@ MainScreenForm {
         function onUnrealInstallsChanged() { syncUeVersions() }
     }
 
-    // ── Utilitaire ────────────────────────────────────────────────
+    // ── Utilitaires chemin <-> URL ────────────────────────────────
     function urlToPath(url) {
         return decodeURIComponent(url.toString().replace("file:///", ""))
+    }
+
+    // Les dialogues attendent une URL file://, pas un chemin Windows.
+    // La separation est faite avec split/join plutot qu une expression
+    // reguliere : un antislash y demande un echappement de plus, source
+    // classique d erreur silencieuse.
+    function toForwardSlashes(path) {
+        return path.split("\\").join("/")
+    }
+
+    function pathToUrl(path) {
+        return "file:///" + encodeURI(toForwardSlashes(path)).replace(/#/g, "%23")
+    }
+
+    // Dossier contenant le fichier donne : un FileDialog s ouvre sur un
+    // dossier, pas sur le fichier lui-meme.
+    function folderUrlOf(filePath) {
+        var p = toForwardSlashes(filePath)
+        var cut = p.lastIndexOf("/")
+        return pathToUrl(cut > 0 ? p.substring(0, cut) : p)
     }
 }
