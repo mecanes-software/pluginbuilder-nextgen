@@ -123,19 +123,46 @@ void SystemZipArchiver::compressDirectory(const QString &sourceDir,
     // refuse or append.
     QFile::remove(archivePath);
 
-    // -a  pick the format from the extension (.zip)
-    // -c  create
-    // -f  output file
-    // -C  change into the package directory, then archive "." so entries are
-    //     stored relative -- the layout FAB expects, and the one the legacy
-    //     Python zipper produced.
-    const QStringList args {
-        QStringLiteral("-a"),
-        QStringLiteral("-c"),
+    // The top-level entries are named explicitly rather than passing ".".
+    //
+    // EN: `-C dir .` stores entries as "./", "./Binaries/", "./Plugin.uplugin".
+    //     The archive is perfectly valid -- .NET and bsdtar both read every
+    //     entry -- but Windows Explorer treats the leading "./" as a directory
+    //     named "." and shows the archive as empty. Someone double-clicking
+    //     the zip sees nothing at all, which for a distributable artifact is
+    //     indistinguishable from a broken build.
+    //
+    //     Listing the entries gives "Binaries/", "Plugin.uplugin", the layout
+    //     FAB expects and the one the legacy Python zipper produced through
+    //     os.path.relpath.
+    //
+    // FR: `-C dir .` enregistre les entrees sous "./", "./Binaries/",
+    //     "./Plugin.uplugin". L archive est parfaitement valide -- .NET comme
+    //     bsdtar en lisent toutes les entrees -- mais l Explorateur Windows
+    //     interprete le "./" initial comme un dossier nomme "." et affiche
+    //     l archive comme vide. Qui double-clique sur le zip ne voit rien, ce
+    //     qui, pour un artefact destine a la distribution, ne se distingue pas
+    //     d un build casse.
+    //
+    //     Enumerer les entrees donne "Binaries/", "Plugin.uplugin" : la
+    //     structure attendue par FAB, et celle que produisait le zipper Python
+    //     du legacy via os.path.relpath.
+    const QStringList topLevel =
+        QDir(sourceInfo.absoluteFilePath())
+            .entryList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden);
+
+    if (topLevel.isEmpty()) {
+        failLater(QStringLiteral("Nothing to archive: %1 is empty.").arg(sourceDir));
+        return;
+    }
+
+    QStringList args {
+        QStringLiteral("-a"),                                   // format from the extension
+        QStringLiteral("-c"),                                   // create
         QStringLiteral("-f"), QDir::toNativeSeparators(archivePath),
-        QStringLiteral("-C"), QDir::toNativeSeparators(sourceInfo.absoluteFilePath()),
-        QStringLiteral(".")
+        QStringLiteral("-C"), QDir::toNativeSeparators(sourceInfo.absoluteFilePath())
     };
+    args += topLevel;
 
     m_process->setProgram(tool);
     m_process->setArguments(args);
