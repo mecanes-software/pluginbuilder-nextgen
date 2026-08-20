@@ -122,72 +122,34 @@ MainScreenForm {
         target: actionButtons
 
         function onPrimaryActionRequested() {
-            // Validation UE
-            var vers = [], plats = []
-            for (var a = 0; a < ueVersions.count; a++)
-                if (ueVersions.get(a).versionChecked)
-                    vers.push(ueVersions.get(a).ver)
-            for (var b = 0; b < platforms.count; b++)
-                if (platforms.get(b).platChecked)
-                    plats.push(platforms.get(b).plat)
-
-            if (vers.length === 0) {
-                console.warn("No UE version selected"); return
-            }
-
             if (viewingEditable) {
-                // ── Save changes → buildQueue.updateJob() ────────────
                 var job = buildQueue.model.jobAt(currentJobIndex)
                 if (!job) return
-
-                buildQueue.updateJob(
-                    job.id,
-                    pluginName, pluginVersion,
-                    pluginFilePath.text, pluginDistPath.text,
-                    vers, plats,
-                    buildProfileIndex === 0 ? "Production" : "Debug",
-                    priorityIndex === 0 ? "Normal" : priorityIndex === 1 ? "High" : "Urgent",
-                    optFAB, optZIP, optCleanInter, optCleanBin, optValidation
-                )
+                if (!saveInto(job.id)) return
                 updateDisplayJob(currentJobIndex)
                 currentJobIndex = -1
-
             } else {
-                // ── Add to queue → buildQueue.addJob() ───────────────
-                buildQueue.addJob(
-                    pluginName !== "" ? pluginName : "Untitled",
-                    pluginVersion !== "" ? pluginVersion : "1.0",
-                    pluginFilePath.text, pluginDistPath.text,
-                    vers, plats,
-                    buildProfileIndex === 0 ? "Production" : "Debug",
-                    priorityIndex === 0 ? "Normal" : priorityIndex === 1 ? "High" : "Urgent",
-                    optFAB, optZIP, optCleanInter, optCleanBin, optValidation
-                )
-                // Reset du formulaire
-                pluginFilePath.text = ""
-                pluginDistPath.text = ""
-                pluginName    = ""
-                pluginVersion = ""
+                if (createJob() === "") return
+                // Le formulaire repart a vide : ajouter un job enchaine
+                // naturellement sur la saisie du suivant.
+                resetForm()
             }
         }
 
         function onBuildNowRequested() {
-            // Validation UE
-            var vers2 = []
-            for (var i = 0; i < ueVersions.count; i++)
-                if (ueVersions.get(i).versionChecked)
-                    vers2.push(ueVersions.get(i).ver)
-            if (vers2.length === 0) return
-
-            // Si un job est sélectionné → build de ce job
+            // Un job selectionne se relance tel quel.
             if (viewingJob) {
                 var job = buildQueue.model.jobAt(currentJobIndex)
                 if (job) buildQueue.buildNow(job.id)
-            } else {
-                // Sinon : ajoute et lance immédiatement
-                // (même logique que addJob + buildNow sur le dernier)
-                console.log("Build now (no job selected) — not implemented yet")
+                return
             }
+
+            // Sinon on cree le job depuis le formulaire puis on le lance :
+            // "Build now" ne doit pas obliger a passer par "Add to queue".
+            var id = createJob()
+            if (id === "") return
+            buildQueue.buildNow(id)
+            resetForm()
         }
     }
 
@@ -205,21 +167,89 @@ MainScreenForm {
 
     // ── New Job ───────────────────────────────────────────────────
     onNewJobRequested: {
+        // Meme remise a zero que apres un ajout, plus le dossier de sortie :
+        // "New Job" repart vraiment de rien.
+        resetForm()
+        pluginDistPath.text = ""
+    }
+
+    // ── Lecture du formulaire ─────────────────────────────────────
+
+    function checkedUeVersions() {
+        var out = []
+        for (var i = 0; i < ueVersions.count; i++)
+            if (ueVersions.get(i).versionChecked)
+                out.push(ueVersions.get(i).ver)
+        return out
+    }
+
+    function checkedPlatforms() {
+        var out = []
+        for (var i = 0; i < platforms.count; i++)
+            if (platforms.get(i).platChecked)
+                out.push(platforms.get(i).plat)
+        return out
+    }
+
+    function currentProfile() {
+        return buildProfileIndex === 0 ? "Production" : "Debug"
+    }
+
+    function currentPriority() {
+        return priorityIndex === 0 ? "Normal"
+             : priorityIndex === 1 ? "High" : "Urgent"
+    }
+
+    // Cree un job depuis le formulaire. Retourne son identifiant, ou une
+    // chaine vide si le formulaire n est pas exploitable.
+    function createJob() {
+        var vers = checkedUeVersions()
+        if (vers.length === 0) {
+            console.warn("No UE version selected")
+            return ""
+        }
+        return buildQueue.addJob(
+            pluginName !== "" ? pluginName : "Untitled",
+            pluginVersion !== "" ? pluginVersion : "1.0",
+            pluginFilePath.text, pluginDistPath.text,
+            vers, checkedPlatforms(),
+            currentProfile(), currentPriority(),
+            optFAB, optZIP, optCleanInter, optCleanBin, optValidation)
+    }
+
+    // Applique le formulaire a un job existant.
+    function saveInto(jobId) {
+        var vers = checkedUeVersions()
+        if (vers.length === 0) {
+            console.warn("No UE version selected")
+            return false
+        }
+        buildQueue.updateJob(
+            jobId,
+            pluginName, pluginVersion,
+            pluginFilePath.text, pluginDistPath.text,
+            vers, checkedPlatforms(),
+            currentProfile(), currentPriority(),
+            optFAB, optZIP, optCleanInter, optCleanBin, optValidation)
+        return true
+    }
+
+    // Vide le formulaire pour la saisie suivante. Le dossier de sortie est
+    // conserve : il est le meme pour tous les plugins d une session, le
+    // reperdre a chaque ajout serait une corvee.
+    function resetForm() {
         currentJobIndex     = -1
         pluginFilePath.text = ""
-        pluginDistPath.text = ""
         pluginName    = ""
         pluginVersion = ""
-        // Coche la version la plus recente disponible plutot que 5.3/5.4 en
-        // dur : ces deux-la peuvent tres bien ne pas etre installees.
-        for (var i = 0; i < ueVersions.count; i++)
-            ueVersions.setProperty(i, "versionChecked", i === ueVersions.count - 1)
-        for (var j = 0; j < platforms.count; j++) {
-            var p = platforms.get(j).plat
-            platforms.setProperty(j, "platChecked", p === "Win64" || p === "Linux")
-        }
         buildProfileIndex = 0
         priorityIndex     = 0
+
+        for (var i = 0; i < ueVersions.count; i++)
+            ueVersions.setProperty(i, "versionChecked", i === ueVersions.count - 1)
+        for (var j = 0; j < platforms.count; j++)
+            platforms.setProperty(j, "platChecked",
+                                  platforms.get(j).plat === "Win64")
     }
 
     // ── displayJob* : alimente les stat cards ─────────────────────

@@ -96,7 +96,14 @@ public:
     //  Actions exposees au QML
     // ══════════════════════════════════════════════════════════════
 
-    Q_INVOKABLE void addJob(
+    /*!
+     * rief Cree un job et retourne son identifiant.
+     *
+     * L identifiant est rendu pour que l UI puisse enchainer immediatement
+     * sur buildNow() : "Build now" sans job selectionne doit creer le job
+     * puis le lancer, pas se contenter de l ajouter a la file.
+     */
+    Q_INVOKABLE QString addJob(
         const QString     &name,
         const QString     &version,
         const QString     &pluginPath,

@@ -62,9 +62,19 @@ Item {
 
     // ── États de navigation ────────────────────────────────────────
     readonly property bool viewingJob: jobListView.currentIndex !== -1
+    // Un job en cours de build n est pas modifiable : ses taches portent deja
+    // les anciennes valeurs, les changer ne changerait rien au build en cours
+    // et laisserait la fiche mentir sur ce qui tourne.
+    // Modifiable sauf pendant un build : ses taches portent deja les anciennes
+    // valeurs, les changer ne changerait rien au build en cours et laisserait
+    // la fiche mentir sur ce qui tourne.
+    //
+    // Un job termine ou en echec reste modifiable a dessein : corriger un
+    // chemin ou retirer une plateforme puis relancer est le geste naturel
+    // apres un echec, et l ancienne regle (modifiable seulement si "queued")
+    // l interdisait.
     readonly property bool viewingEditable: viewingJob
-                                            && jobListView.currentItem !== null
-                                            && jobListView.currentItem.jobStatus === "queued"
+                                            && displayJobStatus !== "building"
     readonly property bool viewingReadOnly: viewingJob && !viewingEditable
 
     // ── Validation ─────────────────────────────────────────────────
@@ -975,47 +985,7 @@ Item {
                                                 }
                                             }
 
-                                            // Priority
-                                            RowLayout {
-                                                spacing: 8
-                                                Rectangle {
-                                                    width: 26
-                                                    height: 18
-                                                    radius: 5
-                                                    color: root.displayPriorityColorSoft
-                                                    Behavior on color {
-                                                        ColorAnimation {
-                                                            duration: 150
-                                                        }
-                                                    }
-                                                    Label {
-                                                        anchors.centerIn: parent
-                                                        text: qsTr("PX")
-                                                        font.pixelSize: 9
-                                                        font.bold: true
-                                                        font.family: "Courier New"
-                                                        color: root.displayPriorityColor
-                                                        Behavior on color {
-                                                            ColorAnimation {
-                                                                duration: 150
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                                Label {
-                                                    text: root.displayJobPriority
-                                                          !== "" ? root.displayJobPriority : "—"
-                                                    font.pixelSize: 13
-                                                    font.bold: true
-                                                    font.family: "Courier New"
-                                                    color: jobListView.currentItem ? (jobListView.currentItem.jobPriority === "Urgent" ? root.red : jobListView.currentItem.jobPriority === "High" ? root.amber : root.txt) : root.txt
-                                                    Behavior on color {
-                                                        ColorAnimation {
-                                                            duration: 150
-                                                        }
-                                                    }
-                                                }
-                                            }
+
                                         }
                                     }
 
