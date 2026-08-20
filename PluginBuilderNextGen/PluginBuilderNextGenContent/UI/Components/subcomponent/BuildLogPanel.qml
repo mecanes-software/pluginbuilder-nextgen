@@ -295,12 +295,20 @@ Rectangle {
 
                             // Clic droit sur la ligne : copier celle-ci, ou
                             // tout le journal.
-                            MouseArea {
-                                anchors.fill: parent
+                            //
+                            // TapHandler et non MouseArea : un MouseArea est un
+                            // Item, donc un enfant de RowLayout devient un
+                            // element du layout. Avec anchors.fill il entrait en
+                            // conflit avec le layout, ce qui ecrasait la ligne et
+                            // rendait tout le journal invisible. Un handler n est
+                            // pas un Item, un Menu non plus (c est un Popup) :
+                            // ni l un ni l autre n est mis en page.
+                            TapHandler {
                                 acceptedButtons: Qt.RightButton
-                                onClicked: logLineMenu.popup()
+                                onTapped: logLineMenu.popup()
+                            }
 
-                                Menu {
+                            Menu {
                                     id: logLineMenu
 
                                     background: Rectangle {
@@ -347,7 +355,6 @@ Rectangle {
                                         }
                                     }
                                 }
-                            }
 
                             // Timestamp
                             Label {
