@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 #include "core/config/PlatformSupport.h"
 
+#include <QDir>
 #include <QTest>
 
 using namespace pb;
@@ -110,6 +111,37 @@ private slots:
         QVERIFY(text.contains(QLatin1String("Mac")));
         QVERIFY(text.contains(QLatin1String("IOS")));
 #endif
+    }
+
+    void aDanglingNdkRootIsNamedInTheReason()
+    {
+        // The most common Android breakage by far: NDKROOT still points at an
+        // NDK that has been upgraded away. The variable is set and the SDK
+        // directory is there, so a looser check passes while UBT reports
+        // "Android - buildable: False" with no hint as to why.
+        const QByteArray previous = qgetenv("NDKROOT");
+        qputenv("NDKROOT", QByteArrayLiteral("C:/definitely/not/an/ndk"));
+
+        const QString reason = PlatformSupport::unavailableReason(
+            QStringLiteral("Android"));
+        QVERIFY(!reason.isEmpty());
+        QVERIFY(reason.contains(QLatin1String("NDKROOT")));
+        // The offending path is quoted so the fix is obvious.
+        QVERIFY(reason.contains(QLatin1String("not/an/ndk")));
+
+        if (previous.isEmpty()) qunsetenv("NDKROOT");
+        else                    qputenv("NDKROOT", previous);
+    }
+
+    void anExistingNdkRootIsLeftToUat()
+    {
+        const QByteArray previous = qgetenv("NDKROOT");
+        qputenv("NDKROOT", QDir::currentPath().toUtf8());
+
+        QVERIFY(PlatformSupport::isAvailable(QStringLiteral("Android")));
+
+        if (previous.isEmpty()) qunsetenv("NDKROOT");
+        else                    qputenv("NDKROOT", previous);
     }
 
     void whitespaceAroundNamesIsIgnored()
