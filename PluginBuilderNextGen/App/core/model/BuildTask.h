@@ -71,6 +71,33 @@ struct BuildTask
 
     //! True when the task carries enough information to be executed at all.
     bool isValid() const;
+
+    /*!
+     * rief Identifies the resource this task needs exclusive access to.
+     *
+     * EN: AutomationTool guards itself with a named mutex derived from the
+     *     path of its own AutomationTool.dll -- see ProcessSingleton.cs in the
+     *     engine sources. Two UAT runs from the *same* engine installation
+     *     therefore collide, and the second one dies immediately with
+     *     "A conflicting instance of AutomationTool is already running".
+     *
+     *     The mutex is per installation, not global, so builds on different
+     *     engine versions genuinely run side by side. The scheduler uses this
+     *     key to never start two tasks that would fight over the same engine.
+     *
+     * FR: AutomationTool se protege par un mutex nomme derive du chemin de son
+     *     propre AutomationTool.dll -- voir ProcessSingleton.cs dans les
+     *     sources de l engine. Deux executions d UAT depuis la *meme*
+     *     installation entrent donc en collision, et la seconde meurt
+     *     immediatement sur "A conflicting instance of AutomationTool is
+     *     already running".
+     *
+     *     Le mutex est par installation, pas global : des builds sur des
+     *     versions d engine differentes tournent donc reellement cote a cote.
+     *     Le scheduler se sert de cette cle pour ne jamais demarrer deux
+     *     taches qui se disputeraient le meme engine.
+     */
+    QString resourceKey() const;
 };
 
 } // namespace pb

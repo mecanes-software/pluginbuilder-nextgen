@@ -76,6 +76,12 @@ UatCommandBuilder::Command UatCommandBuilder::build(const BuildTask &task,
     cmd.arguments << QStringLiteral("-VS2022")
                   << QStringLiteral("-Progress");
 
+    // The scheduler already keeps two of our own tasks off the same engine,
+    // but a UAT started outside this application -- from the editor, or a
+    // script -- would still hold the mutex. Waiting for it beats dying on
+    // "A conflicting instance of AutomationTool is already running".
+    cmd.arguments << QStringLiteral("-WaitForUATMutex");
+
     cmd.arguments << extraArguments;
 
     return cmd;

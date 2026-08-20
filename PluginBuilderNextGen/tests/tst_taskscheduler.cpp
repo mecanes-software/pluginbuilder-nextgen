@@ -52,6 +52,12 @@ private:
         return QStringLiteral("job") + QString::number(i);
     }
 
+    //! A distinct engine version per index, so tasks do not contend.
+    static QString engineVersion(int i)
+    {
+        return QStringLiteral("5.") + QString::number(i);
+    }
+
     //! Tracks the peak number of simultaneously running tasks.
     struct ConcurrencyWatcher {
         int current { 0 };
@@ -89,8 +95,10 @@ private slots:
 
         QSignalSpy finished(&scheduler, &TaskScheduler::taskFinished);
 
+        // Distinct engine versions: parallelism is only available across
+        // installations, since UAT serialises runs within one.
         for (int i = 0; i < 6; ++i)
-            scheduler.enqueue(makeTask(jobName(i), QStringLiteral("5.4")));
+            scheduler.enqueue(makeTask(jobName(i), engineVersion(i)));
 
         QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 6, 5000);
         QCOMPARE(watcher.peak, 2);
@@ -98,8 +106,14 @@ private slots:
 
     void twoPluginsBuildSideBySideThenTheNextTakesTheFreedSlot()
     {
-        // The real-world scenario: EOS_5.4 and ASA_5.4 run together; when one
-        // finishes, EOS_5.5 starts in the slot it freed.
+        // The real-world scenario, corrected against how UAT actually behaves:
+        // EOS on 5.4 and ASA on 5.5 run together, and when one finishes the
+        // queued task takes the slot it freed.
+        //
+        // The pairing deliberately spans two engine versions. Running EOS and
+        // ASA on the *same* version cannot overlap: AutomationTool holds a
+        // mutex per installation, so the second run would die immediately.
+        // neverRunsTwoTasksOnTheSameEngine covers that case.
         FakeTaskRunnerFactory factory({ 20, TaskStatus::Succeeded, 0 });
         TaskScheduler scheduler(&factory);
         scheduler.setMaxParallel(2);
@@ -111,8 +125,8 @@ private slots:
         QSignalSpy finished(&scheduler, &TaskScheduler::taskFinished);
 
         scheduler.enqueue(makeTask(QStringLiteral("EOS"), QStringLiteral("5.4")));
-        scheduler.enqueue(makeTask(QStringLiteral("ASA"), QStringLiteral("5.4")));
-        scheduler.enqueue(makeTask(QStringLiteral("EOS"), QStringLiteral("5.5")));
+        scheduler.enqueue(makeTask(QStringLiteral("ASA"), QStringLiteral("5.5")));
+        scheduler.enqueue(makeTask(QStringLiteral("EOS"), QStringLiteral("5.6")));
 
         // Only the first two may start immediately.
         QCOMPARE(startOrder.size(), 2);
@@ -123,8 +137,8 @@ private slots:
 
         QStringList expected;
         expected << QStringLiteral("EOS-5.4")
-                 << QStringLiteral("ASA-5.4")
-                 << QStringLiteral("EOS-5.5");
+                 << QStringLiteral("ASA-5.5")
+                 << QStringLiteral("EOS-5.6");
         QCOMPARE(startOrder, expected);
     }
 
@@ -135,7 +149,7 @@ private slots:
         scheduler.setMaxParallel(1);
 
         for (int i = 0; i < 4; ++i)
-            scheduler.enqueue(makeTask(jobName(i), QStringLiteral("5.4")));
+            scheduler.enqueue(makeTask(jobName(i), engineVersion(i)));
 
         QCOMPARE(scheduler.activeCount(), 1);
         scheduler.setMaxParallel(3);
@@ -149,7 +163,7 @@ private slots:
         scheduler.setMaxParallel(3);
 
         for (int i = 0; i < 3; ++i)
-            scheduler.enqueue(makeTask(jobName(i), QStringLiteral("5.4")));
+            scheduler.enqueue(makeTask(jobName(i), engineVersion(i)));
         QCOMPARE(scheduler.activeCount(), 3);
 
         scheduler.setMaxParallel(1);
@@ -239,8 +253,9 @@ private slots:
                 });
         QSignalSpy finished(&scheduler, &TaskScheduler::taskFinished);
 
+        // Different engines so both really are running when one is cancelled.
         scheduler.enqueue(makeTask(QStringLiteral("EOS"), QStringLiteral("5.4")));
-        scheduler.enqueue(makeTask(QStringLiteral("ASA"), QStringLiteral("5.4")));
+        scheduler.enqueue(makeTask(QStringLiteral("ASA"), QStringLiteral("5.5")));
         QCOMPARE(scheduler.activeCount(), 2);
 
         scheduler.cancelJob(QStringLiteral("EOS"));
@@ -248,7 +263,7 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 2, 5000);
         QCOMPARE(outcomes.value(QStringLiteral("EOS-5.4")), TaskStatus::Cancelled);
         // The untouched job still completes normally.
-        QCOMPARE(outcomes.value(QStringLiteral("ASA-5.4")), TaskStatus::Succeeded);
+        QCOMPARE(outcomes.value(QStringLiteral("ASA-5.5")), TaskStatus::Succeeded);
     }
 
     void cancellingAJobDropsItsPendingTasksOnly()
@@ -390,6 +405,127 @@ private slots:
                  TaskStatus::Failed);
         QCOMPARE(finished.at(1).first().value<ITaskRunner::Result>().status,
                  TaskStatus::Succeeded);
+    }
+
+
+    // -- Engine exclusivity -------------------------------------------------
+    //
+    // AutomationTool guards itself with a mutex keyed on its own
+    // AutomationTool.dll path, so two UAT runs from the same engine
+    // installation collide and the second dies instantly. These cases pin the
+    // scheduling rule that avoids it. A real build failed on exactly this
+    // before the rule existed.
+
+    void neverRunsTwoTasksOnTheSameEngine()
+    {
+        FakeTaskRunnerFactory factory({ 40, TaskStatus::Succeeded, 0 });
+        TaskScheduler scheduler(&factory);
+        scheduler.setMaxParallel(4);
+
+        int concurrentOn54 = 0;
+        int peakOn54 = 0;
+        connect(&scheduler, &TaskScheduler::taskStarted, this,
+                [&](const BuildTask &t) {
+                    if (t.ueVersion == QLatin1String("5.4")) {
+                        ++concurrentOn54;
+                        peakOn54 = qMax(peakOn54, concurrentOn54);
+                    }
+                });
+        connect(&scheduler, &TaskScheduler::taskFinished, this,
+                [&](const ITaskRunner::Result &r) {
+                    if (r.taskId.endsWith(QLatin1String("-5.4")))
+                        --concurrentOn54;
+                });
+
+        QSignalSpy finished(&scheduler, &TaskScheduler::taskFinished);
+
+        // Four different plugins, all targeting UE 5.4.
+        scheduler.enqueue(makeTask(QStringLiteral("EOS"),  QStringLiteral("5.4")));
+        scheduler.enqueue(makeTask(QStringLiteral("ASA"),  QStringLiteral("5.4")));
+        scheduler.enqueue(makeTask(QStringLiteral("Stats"), QStringLiteral("5.4")));
+        scheduler.enqueue(makeTask(QStringLiteral("Board"), QStringLiteral("5.4")));
+
+        // Even with four slots free, only one may hold UE 5.4.
+        QCOMPARE(scheduler.activeCount(), 1);
+
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 4, 10000);
+        QCOMPARE(peakOn54, 1);
+    }
+
+    void differentEnginesStillRunInParallel()
+    {
+        // The mutex is per installation, not global, so this is where real
+        // parallelism lives.
+        FakeTaskRunnerFactory factory({ 40, TaskStatus::Succeeded, 0 });
+        TaskScheduler scheduler(&factory);
+        scheduler.setMaxParallel(3);
+
+        scheduler.enqueue(makeTask(QStringLiteral("EOS"), QStringLiteral("5.4")));
+        scheduler.enqueue(makeTask(QStringLiteral("EOS"), QStringLiteral("5.5")));
+        scheduler.enqueue(makeTask(QStringLiteral("EOS"), QStringLiteral("5.6")));
+
+        QCOMPARE(scheduler.activeCount(), 3);
+    }
+
+    void aBusyEngineDoesNotStallTheQueueBehindIt()
+    {
+        // A blocked task must be stepped over, not block everything after it.
+        FakeTaskRunnerFactory factory({ 60, TaskStatus::Succeeded, 0 });
+        TaskScheduler scheduler(&factory);
+        scheduler.setMaxParallel(2);
+
+        QStringList startOrder;
+        connect(&scheduler, &TaskScheduler::taskStarted, this,
+                [&startOrder](const BuildTask &t) { startOrder << t.taskId; });
+
+        scheduler.enqueue(makeTask(QStringLiteral("EOS"), QStringLiteral("5.4")));
+        scheduler.enqueue(makeTask(QStringLiteral("ASA"), QStringLiteral("5.4")));
+        scheduler.enqueue(makeTask(QStringLiteral("ASA"), QStringLiteral("5.5")));
+
+        // ASA 5.4 is blocked by EOS 5.4, so ASA 5.5 takes the second slot.
+        QCOMPARE(scheduler.activeCount(), 2);
+        QStringList expected;
+        expected << QStringLiteral("EOS-5.4") << QStringLiteral("ASA-5.5");
+        QCOMPARE(startOrder, expected);
+    }
+
+    void theEngineIsReleasedWhenItsTaskFinishes()
+    {
+        FakeTaskRunnerFactory factory({ 20, TaskStatus::Succeeded, 0 });
+        TaskScheduler scheduler(&factory);
+        scheduler.setMaxParallel(2);
+
+        QStringList startOrder;
+        connect(&scheduler, &TaskScheduler::taskStarted, this,
+                [&startOrder](const BuildTask &t) { startOrder << t.taskId; });
+        QSignalSpy finished(&scheduler, &TaskScheduler::taskFinished);
+
+        scheduler.enqueue(makeTask(QStringLiteral("EOS"), QStringLiteral("5.4")));
+        scheduler.enqueue(makeTask(QStringLiteral("ASA"), QStringLiteral("5.4")));
+
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 2, 10000);
+        // The second one ran once the first released UE 5.4.
+        QStringList expected;
+        expected << QStringLiteral("EOS-5.4") << QStringLiteral("ASA-5.4");
+        QCOMPARE(startOrder, expected);
+    }
+
+    void cancellingAJobReleasesItsEngine()
+    {
+        FakeTaskRunnerFactory factory({ 200, TaskStatus::Succeeded, 0 });
+        TaskScheduler scheduler(&factory);
+        scheduler.setMaxParallel(2);
+
+        QStringList startOrder;
+        connect(&scheduler, &TaskScheduler::taskStarted, this,
+                [&startOrder](const BuildTask &t) { startOrder << t.taskId; });
+
+        scheduler.enqueue(makeTask(QStringLiteral("EOS"), QStringLiteral("5.4")));
+        scheduler.enqueue(makeTask(QStringLiteral("ASA"), QStringLiteral("5.4")));
+        QCOMPARE(scheduler.activeCount(), 1);
+
+        scheduler.cancelJob(QStringLiteral("EOS"));
+        QTRY_VERIFY_WITH_TIMEOUT(startOrder.contains(QStringLiteral("ASA-5.4")), 5000);
     }
 
     void taskCountForJobCountsPendingAndRunning()
