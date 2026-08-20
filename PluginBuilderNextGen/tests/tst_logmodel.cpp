@@ -288,6 +288,19 @@ private slots:
         QCOMPARE(model.rowCount(), 0);
     }
 
+    void appendingAfterAClearIsVisibleAgain()
+    {
+        LogModel model;
+        model.appendLine(QStringLiteral("job1"), QStringLiteral("INFO"),
+                         QStringLiteral("before"));
+        model.clear();
+        model.appendLine(QStringLiteral("job1"), QStringLiteral("INFO"),
+                         QStringLiteral("after"));
+
+        QCOMPARE(model.rowCount(), 1);
+        QCOMPARE(model.lineText(0).contains(QLatin1String("after")), true);
+    }
+
     void clearForJobRemovesOnlyThatJob()
     {
         LogModel model;

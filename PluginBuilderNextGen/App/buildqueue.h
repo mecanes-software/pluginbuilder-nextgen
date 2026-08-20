@@ -157,6 +157,18 @@ public:
      */
     Q_INVOKABLE bool isJobEditable(const QString &id) const;
 
+    /*!
+     * rief Ce qui empeche de lancer un build, une phrase par probleme.
+     *
+     * Retourne une liste vide quand tout est en place. Verifier depuis le
+     * formulaire plutot qu apres creation du job permet de tout dire d un
+     * coup, au lieu de laisser l utilisateur decouvrir les manques un par un.
+     */
+    Q_INVOKABLE QStringList validationProblems(const QString     &pluginPath,
+                                               const QString     &distPath,
+                                               const QStringList &ueVersions,
+                                               const QStringList &platforms) const;
+
     //! Reveal a finished job's package or archive in the file manager.
     Q_INVOKABLE void openJobOutput(const QString &id) const;
 

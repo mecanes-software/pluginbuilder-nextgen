@@ -7,6 +7,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QProcess>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -125,6 +126,50 @@ private slots:
         QVERIFY(f.open(QIODevice::ReadOnly));
         const QByteArray magic = f.read(4);
         QCOMPARE(magic.left(2), QByteArray("PK"));
+    }
+
+    void entriesAreNotPrefixedWithDotSlash()
+    {
+        // A "./" prefix makes Windows Explorer show the archive as empty: it
+        // reads the leading "./" as a directory named ".". The archive stays
+        // valid -- .NET and bsdtar list every entry -- so the failure is
+        // invisible until someone double-clicks the zip and sees nothing.
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+
+        const QString pkg = makePackageTree(tmp.path(), QStringLiteral("Pkg"));
+        const QString zip = tmp.path() + QStringLiteral("/Pkg.zip");
+
+        SystemZipArchiver archiver;
+        if (!archiver.isSupported())
+            QSKIP("No system ZIP backend on this machine.");
+
+        QSignalSpy done(&archiver, &IArchiver::finished);
+        archiver.compressDirectory(pkg, zip);
+        QTRY_COMPARE_WITH_TIMEOUT(done.count(), 1, 30000);
+        QVERIFY2(done.first().at(0).toBool(),
+                 qPrintable(done.first().at(2).toString()));
+
+        // Read the archive back and inspect the entry names.
+        QProcess lister;
+        lister.setProgram(SystemZipArchiver::systemArchiverPath());
+        lister.setArguments({QStringLiteral("-tf"), QDir::toNativeSeparators(zip)});
+        lister.start();
+        QVERIFY(lister.waitForFinished(20000));
+
+        const QStringList entries =
+            QString::fromLocal8Bit(lister.readAllStandardOutput())
+                .split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+
+        QVERIFY(!entries.isEmpty());
+        for (const QString &entry : entries) {
+            QVERIFY2(!entry.trimmed().startsWith(QLatin1String("./")),
+                     qPrintable(QStringLiteral("entry keeps a ./ prefix: %1").arg(entry)));
+        }
+
+        // The real top-level names are there.
+        QVERIFY(entries.filter(QStringLiteral("Test.uplugin")).size() > 0);
+        QVERIFY(entries.filter(QStringLiteral("Source/")).size() > 0);
     }
 
     void archivingAMissingFolderFailsCleanly()

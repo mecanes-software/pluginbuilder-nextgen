@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Layouts
 // Qt.labs.platform is namespaced on purpose: it and QtQuick.Dialogs both
 // define FileDialog, and importing both unqualified made the type in use
 // depend on import order. The platform dialogs are the native Windows ones,
@@ -178,11 +179,13 @@ MainScreenForm {
     // reellement se passer, et restent decochables : un plugin qui doit
     // embarquer ses binaires se traite en decochant "Delete Binaries folder".
     onOptFABChanged: {
-        if (optFAB) {
-            optZIP        = true
-            optCleanInter = true
-            optCleanBin   = true
-        }
+        // Le preset est un raccourci, il doit fonctionner dans les deux sens :
+        // le cocher coche ce qu il implique, le decocher les rend. Ne faire que
+        // la moitie laissait les cases cochees sans qu on sache si c etait un
+        // choix explicite ou le reliquat du preset.
+        optZIP        = optFAB
+        optCleanInter = optFAB
+        optCleanBin   = optFAB
     }
 
     // ── Lecture du formulaire ─────────────────────────────────────
@@ -214,12 +217,35 @@ MainScreenForm {
 
     // Cree un job depuis le formulaire. Retourne son identifiant, ou une
     // chaine vide si le formulaire n est pas exploitable.
+    // Ce qui manque pour lancer un build, vide quand tout est pret.
+    //
+    // La validation vit en C++ : elle lit le .uplugin, verifie qu un engine est
+    // configure pour chaque version cochee et rejette les plateformes que la
+    // machine ne sait pas construire. Le QML se contente de l afficher.
+    function buildProblems() {
+        return buildQueue.validationProblems(
+            pluginFilePath.text, pluginDistPath.text,
+            checkedUeVersions(), checkedPlatforms())
+    }
+
+    // Vrai quand le formulaire est complet ; sinon montre ce qui manque.
+    //
+    // Se contenter d un console.warn revenait, vu de l utilisateur, a un bouton
+    // qui ne fait rien -- et il decouvrait les manques un par un. Tout est donc
+    // dit d un coup, dans une liste.
+    function ensureBuildable() {
+        var problems = buildProblems()
+        if (problems.length === 0)
+            return true
+        validationDialog.problems = problems
+        validationDialog.open()
+        return false
+    }
+
     function createJob() {
-        var vers = checkedUeVersions()
-        if (vers.length === 0) {
-            console.warn("No UE version selected")
+        if (!ensureBuildable())
             return ""
-        }
+        var vers = checkedUeVersions()
         return buildQueue.addJob(
             pluginName !== "" ? pluginName : "Untitled",
             pluginVersion !== "" ? pluginVersion : "1.0",
@@ -231,11 +257,9 @@ MainScreenForm {
 
     // Applique le formulaire a un job existant.
     function saveInto(jobId) {
-        var vers = checkedUeVersions()
-        if (vers.length === 0) {
-            console.warn("No UE version selected")
+        if (!ensureBuildable())
             return false
-        }
+        var vers = checkedUeVersions()
         buildQueue.updateJob(
             jobId,
             pluginName, pluginVersion,
@@ -348,4 +372,105 @@ MainScreenForm {
         var cut = p.lastIndexOf("/")
         return pathToUrl(cut > 0 ? p.substring(0, cut) : p)
     }
+
+    // ── Ce qui manque pour construire ──────────────────────────────
+    Dialog {
+        id: validationDialog
+
+        //! Une phrase par probleme, telle que rendue par le C++.
+        property var problems: []
+
+        // Le style Material pose un voile clair par defaut, qui delavait la
+        // fenetre entiere derriere le dialogue.
+        Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.62) }
+
+        width: 480
+        // La hauteur suit le contenu : le nombre de problemes varie, et une
+        // hauteur fixe couperait la liste ou laisserait un grand vide.
+        height: implicitHeight
+        x: Math.round((parent.width  - width)  / 2)
+        y: Math.round((parent.height - height) / 2)
+        modal: true
+
+        leftPadding: 20
+        rightPadding: 20
+        bottomPadding: 8
+
+        background: Rectangle {
+            radius: 16
+            color: panel
+            border.color: line
+            border.width: 1
+        }
+
+        header: Rectangle {
+            implicitHeight: 56
+            color: "transparent"
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: parent.left
+                anchors.leftMargin: 20
+                text: qsTr("Cannot start this build")
+                color: txt
+                font.pixelSize: 16
+                font.bold: true
+            }
+        }
+
+        // Des layouts, pas des Column/Row : un enfant qui prend
+        // `width: parent.width` dans une Column est circulaire -- la Column se
+        // dimensionne sur ses enfants pendant que ses enfants se dimensionnent
+        // sur elle. La largeur implicite tombait a zero, le Dialog ne savait
+        // plus quelle hauteur donner a son contenu, et les puces debordaient du
+        // fond avec le bouton par-dessus.
+        contentItem: ColumnLayout {
+            spacing: 12
+
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Fix the following before building:")
+                color: txtSoft
+                font.pixelSize: 13
+                wrapMode: Text.WordWrap
+            }
+
+            Repeater {
+                model: validationDialog.problems
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 10
+
+                    Rectangle {
+                        Layout.alignment: Qt.AlignTop
+                        Layout.topMargin: 6
+                        implicitWidth: 6
+                        implicitHeight: 6
+                        radius: 3
+                        color: amber
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: modelData
+                        color: txt
+                        font.pixelSize: 13
+                        wrapMode: Text.WordWrap
+                    }
+                }
+            }
+        }
+
+        footer: Rectangle {
+            implicitHeight: 60
+            color: "transparent"
+            Button {
+                anchors.right: parent.right
+                anchors.rightMargin: 20
+                anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("Got it")
+                onClicked: validationDialog.close()
+            }
+        }
+    }
+
 }

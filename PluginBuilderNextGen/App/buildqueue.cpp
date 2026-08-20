@@ -4,7 +4,9 @@
 #include "jobstorage.h"
 #include "settingsmanager.h"
 
+#include "core/config/PlatformSupport.h"
 #include "core/config/UnrealInstallRegistry.h"
+#include "core/post/PostBuildPipeline.h"
 #include "core/model/BuildTypes.h"
 
 #include <QDesktopServices>
@@ -209,6 +211,49 @@ bool BuildQueue::isJobEditable(const QString &id) const
     if (!job)
         return false;
     return job->status() != QLatin1String("building");
+}
+
+QStringList BuildQueue::validationProblems(const QString &pluginPath,
+                                           const QString &distPath,
+                                           const QStringList &ueVersions,
+                                           const QStringList &platforms) const
+{
+    QStringList problems;
+
+    // Le .uplugin : presence, format, lisibilite.
+    QString reason;
+    if (!pb::PostBuildPipeline::validatePluginDescriptor(pluginPath, &reason))
+        problems << reason;
+
+    const QString output = distPath.isEmpty() && m_settings
+                               ? m_settings->defaultDistPath()
+                               : distPath;
+    if (output.isEmpty())
+        problems << tr("Choose an output folder for the packaged builds.");
+
+    if (ueVersions.isEmpty()) {
+        problems << tr("Select at least one Unreal Engine version.");
+    } else {
+        // Une version cochee mais sans engine configure ne produirait rien.
+        QStringList missing;
+        for (const QString &version : ueVersions) {
+            if (!m_settings || m_settings->enginePathForVersion(version).isEmpty())
+                missing << version;
+        }
+        if (!missing.isEmpty()) {
+            problems << tr("No engine configured for UE %1. Add it in Settings.")
+                            .arg(missing.join(QStringLiteral(", ")));
+        }
+    }
+
+    if (platforms.isEmpty()) {
+        problems << tr("Select at least one target platform.");
+    } else if (const QString blocked = pb::PlatformSupport::describeUnavailable(platforms);
+               !blocked.isEmpty()) {
+        problems << blocked;
+    }
+
+    return problems;
 }
 
 // ── Planning ──────────────────────────────────────────────────────────────
