@@ -7,6 +7,7 @@
 #include <QHash>
 #include <QList>
 #include <QObject>
+#include <QSet>
 
 namespace pb {
 
@@ -20,13 +21,23 @@ namespace pb {
  *     there is no shared mutable state between two in-flight tasks, and no
  *     lock to forget.
  *
- *     Scheduling model, matching how plugins are actually shipped: two
- *     different plugins build side by side (EOS_5.4 and ASA_5.4), and as soon
- *     as one slot frees up the next pending task takes it (EOS_5.5). Tasks
- *     are dequeued by descending priority using a *stable* sort, so equal
- *     priorities keep their insertion order. Priority never preempts a task
- *     that has already started -- killing a running UAT to start a more
- *     urgent one would waste the work already done.
+ *     Scheduling model: a slot holds a **plugin**, not a task. Think of it as
+ *     N workers; each takes one plugin, builds its engine versions one after
+ *     another, and only once finished picks up the next plugin waiting. With
+ *     two slots, plugin A and plugin B advance side by side while plugin C
+ *     waits for whichever finishes first.
+ *
+ *     A slot used to hold a single (plugin x version) task, which let one
+ *     plugin occupy every slot and start five of its versions within seconds
+ *     of each other. Besides not being what anyone means by "build two
+ *     plugins at once", it maximised the chance of the UnrealBuildTool
+ *     contention described on ITaskRunner::Result::retryable.
+ *
+ *     Tasks are dequeued by descending priority using a *stable* sort, so
+ *     equal priorities keep their insertion order -- which is what makes a
+ *     plugin's versions run in the order they were queued. Priority never
+ *     preempts a task that has already started: killing a running UAT to
+ *     start a more urgent one would waste the work already done.
  *
  *     Cancelling one job never disturbs the others: its pending tasks are
  *     dropped from the queue and its running tasks are asked to stop, while
@@ -39,14 +50,26 @@ namespace pb {
  *     l'orchestration pourrait connaitre -- aucun etat mutable partage entre
  *     deux taches en vol, et aucun verrou a oublier.
  *
- *     Modele d'ordonnancement, calque sur la facon dont les plugins sont
- *     reellement publies : deux plugins differents se construisent cote a
- *     cote (EOS_5.4 et ASA_5.4), et des qu'un emplacement se libere la tache
- *     suivante le prend (EOS_5.5). Les taches sont depilees par priorite
- *     decroissante via un tri *stable*, donc a priorite egale l'ordre
- *     d'insertion est conserve. La priorite ne preempte jamais une tache
- *     deja demarree -- tuer un UAT en cours pour en lancer un plus urgent
- *     gacherait le travail deja effectue.
+ *     Modele d'ordonnancement : un emplacement tient un **plugin**, pas une
+ *     tache. Vu autrement, N agents : chacun prend un plugin, en construit les
+ *     versions d'engine l'une apres l'autre, et ne prend le plugin suivant
+ *     qu'une fois le sien termine. Avec deux emplacements, le plugin A et le
+ *     plugin B avancent cote a cote pendant que le plugin C attend celui des
+ *     deux qui finira le premier.
+ *
+ *     Un emplacement tenait auparavant une seule tache (plugin x version), ce
+ *     qui permettait a un meme plugin d'occuper tous les emplacements et de
+ *     lancer cinq de ses versions a quelques secondes d'intervalle. Outre que
+ *     ce n'est pas ce qu'on entend par "construire deux plugins a la fois",
+ *     cela maximisait le risque de contention UnrealBuildTool decrite sur
+ *     ITaskRunner::Result::retryable.
+ *
+ *     Les taches sont depilees par priorite decroissante via un tri *stable*,
+ *     donc a priorite egale l'ordre d'insertion est conserve -- c'est ce qui
+ *     fait que les versions d'un plugin s'enchainent dans l'ordre ou elles ont
+ *     ete mises en file. La priorite ne preempte jamais une tache deja
+ *     demarree : tuer un UAT en cours pour en lancer un plus urgent gacherait
+ *     le travail deja effectue.
  *
  *     Annuler un job ne perturbe jamais les autres : ses taches en attente
  *     sont retirees de la file et ses taches actives recoivent une demande
@@ -66,14 +89,35 @@ public:
     // ── Configuration ─────────────────────────────────────────────────────
 
     /*!
-     * \brief Maximum number of tasks executing at the same time.
+     * \brief Maximum number of *plugins* building at the same time.
      *
-     * Clamped to [1, 8]. Raising it takes effect immediately; lowering it
-     * never kills a running task, it only stops new ones from starting until
-     * the count drops back under the limit.
+     * One task runs per plugin, so this is also the maximum number of running
+     * tasks. Clamped to [1, 8]. Raising it takes effect immediately; lowering
+     * it never kills a running task, it only stops new ones from starting
+     * until the count drops back under the limit.
      */
     void setMaxParallel(int n);
     int  maxParallel() const { return m_maxParallel; }
+
+    /*!
+     * \brief How many times a task may run before a failure is reported.
+     *
+     * Only failures flagged ITaskRunner::Result::retryable are replayed: a
+     * build that lost a race over UnrealBuildTool's shared rules directory,
+     * never a build that actually failed to compile. Clamped to [1, 5]; 1
+     * disables retrying.
+     */
+    void setMaxAttempts(int n);
+    int  maxAttempts() const { return m_maxAttempts; }
+
+    /*!
+     * \brief How long to wait before replaying a task, in milliseconds.
+     *
+     * Restarting immediately would re-enter the same window the task just
+     * lost. Zero replays synchronously, which is what the tests use.
+     */
+    void setRetryDelayMs(int ms);
+    int  retryDelayMs() const { return m_retryDelayMs; }
 
     /*!
      * \brief Stop starting new tasks without touching the running ones.
@@ -137,19 +181,40 @@ private:
     void sortPending();
 
     /*!
-     * rief Index of the highest-priority pending task that can start now.
+     * \brief Index of the highest-priority pending task that can start now.
      *
-     * A task can start only when no running task holds its resource key --
-     * the engine installation, which AutomationTool guards with a mutex. A
-     * blocked task is skipped rather than blocking the queue behind it, so a
-     * job on another engine version starts immediately instead of waiting.
+     * A task can start only when its plugin has nothing running: one version
+     * at a time per plugin. A blocked task is skipped rather than stalling
+     * the queue behind it, so the next plugin starts immediately instead of
+     * waiting for this one to finish all its versions.
      *
-     * eturn -1 when every pending task is blocked.
+     * \return -1 when every pending task belongs to a plugin already busy.
      */
     int indexOfNextRunnable() const;
 
-    //! Resource keys held by the tasks currently running.
-    QHash<QString, int> m_activeKeys;
+    //! Jobs with a task running right now -- one slot each.
+    QSet<QString> m_activeJobs;
+
+    //! taskId -> how many times it has been run, for retry accounting.
+    QHash<QString, int> m_attempts;
+
+    /*!
+     * rief Tasks waiting on a retry timer, keyed by task id.
+     *
+     * The whole task is kept, not just its id: taskId is a UUID that says
+     * nothing about which plugin it belongs to, and cancelling a job has to
+     * find its tasks here before a timer puts them back in the queue.
+     */
+    QHash<QString, BuildTask> m_retryPending;
+
+    /*!
+     * \brief Put \a task back in the queue after a lost race, if it has
+     *        tries left.
+     *
+     * \return true when the task was replayed, meaning it is not finished
+     *         and no result should be published for it yet.
+     */
+    bool scheduleRetry(const BuildTask &task, const ITaskRunner::Result &result);
 
     //! Emit a synthetic Cancelled result for a task removed before starting.
     void emitCancelledForPending(const BuildTask &task);
@@ -159,9 +224,11 @@ private:
     QList<BuildTask>              m_pending;   //!< Priority-ordered wait queue.
     QHash<QString, ITaskRunner*>  m_active;    //!< taskId -> live runner.
 
-    int  m_maxParallel { 2 };
-    bool m_paused      { false };
-    bool m_pumping     { false };   //!< Re-entrancy guard for pump().
+    int  m_maxParallel  { 2 };
+    int  m_maxAttempts  { 2 };
+    int  m_retryDelayMs { 0 };
+    bool m_paused       { false };
+    bool m_pumping      { false };   //!< Re-entrancy guard for pump().
 };
 
 } // namespace pb

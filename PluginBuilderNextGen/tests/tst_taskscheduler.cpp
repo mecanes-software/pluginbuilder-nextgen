@@ -95,8 +95,7 @@ private slots:
 
         QSignalSpy finished(&scheduler, &TaskScheduler::taskFinished);
 
-        // Distinct engine versions: parallelism is only available across
-        // installations, since UAT serialises runs within one.
+        // Six different plugins, so six slots are wanted and only two given.
         for (int i = 0; i < 6; ++i)
             scheduler.enqueue(makeTask(jobName(i), engineVersion(i)));
 
@@ -106,14 +105,9 @@ private slots:
 
     void twoPluginsBuildSideBySideThenTheNextTakesTheFreedSlot()
     {
-        // The real-world scenario, corrected against how UAT actually behaves:
-        // EOS on 5.4 and ASA on 5.5 run together, and when one finishes the
-        // queued task takes the slot it freed.
-        //
-        // The pairing deliberately spans two engine versions. Running EOS and
-        // ASA on the *same* version cannot overlap: AutomationTool holds a
-        // mutex per installation, so the second run would die immediately.
-        // neverRunsTwoTasksOnTheSameEngine covers that case.
+        // The scenario the whole queue exists for: two plugins advance side by
+        // side, and when one finishes, the next queued task takes the slot it
+        // freed -- here EOS's own 5.6, since EOS is the plugin that freed it.
         FakeTaskRunnerFactory factory({ 20, TaskStatus::Succeeded, 0 });
         TaskScheduler scheduler(&factory);
         scheduler.setMaxParallel(2);
@@ -408,66 +402,94 @@ private slots:
     }
 
 
-    // -- Engine exclusivity -------------------------------------------------
+    // -- One version at a time per plugin -----------------------------------
     //
-    // AutomationTool guards itself with a mutex keyed on its own
-    // AutomationTool.dll path, so two UAT runs from the same engine
-    // installation collide and the second dies instantly. These cases pin the
-    // scheduling rule that avoids it. A real build failed on exactly this
-    // before the rule existed.
+    // EN: A slot holds a plugin, not a task. Each concurrent worker takes one
+    //     plugin and walks its versions in order; the next plugin waits for a
+    //     worker to come free. These cases pin that rule.
+    //
+    //     The previous rule was per engine installation, on the grounds that
+    //     AutomationTool holds a mutex keyed on its own path. That mutex is
+    //     real, but -WaitForUATMutex makes the second run queue rather than
+    //     die, so it never justified refusing to run two plugins on the same
+    //     engine version -- which is precisely the pairing users ask for.
+    //
+    // FR: Un emplacement tient un plugin, pas une tache. Chaque agent prend un
+    //     plugin et en parcourt les versions dans l'ordre ; le plugin suivant
+    //     attend qu'un agent se libere. Ces cas figent cette regle.
+    //
+    //     La regle precedente portait sur l'installation d'engine, au motif
+    //     qu'AutomationTool tient un mutex indexe sur son propre chemin. Ce
+    //     mutex existe bien, mais -WaitForUATMutex fait patienter le second au
+    //     lieu de le tuer : il ne justifiait donc pas de refuser deux plugins
+    //     sur la meme version d'engine -- justement l'appariement demande.
 
-    void neverRunsTwoTasksOnTheSameEngine()
+    void neverRunsTwoVersionsOfTheSamePlugin()
     {
         FakeTaskRunnerFactory factory({ 40, TaskStatus::Succeeded, 0 });
         TaskScheduler scheduler(&factory);
         scheduler.setMaxParallel(4);
 
-        int concurrentOn54 = 0;
-        int peakOn54 = 0;
+        int concurrent = 0;
+        int peak       = 0;
         connect(&scheduler, &TaskScheduler::taskStarted, this,
-                [&](const BuildTask &t) {
-                    if (t.ueVersion == QLatin1String("5.4")) {
-                        ++concurrentOn54;
-                        peakOn54 = qMax(peakOn54, concurrentOn54);
-                    }
-                });
+                [&](const BuildTask &) { peak = qMax(peak, ++concurrent); });
         connect(&scheduler, &TaskScheduler::taskFinished, this,
-                [&](const ITaskRunner::Result &r) {
-                    if (r.taskId.endsWith(QLatin1String("-5.4")))
-                        --concurrentOn54;
-                });
+                [&](const ITaskRunner::Result &) { --concurrent; });
 
         QSignalSpy finished(&scheduler, &TaskScheduler::taskFinished);
 
-        // Four different plugins, all targeting UE 5.4.
-        scheduler.enqueue(makeTask(QStringLiteral("EOS"),  QStringLiteral("5.4")));
-        scheduler.enqueue(makeTask(QStringLiteral("ASA"),  QStringLiteral("5.4")));
-        scheduler.enqueue(makeTask(QStringLiteral("Stats"), QStringLiteral("5.4")));
-        scheduler.enqueue(makeTask(QStringLiteral("Board"), QStringLiteral("5.4")));
+        // One plugin, four engine versions.
+        for (const QString &version : { QStringLiteral("5.4"), QStringLiteral("5.5"),
+                                        QStringLiteral("5.6"), QStringLiteral("5.7") })
+            scheduler.enqueue(makeTask(QStringLiteral("EOS"), version));
 
-        // Even with four slots free, only one may hold UE 5.4.
+        // Four slots free, and still only one: they all belong to EOS.
         QCOMPARE(scheduler.activeCount(), 1);
 
         QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 4, 10000);
-        QCOMPARE(peakOn54, 1);
+        QCOMPARE(peak, 1);
     }
 
-    void differentEnginesStillRunInParallel()
+    void aPluginsVersionsRunInTheOrderTheyWereQueued()
     {
-        // The mutex is per installation, not global, so this is where real
-        // parallelism lives.
+        FakeTaskRunnerFactory factory({ 10, TaskStatus::Succeeded, 0 });
+        TaskScheduler scheduler(&factory);
+        scheduler.setMaxParallel(2);
+
+        QStringList startOrder;
+        connect(&scheduler, &TaskScheduler::taskStarted, this,
+                [&startOrder](const BuildTask &t) { startOrder << t.taskId; });
+        QSignalSpy finished(&scheduler, &TaskScheduler::taskFinished);
+
+        for (const QString &version : { QStringLiteral("5.4"), QStringLiteral("5.5"),
+                                        QStringLiteral("5.6") })
+            scheduler.enqueue(makeTask(QStringLiteral("EOS"), version));
+
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 3, 10000);
+
+        QStringList expected;
+        expected << QStringLiteral("EOS-5.4")
+                 << QStringLiteral("EOS-5.5")
+                 << QStringLiteral("EOS-5.6");
+        QCOMPARE(startOrder, expected);
+    }
+
+    void differentPluginsRunInParallel()
+    {
         FakeTaskRunnerFactory factory({ 40, TaskStatus::Succeeded, 0 });
         TaskScheduler scheduler(&factory);
         scheduler.setMaxParallel(3);
 
-        scheduler.enqueue(makeTask(QStringLiteral("EOS"), QStringLiteral("5.4")));
-        scheduler.enqueue(makeTask(QStringLiteral("EOS"), QStringLiteral("5.5")));
-        scheduler.enqueue(makeTask(QStringLiteral("EOS"), QStringLiteral("5.6")));
+        scheduler.enqueue(makeTask(QStringLiteral("EOS"),   QStringLiteral("5.4")));
+        scheduler.enqueue(makeTask(QStringLiteral("ASA"),   QStringLiteral("5.4")));
+        scheduler.enqueue(makeTask(QStringLiteral("Board"), QStringLiteral("5.4")));
 
+        // Same engine version for all three: that is allowed, and wanted.
         QCOMPARE(scheduler.activeCount(), 3);
     }
 
-    void aBusyEngineDoesNotStallTheQueueBehindIt()
+    void aBusyPluginDoesNotStallTheQueueBehindIt()
     {
         // A blocked task must be stepped over, not block everything after it.
         FakeTaskRunnerFactory factory({ 60, TaskStatus::Succeeded, 0 });
@@ -479,21 +501,21 @@ private slots:
                 [&startOrder](const BuildTask &t) { startOrder << t.taskId; });
 
         scheduler.enqueue(makeTask(QStringLiteral("EOS"), QStringLiteral("5.4")));
+        scheduler.enqueue(makeTask(QStringLiteral("EOS"), QStringLiteral("5.5")));
         scheduler.enqueue(makeTask(QStringLiteral("ASA"), QStringLiteral("5.4")));
-        scheduler.enqueue(makeTask(QStringLiteral("ASA"), QStringLiteral("5.5")));
 
-        // ASA 5.4 is blocked by EOS 5.4, so ASA 5.5 takes the second slot.
+        // EOS 5.5 waits for EOS 5.4, so ASA takes the second slot right away.
         QCOMPARE(scheduler.activeCount(), 2);
         QStringList expected;
-        expected << QStringLiteral("EOS-5.4") << QStringLiteral("ASA-5.5");
+        expected << QStringLiteral("EOS-5.4") << QStringLiteral("ASA-5.4");
         QCOMPARE(startOrder, expected);
     }
 
-    void theEngineIsReleasedWhenItsTaskFinishes()
+    void theSlotIsReleasedWhenAVersionFinishes()
     {
         FakeTaskRunnerFactory factory({ 20, TaskStatus::Succeeded, 0 });
         TaskScheduler scheduler(&factory);
-        scheduler.setMaxParallel(2);
+        scheduler.setMaxParallel(1);
 
         QStringList startOrder;
         connect(&scheduler, &TaskScheduler::taskStarted, this,
@@ -504,17 +526,16 @@ private slots:
         scheduler.enqueue(makeTask(QStringLiteral("ASA"), QStringLiteral("5.4")));
 
         QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 2, 10000);
-        // The second one ran once the first released UE 5.4.
         QStringList expected;
         expected << QStringLiteral("EOS-5.4") << QStringLiteral("ASA-5.4");
         QCOMPARE(startOrder, expected);
     }
 
-    void cancellingAJobReleasesItsEngine()
+    void cancellingAJobFreesItsSlotForTheNextPlugin()
     {
         FakeTaskRunnerFactory factory({ 200, TaskStatus::Succeeded, 0 });
         TaskScheduler scheduler(&factory);
-        scheduler.setMaxParallel(2);
+        scheduler.setMaxParallel(1);
 
         QStringList startOrder;
         connect(&scheduler, &TaskScheduler::taskStarted, this,
@@ -526,6 +547,116 @@ private slots:
 
         scheduler.cancelJob(QStringLiteral("EOS"));
         QTRY_VERIFY_WITH_TIMEOUT(startOrder.contains(QStringLiteral("ASA-5.4")), 5000);
+    }
+
+    // -- Replaying a lost race ----------------------------------------------
+    //
+    // EN: For an installed engine, UnrealBuildTool compiles its rules assembly
+    //     into one per-user directory that names neither the engine version
+    //     nor the build. Two builds entering that window together fight over
+    //     it and the loser dies with ExitCode 6 seconds in. Three of five
+    //     versions of a real plugin failed that way in one run, with nothing
+    //     wrong in the plugin.
+    //
+    //     Such a failure is replayed rather than reported. A failure that is
+    //     not flagged must never be replayed: hiding a genuine compile error
+    //     behind a retry would waste minutes and confuse the diagnosis.
+    //
+    // FR: Pour un engine installe, UnrealBuildTool compile son assembly de
+    //     regles dans un unique dossier utilisateur qui ne nomme ni la version
+    //     de l'engine ni le build. Deux builds qui entrent ensemble dans cette
+    //     fenetre se le disputent et le perdant meurt en ExitCode 6 au bout de
+    //     quelques secondes. Trois versions sur cinq d'un vrai plugin ont
+    //     echoue ainsi en une seule passe, sans rien d'anormal dans le plugin.
+    //
+    //     Un tel echec est rejoue plutot que rapporte. Un echec non marque ne
+    //     doit jamais l'etre : masquer une vraie erreur de compilation
+    //     derriere un retry gacherait des minutes et brouillerait le
+    //     diagnostic.
+
+    void aLostRaceIsReplayedInsteadOfReported()
+    {
+        FakeTaskRunnerFactory factory({ 0, TaskStatus::Succeeded, 0, false });
+        factory.pushScript({ 0, TaskStatus::Failed, 6, true });   // 1st attempt
+
+        TaskScheduler scheduler(&factory);
+        QSignalSpy finished(&scheduler, &TaskScheduler::taskFinished);
+
+        scheduler.enqueue(makeTask(QStringLiteral("EOS"), QStringLiteral("5.5")));
+
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 5000);
+        QCOMPARE(finished.at(0).first().value<ITaskRunner::Result>().status,
+                 TaskStatus::Succeeded);
+        // Exactly one result reached the user, from two runs.
+        QCOMPARE(factory.createdCount(), 2);
+    }
+
+    void replayingGivesUpAfterTheAttemptLimit()
+    {
+        FakeTaskRunnerFactory factory({ 0, TaskStatus::Failed, 6, true });
+        TaskScheduler scheduler(&factory);
+        scheduler.setMaxAttempts(3);
+
+        QSignalSpy finished(&scheduler, &TaskScheduler::taskFinished);
+        scheduler.enqueue(makeTask(QStringLiteral("EOS"), QStringLiteral("5.5")));
+
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 5000);
+        QCOMPARE(finished.at(0).first().value<ITaskRunner::Result>().status,
+                 TaskStatus::Failed);
+        QCOMPARE(factory.createdCount(), 3);
+    }
+
+    void anOrdinaryFailureIsNeverReplayed()
+    {
+        // A compile error is a result, not bad luck.
+        FakeTaskRunnerFactory factory({ 0, TaskStatus::Failed, 1, false });
+        TaskScheduler scheduler(&factory);
+
+        QSignalSpy finished(&scheduler, &TaskScheduler::taskFinished);
+        scheduler.enqueue(makeTask(QStringLiteral("EOS"), QStringLiteral("5.5")));
+
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 5000);
+        QCOMPARE(factory.createdCount(), 1);
+    }
+
+    void replayingCanBeTurnedOff()
+    {
+        FakeTaskRunnerFactory factory({ 0, TaskStatus::Failed, 6, true });
+        TaskScheduler scheduler(&factory);
+        scheduler.setMaxAttempts(1);
+
+        QSignalSpy finished(&scheduler, &TaskScheduler::taskFinished);
+        scheduler.enqueue(makeTask(QStringLiteral("EOS"), QStringLiteral("5.5")));
+
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 5000);
+        QCOMPARE(factory.createdCount(), 1);
+    }
+
+    void aCancelledJobIsNotBroughtBackByAPendingReplay()
+    {
+        // The retry waits on a timer. Cancelling in between must win, or the
+        // queue would resurrect a job the user stopped.
+        FakeTaskRunnerFactory factory({ 0, TaskStatus::Failed, 6, true });
+        TaskScheduler scheduler(&factory);
+        scheduler.setRetryDelayMs(400);
+
+        QSignalSpy finished(&scheduler, &TaskScheduler::taskFinished);
+        scheduler.enqueue(makeTask(QStringLiteral("EOS"), QStringLiteral("5.5")));
+
+        // Wait for the first attempt to fail and the replay to be armed.
+        QTRY_VERIFY_WITH_TIMEOUT(factory.createdCount() == 1
+                                 && scheduler.activeCount() == 0, 5000);
+
+        scheduler.cancelJob(QStringLiteral("EOS"));
+
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 5000);
+        QCOMPARE(finished.at(0).first().value<ITaskRunner::Result>().status,
+                 TaskStatus::Cancelled);
+
+        // Give the timer time to fire into the void.
+        QTest::qWait(600);
+        QCOMPARE(factory.createdCount(), 1);
+        QCOMPARE(finished.count(), 1);
     }
 
     void taskCountForJobCountsPendingAndRunning()
