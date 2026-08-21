@@ -247,6 +247,67 @@ private slots:
         writer.setLogsDirectory(QStringLiteral("C:/definitely/not/here"));
         QCOMPARE(writer.pruneOlderThan(1), 0);
     }
+
+    // -- Emptying the folder ------------------------------------------------
+
+    void removeAllLogsDeletesEveryFile()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        JobLogWriter writer;
+        writer.setLogsDirectory(tmp.path());
+
+        for (const QString &job : {QStringLiteral("a"), QStringLiteral("b"),
+                                   QStringLiteral("c")}) {
+            writer.beginJob(job, job);
+            writer.appendLine(job, LogLevel::Info, QStringLiteral("hello"));
+            writer.endJob(job);
+        }
+        QCOMPARE(QDir(tmp.path()).entryList({QStringLiteral("*.log")},
+                                            QDir::Files).count(), 3);
+
+        QCOMPARE(writer.removeAllLogs(), 3);
+        QCOMPARE(QDir(tmp.path()).entryList({QStringLiteral("*.log")},
+                                            QDir::Files).count(), 0);
+    }
+
+    void removeAllLogsKeepsTheFileAStillRunningBuildIsWriting()
+    {
+        // Deleting it would not stop the writer, it would only lose the log of
+        // the build currently in progress.
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        JobLogWriter writer;
+        writer.setLogsDirectory(tmp.path());
+
+        writer.beginJob(QStringLiteral("done"), QStringLiteral("done"));
+        writer.appendLine(QStringLiteral("done"), LogLevel::Info,
+                          QStringLiteral("finished"));
+        writer.endJob(QStringLiteral("done"));
+
+        writer.beginJob(QStringLiteral("live"), QStringLiteral("live"));
+        writer.appendLine(QStringLiteral("live"), LogLevel::Info,
+                          QStringLiteral("still going"));
+
+        QCOMPARE(writer.removeAllLogs(), 1);
+
+        const QString kept = writer.filePathFor(QStringLiteral("live"));
+        QVERIFY(!kept.isEmpty());
+        QVERIFY(QFile::exists(kept));
+
+        writer.endJob(QStringLiteral("live"));
+    }
+
+    void removeAllLogsOnAnEmptyFolderIsHarmless()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        JobLogWriter writer;
+        writer.setLogsDirectory(tmp.path());
+
+        QCOMPARE(writer.removeAllLogs(), 0);
+    }
+
 };
 
 QTEST_MAIN(tst_JobLogWriter)

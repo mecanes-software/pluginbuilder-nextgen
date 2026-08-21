@@ -90,6 +90,28 @@ public:
      */
     int pruneOlderThan(int days);
 
+    /*!
+     * \brief Delete every log file on disk.
+     *
+     * EN: Logs accumulate one file per job and nobody ever goes looking for
+     *     them until something breaks, so there has to be a way to empty the
+     *     folder without hunting for it in AppData.
+     *
+     *     A file a build is still writing to is left alone: removing it would
+     *     not stop the writer, it would only lose the running build's log.
+     *
+     * FR: Les journaux s accumulent a raison d un fichier par job, et personne
+     *     ne va les chercher tant que rien ne casse : il faut donc pouvoir
+     *     vider le dossier sans partir a sa recherche dans AppData.
+     *
+     *     Un fichier qu un build est en train d ecrire est laisse tranquille :
+     *     le supprimer n arreterait pas l ecriture, cela ne ferait que perdre
+     *     le journal du build en cours.
+     *
+     * \return How many files were deleted.
+     */
+    int removeAllLogs();
+
 private:
     struct OpenLog {
         QFile      *file { nullptr };
@@ -98,6 +120,9 @@ private:
     };
 
     OpenLog *openFor(const QString &jobId, const QString &jobName);
+
+    //! True while a build still holds \a absolutePath open for writing.
+    bool isOpen(const QString &absolutePath) const;
 
     QString                    m_directory;
     QHash<QString, OpenLog *>  m_open;
