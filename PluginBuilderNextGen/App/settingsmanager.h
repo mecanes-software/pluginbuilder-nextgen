@@ -60,6 +60,18 @@ class SettingsManager : public QObject
 
     Q_PROPERTY(bool checkUpdatesOnStartup READ checkUpdatesOnStartup WRITE setCheckUpdatesOnStartup NOTIFY checkUpdatesOnStartupChanged)
 
+    /*!
+     * \brief Where build logs are written; empty means the default.
+     *
+     * Empty is stored rather than the resolved path so that the default
+     * keeps following the platform. Writing an absolute path in would
+     * freeze today's AppData location into the settings file forever.
+     */
+    Q_PROPERTY(QString logsPath READ logsPath WRITE setLogsPath NOTIFY logsPathChanged)
+
+    //! True while an engine detection is running.
+    Q_PROPERTY(bool detecting READ isDetecting NOTIFY detectingChanged)
+
     //! Versions that can be selected for a build, newest last.
     Q_PROPERTY(QStringList availableUeVersions READ availableUeVersions NOTIFY unrealInstallsChanged)
 
@@ -99,6 +111,43 @@ public:
      */
     Q_INVOKABLE int detectUnrealInstalls();
 
+    /*!
+     * \brief Detect engines while the interface shows it is working.
+     *
+     * EN: detectUnrealInstalls() reads the registry and Epic's manifest and
+     *     then walks the folders it finds, which is quick but not instant. Run
+     *     straight from a click it blocks the event loop, so the button never
+     *     repaints and the versions appear as if by magic -- with nothing to
+     *     tell a slow machine from a broken button.
+     *
+     *     This sets `detecting`, lets the interface paint, then does the work.
+     *     The busy state is held briefly afterwards: a detection that finishes
+     *     in five milliseconds would otherwise flash and read as a glitch.
+     *
+     * FR: detectUnrealInstalls() lit le registre et le manifeste d Epic puis
+     *     parcourt les dossiers trouves : c est rapide, pas instantane. Lance
+     *     directement depuis un clic, cela bloque la boucle d evenements, si
+     *     bien que le bouton ne se redessine jamais et que les versions
+     *     apparaissent comme par magie -- sans rien pour distinguer une machine
+     *     lente d un bouton casse.
+     *
+     *     Ceci leve `detecting`, laisse l interface se peindre, puis travaille.
+     *     L etat occupe est ensuite maintenu un instant : une detection bouclee
+     *     en cinq millisecondes clignoterait et passerait pour un raté.
+     */
+    Q_INVOKABLE void detectUnrealInstallsAsync();
+
+    //! Pick the logs folder. Does nothing when the dialog is cancelled.
+    Q_INVOKABLE void browseLogsPath();
+
+    //! Put the logs back in the default location.
+    Q_INVOKABLE void resetLogsPath();
+
+    //! The folder logs are actually written to, default resolved.
+    Q_INVOKABLE QString effectiveLogsPath() const;
+
+    bool isDetecting() const { return m_detecting; }
+
     // ── Lifecycle ─────────────────────────────────────────────────
     Q_INVOKABLE void save();
     Q_INVOKABLE void load();
@@ -118,6 +167,7 @@ public:
     QString ubtPath55() const;    void setUbtPath55(const QString &v);
 
     QString defaultDistPath()       const;   void setDefaultDistPath(const QString &v);
+    QString logsPath()              const;   void setLogsPath(const QString &v);
     int     maxParallelJobs()       const;   void setMaxParallelJobs(int v);
     bool    checkUpdatesOnStartup() const;   void setCheckUpdatesOnStartup(bool v);
 
@@ -128,6 +178,11 @@ signals:
     void ubtPath54Changed();
     void ubtPath55Changed();
     void defaultDistPathChanged();
+    void logsPathChanged();
+    void detectingChanged();
+
+    //! Emitted once a detection started by detectUnrealInstallsAsync() ends.
+    void detectionFinished(int added);
     void maxParallelJobsChanged();
     void checkUpdatesOnStartupChanged();
 
@@ -143,6 +198,8 @@ private:
     pb::UnrealInstallRegistry m_registry;
 
     QString m_defaultDistPath;
+    QString m_logsPath;      //!< Empty means "use the default location".
+    bool    m_detecting { false };
     int     m_maxParallelJobs       { 2 };
     bool    m_checkUpdatesOnStartup { true };
 };

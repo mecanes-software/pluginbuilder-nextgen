@@ -38,6 +38,14 @@ Rectangle {
     //! Paint it as a destructive action.
     property bool danger: false
 
+    /*!
+     * \brief The action is running; the button is dimmed and ignores clicks.
+     *
+     * Blocking the click matters as much as the dimming: without it a second
+     * click queues a second run of something already in progress.
+     */
+    property bool busy: false
+
     signal clicked()
 
     Layout.preferredWidth: root.preferredWidth
@@ -45,9 +53,11 @@ Rectangle {
     implicitHeight: 34
     radius: 8
 
+    opacity: busy ? 0.55 : 1.0
+
     color: danger
-             ? (hover.hovered ? "#3a1d22" : "#2a151a")
-             : (hover.hovered ? "#1e2636" : "#181f2b")
+             ? ((hover.hovered && !busy) ? "#3a1d22" : "#2a151a")
+             : ((hover.hovered && !busy) ? "#1e2636" : "#181f2b")
     border.color: danger ? "#7d3440" : "#344055"
     border.width: 1
 
@@ -66,7 +76,8 @@ Rectangle {
 
     MouseArea {
         anchors.fill: parent
-        cursorShape: Qt.PointingHandCursor
+        enabled: !root.busy
+        cursorShape: root.busy ? Qt.ArrowCursor : Qt.PointingHandCursor
         onClicked: root.clicked()
     }
 }

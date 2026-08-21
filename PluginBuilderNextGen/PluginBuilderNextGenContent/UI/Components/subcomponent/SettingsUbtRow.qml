@@ -30,6 +30,8 @@ Rectangle {
     property color colorTxtDim:  "#7f8aa1"
     property color colorPanelHi: "#1e2636"
     property color colorAmber:   "#ffbe55"
+    property color colorAccent:     "#5aa9ff"
+    property color colorAccentSoft: "#1b3450"
     property color colorRed:     "#ff6d7a"
 
     RowLayout {
@@ -56,7 +58,9 @@ Rectangle {
                 anchors.left: parent.left; anchors.leftMargin: 12
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.pathText !== "" ? root.pathText : "Not configured"
-                font.pixelSize: 12; font.family: "Courier New"
+                // 12 etait lisible tant que le champ etait etroit ; il occupe
+                // maintenant toute la largeur laissee libre.
+                font.pixelSize: 13; font.family: "Courier New"
                 color: root.pathText !== "" ? root.colorTxtSoft : root.colorTxtDim
                 elide: Text.ElideMiddle
                 width: parent.width - 24
@@ -72,17 +76,26 @@ Rectangle {
         }
 
         // Bouton Browse — appelle settingsManager.browseUbtPath()
+        //
+        // Il vire au bleu au survol, comme la croix vire au rouge : sans retour
+        // visuel rien ne dit qu il est cliquable.
         Rectangle {
             width: 80; height: 36; radius: 10
-            color: root.colorPanelHi
-            border.color: root.colorLineSoft; border.width: 1
+            color: browseHov.hovered ? root.colorAccentSoft : root.colorPanelHi
+            border.color: browseHov.hovered ? root.colorAccent : root.colorLineSoft
+            border.width: 1
+
+            Behavior on color        { ColorAnimation { duration: 100 } }
+            Behavior on border.color { ColorAnimation { duration: 100 } }
 
             Label {
                 anchors.centerIn: parent
                 text: qsTr("Browse")
                 font.pixelSize: 12; font.bold: true
-                color: root.colorTxtSoft
+                color: browseHov.hovered ? root.colorAccent : root.colorTxtSoft
             }
+
+            HoverHandler { id: browseHov }
 
             MouseArea {
                 anchors.fill: parent

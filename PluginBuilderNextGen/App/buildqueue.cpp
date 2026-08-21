@@ -31,6 +31,17 @@ BuildQueue::BuildQueue(SettingsManager *settings, LogModel *logModel,
     m_storage = new JobStorage(this);
 
     m_logWriter = new JobLogWriter(this);
+
+    // L emplacement est reglable : on le suit au demarrage et a chaque
+    // changement. Les journaux deja ecrits restent ou ils sont -- les
+    // deplacer sous les pieds de l utilisateur serait une surprise, et une
+    // occasion d en perdre.
+    applyLogsDirectory();
+    if (settings) {
+        connect(settings, &SettingsManager::logsPathChanged,
+                this, &BuildQueue::applyLogsDirectory);
+    }
+
     // Les journaux de builds anciens n interessent plus personne et le dossier
     // grossirait indefiniment.
     m_logWriter->pruneOlderThan(30);
@@ -665,6 +676,14 @@ void BuildQueue::openJobLogFile(const QString &id) const
         QDesktopServices::openUrl(QUrl::fromLocalFile(path));
     else
         QDesktopServices::openUrl(QUrl::fromLocalFile(logsFolder()));
+}
+
+void BuildQueue::applyLogsDirectory()
+{
+    if (!m_logWriter || !m_settings)
+        return;
+    m_logWriter->setLogsDirectory(m_settings->effectiveLogsPath());
+    emit logsFolderChanged();
 }
 
 int BuildQueue::clearLogs()
