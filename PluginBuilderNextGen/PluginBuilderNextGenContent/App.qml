@@ -397,9 +397,25 @@ ApplicationWindow {
             //! Rubrique affichee : index dans la barre laterale.
             property int page: 0
 
+            //! Chemin des journaux, relu quand le reglage change.
+            //
+            // logsFolder() est une methode, pas une propriete : une liaison
+            // dessus ne se reevaluerait jamais. On la relit sur le signal.
+            property string logsFolderText: ""
+
+            Connections {
+                target: buildQueue
+                function onLogsFolderChanged() {
+                    settingsDialog.logsFolderText = buildQueue.logsFolder()
+                }
+            }
+
             // Rouvrir sur la derniere rubrique consultee laisserait
             // croire que le dialogue a change de contenu.
-            onOpened: page = 0
+            onOpened: {
+                page = 0
+                logsFolderText = buildQueue.logsFolder()
+            }
 
             // Voile modal sombre. Le style Material en applique un clair par
             // defaut, qui delavait toute la fenetre derriere le dialogue.
@@ -529,10 +545,16 @@ ApplicationWindow {
 
                         // -- Unreal Engine --------------------------------
                         ScrollView {
+                            id: unrealPage
                             clip: true
 
                             ColumnLayout {
-                                width: parent.width
+                                // Surtout pas `parent.width` : le ScrollView
+                                // deduit sa taille de contenu de cette colonne,
+                                // qui la deduirait du contenu du ScrollView. La
+                                // largeur retombait bien en deca du viewport et
+                                // les chemins etaient ecrases contre la gauche.
+                                width: unrealPage.availableWidth
                                 spacing: 0
 
                                 Label {
@@ -586,9 +608,12 @@ ApplicationWindow {
                                     spacing: 10
 
                                     SettingsActionButton {
-                                        label: qsTr("Detect installed")
+                                        label: settingsManager.detecting
+                                                 ? qsTr("Detecting...")
+                                                 : qsTr("Detect installed")
                                         preferredWidth: 150
-                                        onClicked: settingsManager.detectUnrealInstalls()
+                                        busy: settingsManager.detecting
+                                        onClicked: settingsManager.detectUnrealInstallsAsync()
                                     }
 
                                     SettingsActionButton {
@@ -604,10 +629,11 @@ ApplicationWindow {
 
                         // -- Build ----------------------------------------
                         ScrollView {
+                            id: buildPage
                             clip: true
 
                             ColumnLayout {
-                                width: parent.width
+                                width: buildPage.availableWidth
                                 spacing: 0
 
                                 Label {
@@ -735,10 +761,11 @@ ApplicationWindow {
 
                         // -- Logs -----------------------------------------
                         ScrollView {
+                            id: logsPage
                             clip: true
 
                             ColumnLayout {
-                                width: parent.width
+                                width: logsPage.availableWidth
                                 spacing: 0
 
                                 Label {
@@ -767,17 +794,34 @@ ApplicationWindow {
 
                                 // Le chemin en toutes lettres : sans lui il faut
                                 // aller le deviner dans AppData.
-                                Label {
+                                // Encadre plutot que texte nu : le chemin est
+                                // maintenant modifiable, il doit se lire comme
+                                // une valeur et non comme une note.
+                                Rectangle {
                                     Layout.fillWidth: true
                                     Layout.preferredWidth: 1
                                     Layout.leftMargin: 20
                                     Layout.rightMargin: 20
                                     Layout.bottomMargin: 14
-                                    wrapMode: Text.WrapAnywhere
-                                    font.pixelSize: 11
-                                    font.family: "Courier New"
-                                    color: main.txtDim
-                                    text: buildQueue.logsFolder()
+                                    implicitHeight: logsPathLabel.implicitHeight + 20
+                                    radius: 10
+                                    color: main.bgSoft
+                                    border.color: main.lineSoft
+                                    border.width: 1
+
+                                    Label {
+                                        id: logsPathLabel
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.leftMargin: 12
+                                        anchors.rightMargin: 12
+                                        wrapMode: Text.WrapAnywhere
+                                        font.pixelSize: 11
+                                        font.family: "Courier New"
+                                        color: main.txtSoft
+                                        text: settingsDialog.logsFolderText
+                                    }
                                 }
 
                                 RowLayout {
@@ -788,8 +832,24 @@ ApplicationWindow {
 
                                     SettingsActionButton {
                                         label: qsTr("Open folder")
-                                        preferredWidth: 130
+                                        preferredWidth: 120
                                         onClicked: buildQueue.openLogsFolder()
+                                    }
+
+                                    SettingsActionButton {
+                                        label: qsTr("Change location...")
+                                        preferredWidth: 160
+                                        onClicked: settingsManager.browseLogsPath()
+                                    }
+
+                                    // N apparait que lorsqu il y a quelque chose
+                                    // a annuler : un bouton qui ne fait rien est
+                                    // pire qu absent.
+                                    SettingsActionButton {
+                                        visible: settingsManager.logsPath !== ""
+                                        label: qsTr("Reset")
+                                        preferredWidth: 80
+                                        onClicked: settingsManager.resetLogsPath()
                                     }
 
                                     // Deux temps plutot qu un dialogue imbrique :
@@ -847,7 +907,9 @@ ApplicationWindow {
                                     wrapMode: Text.WordWrap
                                     font.pixelSize: 11
                                     color: main.txtDim
-                                    text: qsTr("A log a running build is still writing to is kept.")
+                                    text: qsTr("A log a running build is still writing to is kept. "
+                                             + "Changing the location moves new logs only — the ones "
+                                             + "already written stay where they are.")
                                 }
                             }
                         }
