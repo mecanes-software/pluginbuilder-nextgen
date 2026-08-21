@@ -50,6 +50,32 @@ public:
         QString    errorMessage;   //!< Filled for Failed / Cancelled outcomes.
         QString    producedPath;   //!< Package directory or archive, when successful.
 
+        /*!
+         * \brief The build lost a race, rather than being broken.
+         *
+         * EN: For an installed engine, UnrealBuildTool compiles its rules
+         *     assembly into %LOCALAPPDATA%\UnrealEngine\Intermediate\Build\
+         *     BuildRules -- a path carrying neither the engine version nor a
+         *     build id, so every concurrent build on the machine shares it.
+         *     Two builds entering that window together fight over the file and
+         *     the loser dies with ExitCode 6 within seconds.
+         *
+         *     Nothing is wrong with the plugin, so the scheduler runs the task
+         *     again instead of reporting a failure the user cannot act on.
+         *
+         * FR: Pour un engine installe, UnrealBuildTool compile son assembly de
+         *     regles dans %LOCALAPPDATA%\UnrealEngine\Intermediate\Build\
+         *     BuildRules -- un chemin qui ne porte ni la version de l engine ni
+         *     d identifiant de build : tous les builds simultanes de la machine
+         *     le partagent. Deux builds qui entrent ensemble dans cette fenetre
+         *     se disputent le fichier et le perdant meurt en ExitCode 6 au bout
+         *     de quelques secondes.
+         *
+         *     Le plugin n y est pour rien : l ordonnanceur rejoue la tache au
+         *     lieu de rapporter un echec sur lequel l utilisateur ne peut rien.
+         */
+        bool retryable { false };
+
         bool succeeded() const { return status == TaskStatus::Succeeded; }
     };
 

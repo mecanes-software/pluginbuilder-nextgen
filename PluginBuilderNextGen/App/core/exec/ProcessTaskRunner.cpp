@@ -200,6 +200,11 @@ void ProcessTaskRunner::onReadyRead()
         if (level == LogLevel::Error)
             m_sawErrorLine = true;
 
+        // Noted rather than acted on: the process is already dying, and
+        // deciding what to do about it belongs to the scheduler.
+        if (OutputParser::isRetryableContention(line))
+            m_sawContention = true;
+
         if (const auto pct = OutputParser::parseProgress(line))
             reportBuildProgress(*pct);
 
@@ -335,6 +340,10 @@ void ProcessTaskRunner::emitResult(TaskStatus status, int exitCode,
     result.exitCode     = exitCode;
     result.errorMessage = error;
     result.producedPath = producedPath;
+
+    // Only a failure can be replayed: a cancellation was deliberate, and a
+    // success has nothing to retry.
+    result.retryable    = m_sawContention && status == TaskStatus::Failed;
 
     if (status == TaskStatus::Succeeded)
         emit progress(m_task.taskId, 100);

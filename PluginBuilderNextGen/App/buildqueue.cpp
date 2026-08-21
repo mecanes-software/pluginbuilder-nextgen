@@ -38,6 +38,12 @@ BuildQueue::BuildQueue(SettingsManager *settings, LogModel *logModel,
     m_scheduler = new TaskScheduler(&m_runnerFactory, this);
     m_scheduler->setMaxParallel(settings ? settings->maxParallelJobs() : 2);
 
+    // Replaying a build that lost the race for UnrealBuildTool's shared
+    // rules files takes a full run, so it is worth waiting long enough for
+    // the other build to be well past that window. Twenty seconds is a
+    // little more than the time UAT needs to reach its first compile.
+    m_scheduler->setRetryDelayMs(20000);
+
     connect(m_scheduler, &TaskScheduler::taskStarted,  this, &BuildQueue::onTaskStarted);
     connect(m_scheduler, &TaskScheduler::taskProgress, this, &BuildQueue::onTaskProgress);
     connect(m_scheduler, &TaskScheduler::taskLog,      this, &BuildQueue::onTaskLog);

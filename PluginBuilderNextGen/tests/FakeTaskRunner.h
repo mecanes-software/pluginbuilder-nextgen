@@ -38,6 +38,8 @@ public:
         int             durationMs { 0 };  //!< 0 = finish on the next event-loop turn.
         pb::TaskStatus  outcome    { pb::TaskStatus::Succeeded };
         int             exitCode   { 0 };
+        //! Report the failure as a lost race the scheduler may replay.
+        bool            retryable  { false };
     };
 
     explicit FakeTaskRunner(Script script, QObject *parent = nullptr)
@@ -86,6 +88,9 @@ private slots:
         result.status   = m_cancelRequested ? pb::TaskStatus::Cancelled
                                             : m_script.outcome;
         result.exitCode = m_cancelRequested ? -1 : m_script.exitCode;
+        result.retryable = !m_cancelRequested
+                        && m_script.retryable
+                        && m_script.outcome == pb::TaskStatus::Failed;
         if (m_cancelRequested)
             result.errorMessage = QStringLiteral("Cancelled by user");
 

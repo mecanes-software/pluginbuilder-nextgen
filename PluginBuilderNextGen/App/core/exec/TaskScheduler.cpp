@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 #include "TaskScheduler.h"
 
+#include <QTimer>
+
 #include <algorithm>
 
 namespace pb {
@@ -23,7 +25,9 @@ TaskScheduler::~TaskScheduler()
         }
     }
     m_active.clear();
-    m_activeKeys.clear();
+    m_activeJobs.clear();
+    m_retryPending.clear();
+    m_attempts.clear();
     m_pending.clear();
 }
 
@@ -38,6 +42,16 @@ void TaskScheduler::setMaxParallel(int n)
     // Raising the limit should take effect right away; lowering it merely
     // stops new starts, it never kills a task already in flight.
     pump();
+}
+
+void TaskScheduler::setMaxAttempts(int n)
+{
+    m_maxAttempts = qBound(1, n, 5);
+}
+
+void TaskScheduler::setRetryDelayMs(int ms)
+{
+    m_retryDelayMs = qMax(0, ms);
 }
 
 void TaskScheduler::setPaused(bool paused)
@@ -92,6 +106,21 @@ void TaskScheduler::cancelTask(const QString &taskId)
         }
     }
 
+    // Waiting on a retry timer: drop it from the set so the timer becomes a
+    // no-op, and report the cancellation now.
+    if (m_retryPending.contains(taskId)) {
+        const BuildTask waiting = m_retryPending.take(taskId);
+        m_attempts.remove(taskId);
+        ITaskRunner::Result result;
+        result.taskId       = taskId;
+        result.jobId        = waiting.jobId;
+        result.status       = TaskStatus::Cancelled;
+        result.errorMessage = QStringLiteral("Cancelled");
+        emit taskFinished(result);
+        pump();
+        return;
+    }
+
     // Running: ask it to stop. Its own finished() will report Cancelled.
     if (ITaskRunner *runner = m_active.value(taskId, nullptr))
         runner->requestCancel();
@@ -107,6 +136,22 @@ void TaskScheduler::cancelJob(const QString &jobId)
     }
     if (!cancelled.isEmpty())
         emit pendingCountChanged();
+
+    // Anything of this job waiting on a retry timer is dropped too, otherwise
+    // the timer would put a cancelled task back in the queue.
+    const QList<BuildTask> waiting = m_retryPending.values();
+    for (const BuildTask &task : waiting) {
+        if (task.jobId != jobId)
+            continue;
+        m_retryPending.remove(task.taskId);
+        m_attempts.remove(task.taskId);
+        ITaskRunner::Result result;
+        result.taskId       = task.taskId;
+        result.jobId        = jobId;
+        result.status       = TaskStatus::Cancelled;
+        result.errorMessage = QStringLiteral("Cancelled");
+        emit taskFinished(result);
+    }
 
     // Ask only this job's runners to stop; the others keep going untouched.
     const QList<ITaskRunner*> runners = m_active.values();
@@ -157,9 +202,9 @@ void TaskScheduler::emitCancelledForPending(const BuildTask &task)
 int TaskScheduler::indexOfNextRunnable() const
 {
     for (int i = 0; i < m_pending.size(); ++i) {
-        const QString key = m_pending.at(i).resourceKey();
-        // An empty key means the task claims no exclusive resource.
-        if (key.isEmpty() || !m_activeKeys.contains(key))
+        // One version at a time per plugin. Skipping rather than stopping
+        // lets the next plugin start now instead of queueing behind this one.
+        if (!m_activeJobs.contains(m_pending.at(i).jobId))
             return i;
     }
     return -1;
@@ -211,8 +256,8 @@ void TaskScheduler::pump()
         }
 
         m_active.insert(task.taskId, runner);
-        if (!task.resourceKey().isEmpty())
-            m_activeKeys[task.resourceKey()] += 1;
+        m_activeJobs.insert(task.jobId);   // The slot now belongs to this plugin.
+        m_attempts[task.taskId] += 1;
         startedAny = true;
 
         connect(runner, &ITaskRunner::progress, this, &TaskScheduler::taskProgress);
@@ -235,20 +280,47 @@ void TaskScheduler::pump()
         emit idle();
 }
 
+bool TaskScheduler::scheduleRetry(const BuildTask &task,
+                                 const ITaskRunner::Result &result)
+{
+    if (!result.retryable || m_maxAttempts <= 1)
+        return false;
+    if (m_attempts.value(task.taskId) >= m_maxAttempts)
+        return false;
+
+    emit taskLog(task.taskId, LogLevel::Warning,
+                 QStringLiteral("Another build was holding UnrealBuildTool's "
+                                "shared rules files. Retrying (attempt %1 of %2).")
+                     .arg(m_attempts.value(task.taskId) + 1)
+                     .arg(m_maxAttempts));
+
+    // Going straight back in would re-enter the window this task just lost.
+    if (m_retryDelayMs <= 0) {
+        m_pending.append(task);
+        sortPending();
+        emit pendingCountChanged();
+        return true;
+    }
+
+    m_retryPending.insert(task.taskId, task);
+    QTimer::singleShot(m_retryDelayMs, this, [this, task] {
+        // A cancellation while the timer was pending wins: the task was
+        // already reported as Cancelled, so it must not come back to life.
+        if (m_retryPending.remove(task.taskId) == 0)
+            return;
+        enqueue(task);
+    });
+    return true;
+}
+
 void TaskScheduler::onRunnerFinished(ITaskRunner *runner, const ITaskRunner::Result &result)
 {
-    // Release the engine before re-pumping, so a task waiting on it can start
-    // in the very same pass.
-    if (runner) {
-        const QString key = runner->task().resourceKey();
-        if (!key.isEmpty()) {
-            const int remaining = m_activeKeys.value(key) - 1;
-            if (remaining > 0)
-                m_activeKeys[key] = remaining;
-            else
-                m_activeKeys.remove(key);
-        }
-    }
+    // The task is needed after the runner is gone, for a possible retry.
+    const BuildTask task = runner ? runner->task() : BuildTask{};
+
+    // Free the plugin's slot before re-pumping, so its next version -- or the
+    // next plugin waiting -- can start in the very same pass.
+    m_activeJobs.remove(result.jobId);
 
     // Remove before re-pumping so the freed slot is visible to the loop.
     m_active.remove(result.taskId);
@@ -259,6 +331,15 @@ void TaskScheduler::onRunnerFinished(ITaskRunner *runner, const ITaskRunner::Res
     }
 
     emit activeCountChanged();
+
+    // A lost race is not a result: replay the task instead of telling the
+    // user their plugin failed to build when it never got to try.
+    if (runner && scheduleRetry(task, result)) {
+        pump();
+        return;
+    }
+
+    m_attempts.remove(result.taskId);
     emit taskFinished(result);
 
     pump();

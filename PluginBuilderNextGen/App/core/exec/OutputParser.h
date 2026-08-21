@@ -75,6 +75,16 @@ public:
      * \brief True when the line marks a successful build completion.
      */
     static bool isSuccessMarker(const QString &line);
+
+    /*!
+     * \brief True when \a line reports a lost race over a shared build file.
+     *
+     * UnrealBuildTool writes its rules assemblies under a single per-user
+     * directory that names neither the engine version nor the build. Builds
+     * running side by side collide there, and the loser reports the file as
+     * being used by another process. The build is not broken; it was unlucky.
+     */
+    static bool isRetryableContention(const QString &line);
 };
 
 } // namespace pb

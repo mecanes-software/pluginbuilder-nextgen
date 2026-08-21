@@ -104,6 +104,9 @@ private:
      */
     void reportBuildProgress(int percent);
 
+    //! Set when UAT reported a lost race over the shared BuildRules files.
+    bool m_sawContention   { false };
+
     int m_lastRawPercent   { -1 };
     int m_completedCycles  { 0 };
     int m_highestProgress  { 0 };
