@@ -577,12 +577,37 @@ ApplicationWindow {
                         }
 
                         Label {
-                            text: qsTr("builds at the same time")
+                            text: qsTr("plugins at the same time")
                             font.pixelSize: 12
                             color: main.txtDim
                         }
 
                         Item { Layout.fillWidth: true }
+                    }
+
+                    // Le reglage reste ouvert, mais il ne faut pas laisser
+                    // croire qu'augmenter ce nombre accelere quoi que ce soit :
+                    // Unreal serialise deux builds sur la meme version, et les
+                    // fait se disputer un fichier partage sur des versions
+                    // differentes. Mesure sur une file de deux plugins.
+                    Label {
+                        // fillWidth seul ne suffit pas : la largeur implicite
+                        // d un texte non enroule elargit toute la colonne, et le
+                        // dialogue se met a defiler horizontalement. Une largeur
+                        // preferee minuscule fait de la place disponible la base
+                        // du calcul, et le texte s enroule.
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        Layout.leftMargin: 142
+                        Layout.rightMargin: 20
+                        Layout.bottomMargin: 16
+                        text: qsTr("Leave at 1. Unreal serialises two builds on the same "
+                                 + "engine version, and builds on different versions fight "
+                                 + "over a shared file, so raising this costs reliability "
+                                 + "without saving time.")
+                        font.pixelSize: 11
+                        color: main.txtDim
+                        wrapMode: Text.WordWrap
                     }
                     }
                 }

@@ -42,7 +42,17 @@ void SettingsManager::load()
     QSettings s;
 
     m_defaultDistPath       = s.value(QStringLiteral("general/defaultDistPath")).toString();
-    m_maxParallelJobs       = s.value(QStringLiteral("general/maxParallelJobs"), 2).toInt();
+    m_maxParallelJobs       = s.value(QStringLiteral("general/maxParallelJobs"), 1).toInt();
+
+    // One-time migration: the number used to count concurrent *tasks*
+    // (plugin x engine version) and now counts concurrent *plugins*, so a
+    // stored value was chosen against a different meaning. It is lowered
+    // once, and never touched again -- raising it back is respected.
+    if (!s.value(QStringLiteral("general/parallelIsPerPlugin"), false).toBool()) {
+        m_maxParallelJobs = 1;
+        s.setValue(QStringLiteral("general/parallelIsPerPlugin"), true);
+        s.setValue(QStringLiteral("general/maxParallelJobs"), m_maxParallelJobs);
+    }
     m_checkUpdatesOnStartup = s.value(QStringLiteral("general/checkUpdatesOnStartup"), true).toBool();
 
     const QByteArray raw =
@@ -89,7 +99,7 @@ void SettingsManager::reset()
 
     m_registry.clear();
     m_defaultDistPath.clear();
-    m_maxParallelJobs       = 2;
+    m_maxParallelJobs       = 1;
     m_checkUpdatesOnStartup = true;
 
     detectUnrealInstalls();

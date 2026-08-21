@@ -58,33 +58,40 @@ EOSAuth · UE 5.4 · Win64+Android
 EOSAuth · UE 5.5 · Win64+Android
 ```
 
-L'ordonnanceur exécute jusqu'à *N* tâches simultanément (2 par défaut,
-réglable jusqu'à 8). Dès qu'une se termine, la tâche suivante prend
-l'emplacement libéré :
+Un emplacement tient un **plugin**, pas une tâche. Chaque agent prend un
+plugin, en construit les versions d'engine dans l'ordre de la file, et ne prend
+le plugin suivant qu'une fois le sien terminé :
 
 ```
-emplacement 1   EOSAuth 5.4  ████████████░░░░  →  EOSAuth 5.6  ████░░░░░░░░
-emplacement 2   ASA 5.5      ██████████████░░  →  ASA 5.6      ██░░░░░░░░░░
-en attente      EOSAuth 5.6, ASA 5.6
+agent 1      EOSAuth 5.4  ██████  →  EOSAuth 5.5  ██████  →  EOSAuth 5.6  ███
+en attente   ASA 5.4, ASA 5.5, ASA 5.6
 ```
 
-**Un seul build à la fois par version d'engine.** AutomationTool se protège par
-un mutex dérivé du chemin de son propre `AutomationTool.dll` : deux exécutions
-d'UAT lancées depuis la *même* installation entrent en collision, et la seconde
-s'interrompt sur « A conflicting instance of AutomationTool is already
-running ». Ce mutex est par installation, pas global — c'est précisément
-pourquoi des builds sur des versions d'engine *différentes* tournent réellement
-côte à côte.
+**Le nombre d'agents vaut 1 par défaut**, parce que sur un seul compte Windows
+construire deux plugins à la fois ne rapporte rien. Les deux moitiés de cette
+affirmation ont été mesurées sur une vraie file de deux plugins :
 
-L'ordonnanceur applique cette règle : une tâche dont l'engine est occupé est
-enjambée plutôt que de bloquer la file, si bien qu'un job sur une autre version
-démarre immédiatement. UAT reçoit également `-WaitForUATMutex`, de sorte qu'un
-build lancé hors de cette application — depuis l'éditeur, par exemple — le fait
-attendre au lieu d'échouer.
+- *Même version d'engine.* AutomationTool se protège par un mutex dérivé du
+  chemin de son propre `AutomationTool.dll`. Nous passons `-WaitForUATMutex` :
+  la seconde exécution **attend** au lieu de s'interrompre — 2 min 15 s
+  d'attente pendant que son emplacement ne faisait rien, pour un temps total
+  identique à une simple mise en file.
+- *Versions d'engine différentes.* Là, les builds tournent réellement côte à
+  côte — et se disputent l'assembly de règles d'UnrealBuildTool. Pour un engine
+  installé, elle est compilée dans
+  `%LOCALAPPDATA%\UnrealEngine\Intermediate\Build\BuildRules`, un chemin qui
+  ne porte ni la version de l'engine ni d'identifiant de build : tous les builds
+  simultanés du compte le partagent. Cinq tâches y sont mortes en une seule
+  passe ; quatre ont été rattrapées par un rejeu, pas la cinquième.
 
-Deux builds par défaut, et c'est délibéré : UAT sature déjà plusieurs cœurs, et
-au-delà de deux ou trois builds simultanés le gain s'effondre sous la
-contention disque et mémoire.
+Augmenter la limite coûte donc de la fiabilité sans faire gagner de temps. Elle
+reste réglable, pour les machines où ce constat ne s'applique pas.
+
+Un build qui perd cette course est rejoué plutôt que rapporté comme cassé :
+l'échec est reconnu à son message et la tâche est relancée, jusqu'à trois
+tentatives. `-WaitForUATMutex` fait par ailleurs qu'un build lancé hors de
+cette application — depuis l'éditeur, par exemple — fait patienter le nôtre au
+lieu de le faire échouer.
 
 Un job n'est marqué **terminé** que lorsque *toutes* ses tâches le sont. Si UE
 5.4 compile et UE 5.5 échoue, le job est signalé *partiellement en échec* —

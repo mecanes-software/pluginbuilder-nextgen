@@ -23,9 +23,15 @@ namespace pb {
  *
  *     Scheduling model: a slot holds a **plugin**, not a task. Think of it as
  *     N workers; each takes one plugin, builds its engine versions one after
- *     another, and only once finished picks up the next plugin waiting. With
- *     two slots, plugin A and plugin B advance side by side while plugin C
- *     waits for whichever finishes first.
+ *     another, and only once finished picks up the next plugin waiting.
+ *
+ *     N defaults to 1, because on one Windows account concurrency does not
+ *     pay. Two plugins on the same engine version are serialised by
+ *     AutomationTool's own mutex -- measured at 2 min 15 s of a slot waiting
+ *     and doing nothing -- and two plugins on different engine versions race
+ *     over UnrealBuildTool's shared rules assembly, which cost five failed
+ *     tasks in a single measured run. The limit remains configurable for
+ *     setups where that is not true.
  *
  *     A slot used to hold a single (plugin x version) task, which let one
  *     plugin occupy every slot and start five of its versions within seconds
@@ -53,9 +59,15 @@ namespace pb {
  *     Modele d'ordonnancement : un emplacement tient un **plugin**, pas une
  *     tache. Vu autrement, N agents : chacun prend un plugin, en construit les
  *     versions d'engine l'une apres l'autre, et ne prend le plugin suivant
- *     qu'une fois le sien termine. Avec deux emplacements, le plugin A et le
- *     plugin B avancent cote a cote pendant que le plugin C attend celui des
- *     deux qui finira le premier.
+ *     qu'une fois le sien termine.
+ *
+ *     N vaut 1 par defaut, car sur un seul compte Windows la concurrence ne
+ *     rapporte rien. Deux plugins sur la meme version d'engine sont serialises
+ *     par le mutex d'AutomationTool -- mesure a 2 min 15 s d'un emplacement a
+ *     ne rien faire -- et deux plugins sur des versions differentes se
+ *     disputent l'assembly de regles partagee d'UnrealBuildTool, ce qui a coute
+ *     cinq taches en echec sur une seule passe mesuree. La limite reste
+ *     reglable pour les configurations ou cela ne se verifie pas.
  *
  *     Un emplacement tenait auparavant une seule tache (plugin x version), ce
  *     qui permettait a un meme plugin d'occuper tous les emplacements et de
@@ -224,8 +236,8 @@ private:
     QList<BuildTask>              m_pending;   //!< Priority-ordered wait queue.
     QHash<QString, ITaskRunner*>  m_active;    //!< taskId -> live runner.
 
-    int  m_maxParallel  { 2 };
-    int  m_maxAttempts  { 2 };
+    int  m_maxParallel  { 1 };
+    int  m_maxAttempts  { 3 };
     int  m_retryDelayMs { 0 };
     bool m_paused       { false };
     bool m_pumping      { false };   //!< Re-entrancy guard for pump().
