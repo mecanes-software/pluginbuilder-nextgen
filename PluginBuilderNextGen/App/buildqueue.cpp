@@ -667,6 +667,11 @@ void BuildQueue::openJobLogFile(const QString &id) const
         QDesktopServices::openUrl(QUrl::fromLocalFile(logsFolder()));
 }
 
+int BuildQueue::clearLogs()
+{
+    return m_logWriter ? m_logWriter->removeAllLogs() : 0;
+}
+
 void BuildQueue::openLogsFolder()
 {
     QDir{}.mkpath(logsFolder());

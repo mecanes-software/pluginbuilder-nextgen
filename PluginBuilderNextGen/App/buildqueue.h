@@ -180,6 +180,14 @@ public:
     Q_INVOKABLE QString logsFolder() const;
     Q_INVOKABLE void    openLogsFolder();
 
+    /*!
+     * \brief Delete every build log, and report how many files went.
+     *
+     * A log still being written by a running build is kept: deleting it would
+     * not stop the build, only lose its log.
+     */
+    Q_INVOKABLE int     clearLogs();
+
     //! Ouvre le fichier journal complet du job dans l editeur par defaut.
     Q_INVOKABLE void    openJobLogFile(const QString &id) const;
 

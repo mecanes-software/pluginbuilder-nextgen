@@ -142,10 +142,38 @@ void JobLogWriter::closeAll()
         endJob(id);
 }
 
+bool JobLogWriter::isOpen(const QString &absolutePath) const
+{
+    for (const OpenLog *log : m_open) {
+        if (log && log->path == absolutePath)
+            return true;
+    }
+    return false;
+}
+
 QString JobLogWriter::filePathFor(const QString &jobId) const
 {
     const OpenLog *log = m_open.value(jobId, nullptr);
     return log ? log->path : QString();
+}
+
+int JobLogWriter::removeAllLogs()
+{
+    QDir dir(m_directory);
+    if (!dir.exists())
+        return 0;
+
+    int removed = 0;
+    const QFileInfoList entries =
+        dir.entryInfoList({QStringLiteral("*.log")}, QDir::Files);
+
+    for (const QFileInfo &info : entries) {
+        if (isOpen(info.absoluteFilePath()))
+            continue;
+        if (QFile::remove(info.absoluteFilePath()))
+            ++removed;
+    }
+    return removed;
 }
 
 int JobLogWriter::pruneOlderThan(int days)
@@ -167,17 +195,8 @@ int JobLogWriter::pruneOlderThan(int days)
         if (info.lastModified() >= cutoff)
             continue;
         // Never delete a file we are still writing to.
-        if (m_open.values().isEmpty() == false) {
-            bool inUse = false;
-            for (const OpenLog *log : m_open) {
-                if (log && log->path == info.absoluteFilePath()) {
-                    inUse = true;
-                    break;
-                }
-            }
-            if (inUse)
-                continue;
-        }
+        if (isOpen(info.absoluteFilePath()))
+            continue;
         if (QFile::remove(info.absoluteFilePath()))
             ++removed;
     }
