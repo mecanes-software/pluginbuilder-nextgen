@@ -102,6 +102,16 @@ std::optional<OutputParser::Diagnostic> OutputParser::parseDiagnostic(const QStr
     return std::nullopt;
 }
 
+bool OutputParser::isRetryableContention(const QString &line)
+{
+    // Deliberately narrow: only a lock on the shared BuildRules directory.
+    // Widening this to any "used by another process" would silently retry a
+    // genuine problem -- an antivirus holding a DLL, or the user's own editor
+    // keeping the plugin open -- and turn a clear failure into a slow one.
+    return line.contains(QLatin1String("BuildRules"))
+        && line.contains(QLatin1String("being used by another process"));
+}
+
 bool OutputParser::isSuccessMarker(const QString &line)
 {
     const QString lower = line.toLower();

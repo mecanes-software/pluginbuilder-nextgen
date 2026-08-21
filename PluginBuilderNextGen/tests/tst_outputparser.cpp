@@ -152,6 +152,38 @@ private slots:
         QVERIFY(!OutputParser::parseDiagnostic(
             QStringLiteral("Building 42 actions with 16 processes")).has_value());
     }
+
+    // -- Lost races over UnrealBuildTool's shared rules files ---------------
+
+    void recognisesTheSharedBuildRulesLock()
+    {
+        // Copied from a real run: three of five engine versions of one plugin
+        // died this way, seconds in, with nothing wrong in the plugin.
+        const QString line = QStringLiteral(
+            "Unhandled exception: IOException: The process cannot access the "
+            "file 'C:\\Users\\dev\\AppData\\Local\\UnrealEngine\\Intermediate"
+            "\\Build\\BuildRules\\MarketplaceRules.dll' because it is being "
+            "used by another process.");
+        QVERIFY(OutputParser::isRetryableContention(line));
+    }
+
+    void ordinaryOutputIsNotAContentionReport()
+    {
+        QVERIFY(!OutputParser::isRetryableContention(
+            QStringLiteral("[12/25] Compile [x64] EOSStatsSubsystem.cpp")));
+        QVERIFY(!OutputParser::isRetryableContention(QString()));
+    }
+
+    void aLockedFileElsewhereIsNotRetried()
+    {
+        // A locked output binary is a real problem -- the editor is open, or a
+        // virus scanner is holding it. Retrying would only make it slower to
+        // find out. Only the shared rules directory counts.
+        QVERIFY(!OutputParser::isRetryableContention(QStringLiteral(
+            "The process cannot access the file "
+            "'D:\\Plugins\\EOS\\Binaries\\Win64\\UnrealEditor-EOS.dll' "
+            "because it is being used by another process.")));
+    }
 };
 
 QTEST_APPLESS_MAIN(tst_OutputParser)
