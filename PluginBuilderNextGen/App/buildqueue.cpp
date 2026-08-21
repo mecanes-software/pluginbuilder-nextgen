@@ -36,7 +36,7 @@ BuildQueue::BuildQueue(SettingsManager *settings, LogModel *logModel,
     m_logWriter->pruneOlderThan(30);
 
     m_scheduler = new TaskScheduler(&m_runnerFactory, this);
-    m_scheduler->setMaxParallel(settings ? settings->maxParallelJobs() : 2);
+    m_scheduler->setMaxParallel(settings ? settings->maxParallelJobs() : 1);
 
     // Replaying a build that lost the race for UnrealBuildTool's shared
     // rules files takes a full run, so it is worth waiting long enough for

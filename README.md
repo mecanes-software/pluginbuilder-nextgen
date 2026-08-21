@@ -31,7 +31,7 @@ zipped and named the way FAB expects.
 
 | | |
 |---|---|
-| **Parallel builds** | Several plugins compile side by side instead of one after another. |
+| **Plugin queue** | Queue several plugins and walk away; each is built across every engine version you ticked. |
 | **Job queue** | Add jobs, reorder by priority, run them all or one at a time. |
 | **Per-job logs** | Each build has its own log, filtered per job, with severities parsed from the UAT output. |
 | **Individual cancel** | Stop one build without touching the others. |
@@ -57,26 +57,37 @@ EOSAuth · UE 5.4 · Win64+Android
 EOSAuth · UE 5.5 · Win64+Android
 ```
 
-The scheduler runs up to *N* tasks at a time (2 by default, configurable up to
-8). When one finishes, the next queued task takes the slot it freed:
+A slot holds a **plugin**, not a task. Each worker takes one plugin, builds its
+engine versions in the order they were queued, and picks up the next plugin
+only once it is done:
 
 ```
-slot 1   EOSAuth 5.4  ████████████░░░░  →  EOSAuth 5.6  ████░░░░░░░░
-slot 2   ASA 5.5      ██████████████░░  →  ASA 5.6      ██░░░░░░░░░░
-waiting  EOSAuth 5.6, ASA 5.6
+worker 1   EOSAuth 5.4  ██████  →  EOSAuth 5.5  ██████  →  EOSAuth 5.6  ███
+waiting    ASA 5.4, ASA 5.5, ASA 5.6
 ```
 
-**One build per engine version at a time.** AutomationTool guards itself with a
-mutex derived from the path of its own `AutomationTool.dll`, so two UAT runs
-started from the *same* engine installation collide and the second aborts with
-"A conflicting instance of AutomationTool is already running". The mutex is per
-installation, not global, which is why builds on *different* engine versions
-run genuinely side by side.
+**The number of workers ships at 1**, because on a single Windows account
+running two plugins at once buys nothing. Both halves of that were measured on
+a real two-plugin queue:
 
-The scheduler enforces this: a task whose engine is busy is stepped over rather
-than blocking the queue, so a job on another version starts immediately. UAT is
-also passed `-WaitForUATMutex`, so a build launched outside this application —
-from the editor, say — makes it wait rather than fail.
+- *Same engine version.* AutomationTool holds a mutex derived from the path of
+  its own `AutomationTool.dll`. We pass `-WaitForUATMutex`, so the second run
+  waits rather than aborting — it waited 2 min 15 s with its slot doing
+  nothing, then took as long as if it had simply been queued.
+- *Different engine versions.* These do run side by side, and they race over
+  UnrealBuildTool's rules assembly. For an installed engine that is compiled
+  into `%LOCALAPPDATA%\UnrealEngine\Intermediate\Build\BuildRules`, a path
+  carrying neither the engine version nor a build id, so every concurrent build
+  on the account shares it. Five tasks died there in a single run; four
+  recovered on a retry and one did not.
+
+Raising the limit therefore costs reliability without saving time. It stays a
+setting, for machines where that is not true.
+
+A build that loses that race is replayed rather than reported as broken: the
+failure is recognised by its message and the task is run again, up to three
+attempts. `-WaitForUATMutex` also means a build started outside this
+application — from the editor, say — makes ours wait instead of fail.
 
 Two builds is the default on purpose: UAT already saturates several cores, and
 past two or three concurrent builds the gain collapses under disk and memory
