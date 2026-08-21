@@ -3,7 +3,10 @@
 #include "core/exec/UatCommandBuilder.h"
 
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFileDialog>
+#include <QStandardPaths>
+#include <QTimer>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSettings>
@@ -42,6 +45,7 @@ void SettingsManager::load()
     QSettings s;
 
     m_defaultDistPath       = s.value(QStringLiteral("general/defaultDistPath")).toString();
+    m_logsPath              = s.value(QStringLiteral("general/logsPath")).toString();
     m_maxParallelJobs       = s.value(QStringLiteral("general/maxParallelJobs"), 1).toInt();
 
     // One-time migration: the number used to count concurrent *tasks*
@@ -86,6 +90,7 @@ void SettingsManager::save()
     QSettings s;
     s.setValue(QStringLiteral("general/defaultDistPath"),       m_defaultDistPath);
     s.setValue(QStringLiteral("general/maxParallelJobs"),       m_maxParallelJobs);
+    s.setValue(QStringLiteral("general/logsPath"),             m_logsPath);
     s.setValue(QStringLiteral("general/checkUpdatesOnStartup"), m_checkUpdatesOnStartup);
 
     s.setValue(QStringLiteral("unreal/installs"),
@@ -100,12 +105,14 @@ void SettingsManager::reset()
     m_registry.clear();
     m_defaultDistPath.clear();
     m_maxParallelJobs       = 1;
+    m_logsPath.clear();
     m_checkUpdatesOnStartup = true;
 
     detectUnrealInstalls();
 
     emit defaultDistPathChanged();
     emit maxParallelJobsChanged();
+    emit logsPathChanged();
     emit checkUpdatesOnStartupChanged();
     emit unrealInstallsChanged();
     for (const char *version : kShimVersions)
@@ -185,6 +192,75 @@ void SettingsManager::browseUnrealInstall()
     const QString version = UnrealDetector::versionFromPath(dir);
     if (addUnrealInstall(version, dir))
         emit ubtPathPicked(version, dir);
+}
+
+namespace {
+// Une detection bouclee en quelques millisecondes ferait clignoter
+// l indicateur : en dessous de ce seuil, on le laisse visible.
+constexpr int kMinimumBusyMs = 420;
+} // namespace
+
+void SettingsManager::detectUnrealInstallsAsync()
+{
+    if (m_detecting)
+        return;
+
+    m_detecting = true;
+    emit detectingChanged();
+
+    // Rendre la main a la boucle d evenements : sans cela l interface ne peint
+    // jamais l etat occupe qu on vient de lever.
+    QTimer::singleShot(0, this, [this] {
+        QElapsedTimer elapsed;
+        elapsed.start();
+
+        const int added = detectUnrealInstalls();
+
+        const int remaining =
+            qMax(0, kMinimumBusyMs - int(elapsed.elapsed()));
+        QTimer::singleShot(remaining, this, [this, added] {
+            m_detecting = false;
+            emit detectingChanged();
+            emit detectionFinished(added);
+        });
+    });
+}
+
+QString SettingsManager::logsPath() const { return m_logsPath; }
+
+void SettingsManager::setLogsPath(const QString &v)
+{
+    if (m_logsPath == v)
+        return;
+    m_logsPath = v;
+    save();
+    emit logsPathChanged();
+}
+
+QString SettingsManager::effectiveLogsPath() const
+{
+    if (!m_logsPath.isEmpty())
+        return m_logsPath;
+    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+           + QStringLiteral("/logs");
+}
+
+void SettingsManager::browseLogsPath()
+{
+    const QString dir = QFileDialog::getExistingDirectory(
+        nullptr,
+        tr("Choose where build logs are written"),
+        effectiveLogsPath(),
+        QFileDialog::ShowDirsOnly | QFileDialog::DontResolveSymlinks);
+
+    if (dir.isEmpty())
+        return;
+    setLogsPath(dir);
+}
+
+void SettingsManager::resetLogsPath()
+{
+    setLogsPath(QString());
 }
 
 int SettingsManager::detectUnrealInstalls()

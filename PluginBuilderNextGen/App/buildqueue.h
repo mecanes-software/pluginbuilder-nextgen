@@ -188,10 +188,16 @@ public:
      */
     Q_INVOKABLE int     clearLogs();
 
+    //! Point the writer at the configured folder, and tell QML about it.
+    void applyLogsDirectory();
+
     //! Ouvre le fichier journal complet du job dans l editeur par defaut.
     Q_INVOKABLE void    openJobLogFile(const QString &id) const;
 
 signals:
+    //! The logs folder moved, so anything showing it must re-read it.
+    void logsFolderChanged();
+
     void runningChanged();
     void activeCountChanged();
     void pausedChanged();
