@@ -1,7 +1,21 @@
 
 cmake_minimum_required(VERSION 3.21.1)
 
+# EN: Optional Qt Insight (usage analytics) link switch, consumed below by
+# FR: Interrupteur optionnel de liaison Qt Insight (analytics d'usage), utilise
+# FR: plus bas par include(insight OPTIONAL).
 option(LINK_INSIGHT "Link Qt Insight Tracker library" ON)
+# EN: Qt Design Studio components (Dependencies/Components/): disabled by default.
+# EN:
+# EN: The application imports none of them. Building them creates targets with
+# EN: very long names -- for example
+# EN: QuickUltraLiteStudioComponentsplugin_QtQuickUltralite_Studio_ComponentsPlugin
+# EN: -- whose .moc file reaches 263 characters as soon as the build folder sits
+# EN: in a slightly deep tree. Windows caps paths at 260, so moc cannot create
+# EN: the file and the build fails on ".moc: No such file or directory", an
+# EN: error that looks like a code problem without being one.
+# EN:
+# EN: Turn them back ON if a QDS component is really used in the QML.
 #
 # Composants Qt Design Studio (Dependencies/Components/) : desactives par
 # defaut.
@@ -17,11 +31,24 @@ option(LINK_INSIGHT "Link Qt Insight Tracker library" ON)
 #
 # Les remettre a ON si un composant QDS est reellement utilise dans le QML.
 option(BUILD_QDS_COMPONENTS "Build design studio components" OFF)
+# EN: Builds the 11 unit-test suites from tests/ and calls enable_testing().
+# EN: This is the switch that keeps the PbCore backend covered without QML.
+# FR: Construit les 11 suites de tests unitaires de tests/ et appelle
+# FR: enable_testing(). C'est l'interrupteur qui garde le backend PbCore couvert
+# FR: sans QML.
 option(BUILD_PB_TESTS "Build Plugin Builder unit tests" ON)
 
 project(PluginBuilderNextGenApp LANGUAGES CXX)
 
-# Version de l application.
+# EN: Application version.
+# EN:
+# EN: Deliberately a plain variable, NOT project()'s VERSION keyword:
+# EN: qt_add_qml_module uses ${PROJECT_VERSION} as the default version of QML
+# EN: modules. Setting project(VERSION 0.3.0) therefore pushed every module --
+# EN: including the Qt Design Studio ones under Dependencies/ -- to version 0.3,
+# EN: and imports expecting 1.0 failed at startup with
+# EN: "StudioApplication is not a type".
+# FR: Version de l application.
 #
 # Volontairement une variable simple, et NON le mot-cle VERSION de project() :
 # qt_add_qml_module utilise ${PROJECT_VERSION} comme version par defaut des
@@ -31,6 +58,13 @@ project(PluginBuilderNextGenApp LANGUAGES CXX)
 # "StudioApplication is not a type".
 set(PB_VERSION "0.3.0")
 
+# EN: Build setup: make qds.cmake and cmake/insight.cmake findable, run AUTOMOC,
+# EN: and place generated QML modules under <build>/qml. QML_IMPORT_PATH is a
+# EN: cache entry used only by Qt Creator's code model.
+# FR: Reglage du build : rend qds.cmake et cmake/insight.cmake trouvables,
+# FR: active AUTOMOC et place les modules QML generes sous <build>/qml.
+# FR: QML_IMPORT_PATH est une entree de cache utilisee seulement par le modele
+# FR: de code de Qt Creator.
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
 set(CMAKE_AUTOMOC ON)
@@ -41,14 +75,29 @@ set(QML_IMPORT_PATH ${QT_QML_OUTPUT_DIRECTORY}
     FORCE
 )
 
+# EN: Qt 6.8 baseline; LinguistTools drives qt_add_translations below.
+# FR: Base Qt 6.8 ; LinguistTools alimente qt_add_translations plus bas.
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickTimeline ShaderTools Network LinguistTools)
 qt_standard_project_setup()
 
 
-# Business logic lives in its own Qt-Core-only static library so that the
-# unit tests can link it without dragging in QML or Widgets.
+# EN: Business logic lives in its own Qt-Core-only static library so that the
+# EN: unit tests can link it without dragging in QML or Widgets. This library is
+# EN: PbCore, defined in App/core/CMakeLists.txt and linked by every suite in
+# EN: tests/ through the core/<area>/<File>.h headers.
+# FR: La logique metier vit dans sa propre bibliotheque statique limitee a Qt
+# FR: Core, pour que les tests unitaires la lient sans tirer QML ni Widgets.
+# FR: Cette bibliotheque est PbCore, definie dans App/core/CMakeLists.txt et
+# FR: liee par chaque suite de tests/ via les en-tetes core/<zone>/<Fichier>.h.
 add_subdirectory(App/core)
 
+# EN: Application target: the QML-facing models and helpers from App/. main.cpp
+# EN: is added by App/CMakeLists.txt so a QDS regeneration cannot drop it; the
+# EN: resource embeds qtquickcontrols2.conf at :/qtquickcontrols2.conf.
+# FR: Cible applicative : les modeles et helpers de App/ exposes au QML.
+# FR: main.cpp est ajoute par App/CMakeLists.txt pour qu une regeneration QDS ne
+# FR: le perde pas ; la ressource embarque qtquickcontrols2.conf sous
+# FR: :/qtquickcontrols2.conf.
 qt_add_executable(${CMAKE_PROJECT_NAME}
     App/buildjob.h App/buildjob.cpp
     App/buildjobmodel.h App/buildjobmodel.cpp
@@ -64,7 +113,11 @@ qt_add_resources(${CMAKE_PROJECT_NAME} "configuration"
     FILES
         qtquickcontrols2.conf)
 
-# qds.cmake est genere par Qt Design Studio et lie QtQuickDesignerComponents
+# EN: qds.cmake is generated by Qt Design Studio and links
+# EN: QtQuickDesignerComponents unconditionally. Rather than editing a file the
+# EN: tool regenerates, provide an empty target when the components are not
+# EN: built: the link stays valid and the change survives a QDS regeneration.
+# FR: qds.cmake est genere par Qt Design Studio et lie QtQuickDesignerComponents
 # sans condition. Plutot que de modifier un fichier regenere par l outil, on
 # fournit une cible vide quand les composants ne sont pas construits : le lien
 # reste valide et la modification survit a une regeneration par QDS.
@@ -82,8 +135,17 @@ if (LINK_INSIGHT)
     include(insight OPTIONAL)
 endif ()
 
-# ── QApi ──────────────────────────────────────────────────────────────────
-# Bibliotheque maison de requetes HTTP, integree en submodule (libs/QApi).
+# EN: ── QApi ─────────────────────────────────────────────────────────────────
+# EN: In-house HTTP request library, integrated as the libs/QApi submodule.
+# EN: It is declared here rather than through add_subdirectory(libs/QApi): the
+# EN: QApi CMakeLists also registers its own test suite, which calls real
+# EN: network endpoints. Pulling it in as-is would make our ctest depend on a
+# EN: connection. Its sources are therefore compiled statically, which also
+# EN: avoids shipping a DLL.
+# EN: A clone without --recurse-submodules leaves libs/QApi empty, and CMake
+# EN: then failed on an obscure "Cannot find source file". Better to say what to do.
+# FR: ── QApi ──────────────────────────────────────────────────────────────────
+# FR: Bibliotheque maison de requetes HTTP, integree en submodule (libs/QApi).
 # Elle est declaree ici plutot que via add_subdirectory(libs/QApi) : le
 # CMakeLists de QApi enregistre aussi sa propre suite de tests, qui interroge
 # de vrais points d acces reseau. La tirer telle quelle rendrait notre ctest
@@ -111,18 +173,29 @@ target_link_libraries(QApi PUBLIC
     Qt${QT_VERSION_MAJOR}::Core
     Qt${QT_VERSION_MAJOR}::Network
 )
-# En statique, les deux cotes doivent voir la meme macro d export : sans cela
+# EN: In a static build both sides must see the same export macro: otherwise
+# EN: QAPI_EXPORT would be dllimport in the consumer and linking would fail.
+# FR: En statique, les deux cotes doivent voir la meme macro d export : sans cela
 # QAPI_EXPORT vaudrait dllimport chez le consommateur et le lien echouerait.
 target_compile_definitions(QApi PUBLIC QAPI_LIBRARY)
 
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE PbCore QApi)
 
-# La version du projet est lue a l execution par UpdateChecker.
+# EN: The project version is read at runtime by UpdateChecker.
+# FR: La version du projet est lue a l execution par UpdateChecker.
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
     PB_APP_VERSION="${PB_VERSION}")
 
-# ── Traductions ───────────────────────────────────────────────────────────
-# L interface est ecrite en anglais : l outil s adresse a la communaute FAB.
+# EN: ── Translations ──────────────────────────────────────────────────────────
+# EN: The UI is written in English: the tool targets the FAB community. French
+# EN: is provided as a translation, following the bilingual README pattern of
+# EN: the other Mecanes projects.
+# EN:
+# EN: qt_add_translations compiles the .ts files to .qm and embeds them in the
+# EN: resources; `cmake --build . --target update_translations` refreshes the
+# EN: .ts files from the sources.
+# FR: ── Traductions ───────────────────────────────────────────────────────────
+# FR: L interface est ecrite en anglais : l outil s adresse a la communaute FAB.
 # Le francais est fourni en traduction, sur le meme modele que les README
 # bilingues des autres projets Mecanes.
 #
@@ -135,10 +208,20 @@ qt_add_translations(${CMAKE_PROJECT_NAME}
 )
 
 if (BUILD_PB_TESTS)
+    # EN: Registers ctest and the 11 suites; see tests/CMakeLists.txt.
+    # FR: Enregistre ctest et les 11 suites ; voir tests/CMakeLists.txt.
     enable_testing()
     add_subdirectory(tests)
 endif()
 
+# EN: ── Deployment ───────────────────────────────────────────────────────────
+# EN: GNUInstallDirs supplies the platform install directories; the executable
+# EN: goes to bin/ (or the bundle root on macOS) and the library to lib/.
+# EN: Tests are never installed.
+# FR: ── Deploiement ──────────────────────────────────────────────────────────
+# FR: GNUInstallDirs fournit les dossiers d installation de la plateforme ;
+# FR: l executable va dans bin/ (ou a la racine du bundle sous macOS) et la
+# FR: bibliotheque dans lib/. Les tests ne sont jamais installes.
 include(GNUInstallDirs)
 install(TARGETS ${CMAKE_PROJECT_NAME}
   BUNDLE DESTINATION .

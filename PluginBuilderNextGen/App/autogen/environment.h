@@ -68,8 +68,8 @@ Q_IMPORT_QML_PLUGIN(QtQuick_Studio_EventSystemPlugin)
  *     est donc reproductible sur toute machine.
  */
 inline void set_qt_environment() {
-    qputenv("QML_COMPAT_RESOLVE_URLS_ON_ASSIGNMENT", "1");
-    qputenv("QT_QUICK_CONTROLS_CONF", ":/qtquickcontrols2.conf");
+    qputenv("QML_COMPAT_RESOLVE_URLS_ON_ASSIGNMENT", "1"); ///< EN: Keep historical immediate URL resolution. / FR: Conserve la résolution immédiate historique des URL.
+    qputenv("QT_QUICK_CONTROLS_CONF", ":/qtquickcontrols2.conf"); ///< EN: Use the application's compiled Controls style. / FR: Utilise le style Controls compilé de l'application.
 }
 
 #endif // APP_ENVIRONMENT_H

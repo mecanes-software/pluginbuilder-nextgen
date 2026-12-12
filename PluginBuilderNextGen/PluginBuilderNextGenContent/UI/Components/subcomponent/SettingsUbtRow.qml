@@ -1,3 +1,8 @@
+// EN: SettingsUbtRow.qml — one Unreal Engine installation row in the Settings
+//     dialog: name, resolved RunUAT.bat path, warning flag, Browse and Remove.
+// FR: SettingsUbtRow.qml — une ligne d installation Unreal Engine dans le
+//     dialogue Settings : nom, chemin RunUAT.bat resolu, drapeau d
+//     avertissement, Browse et Remove.
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
@@ -7,22 +12,34 @@ Rectangle {
     height: 54
     color: "transparent"
 
+    // EN: Engine display name (e.g. "UE_5.4").
+    // FR: Nom affiché du moteur (ex. « UE_5.4 »).
     property string label:    ""
+    // EN: Resolved path to RunUAT.bat; empty when not configured.
+    // FR: Chemin résolu vers RunUAT.bat ; vide si non configuré.
     property string pathText: ""
 
-    // removable : affiche le bouton de suppression. Les lignes viennent
-    // desormais d une liste dynamique, donc chacune doit pouvoir etre retiree.
+    // EN: removable: shows the remove button. Rows now come from a dynamic
+    //     list, so each one must be removable.
+    // FR: removable : affiche le bouton de suppression. Les lignes viennent
+    //     desormais d une liste dynamique, donc chacune doit pouvoir etre retiree.
     property bool removable: false
 
-    // warning : le chemin est enregistre mais ne contient pas de RunUAT.bat
-    // exploitable. Le signaler ici evite un echec dix minutes plus tard.
+    // EN: warning: the path is stored but contains no usable RunUAT.bat.
+    //     Flagging it here avoids a failure ten minutes later.
+    // FR: warning : le chemin est enregistre mais ne contient pas de RunUAT.bat
+    //     exploitable. Le signaler ici evite un echec dix minutes plus tard.
     property bool warning: false
 
+    // EN: Browse / Remove clicked; the caller picks a path or removes the row.
+    // FR: Browse / Remove cliqué ; l appelant choisit un chemin ou retire la ligne.
     signal browseClicked()
     signal removeClicked()
 
-    // Palette héritée depuis App.qml via attachement parent → non disponible
-    // On duplique les couleurs nécessaires
+    // EN: Palette inherited from App.qml through the parent chain -> not available
+    //     here. The needed colours are duplicated.
+    // FR: Palette héritée depuis App.qml via attachement parent → non disponible
+    //     On duplique les couleurs nécessaires
     property color colorLine:    "#2a3447"
     property color colorBgSoft:  "#131820"
     property color colorLineSoft:"#344055"
@@ -46,7 +63,8 @@ Rectangle {
             Layout.minimumWidth: 52
         }
 
-        // Champ chemin — lit depuis settingsManager via pathText
+        // EN: Path field — read from settingsManager through pathText.
+        // FR: Champ chemin — lit depuis settingsManager via pathText
         Rectangle {
             Layout.fillWidth: true
             height: 36; radius: 10
@@ -58,8 +76,10 @@ Rectangle {
                 anchors.left: parent.left; anchors.leftMargin: 12
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.pathText !== "" ? root.pathText : "Not configured"
-                // 12 etait lisible tant que le champ etait etroit ; il occupe
-                // maintenant toute la largeur laissee libre.
+                // EN: 12 was readable while the field was narrow; it now takes all the
+                //     remaining width.
+                // FR: 12 etait lisible tant que le champ etait etroit ; il occupe
+                //     maintenant toute la largeur laissee libre.
                 font.pixelSize: 13; font.family: "Courier New"
                 color: root.pathText !== "" ? root.colorTxtSoft : root.colorTxtDim
                 elide: Text.ElideMiddle
@@ -67,7 +87,8 @@ Rectangle {
             }
         }
 
-        // Avertit quand le dossier ne contient pas de RunUAT.bat.
+        // EN: Warns when the folder does not contain a RunUAT.bat.
+        // FR: Avertit quand le dossier ne contient pas de RunUAT.bat.
         Label {
             visible: root.warning
             text: qsTr("no RunUAT")
@@ -75,10 +96,14 @@ Rectangle {
             color: root.colorAmber
         }
 
-        // Bouton Browse — appelle settingsManager.browseUbtPath()
+        // EN: Browse button — calls settingsManager.browseUbtPath().
         //
-        // Il vire au bleu au survol, comme la croix vire au rouge : sans retour
-        // visuel rien ne dit qu il est cliquable.
+        //     It turns blue on hover, just as the cross turns red: without visual
+        //     feedback nothing says it is clickable.
+        // FR: Bouton Browse — appelle settingsManager.browseUbtPath()
+        //
+        //     Il vire au bleu au survol, comme la croix vire au rouge : sans retour
+        //     visuel rien ne dit qu il est cliquable.
         Rectangle {
             width: 80; height: 36; radius: 10
             color: browseHov.hovered ? root.colorAccentSoft : root.colorPanelHi
@@ -104,7 +129,8 @@ Rectangle {
             }
         }
 
-        // Bouton de suppression de l installation.
+        // EN: Remove button for this installation.
+        // FR: Bouton de suppression de l installation.
         Rectangle {
             visible: root.removable
             width: 36; height: 36; radius: 10

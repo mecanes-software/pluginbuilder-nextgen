@@ -1,7 +1,7 @@
 # Backend (C++)
 
-This page documents the `PluginBuilderNextGen/App` layer. All classes are on the
-GUI thread; long-running work is delegated to `QProcess`.
+This page documents the C++ layer: `PbCore` in `PluginBuilderNextGen/App/core/`
+and the QML adapters in `PluginBuilderNextGen/App/`.
 
 ## 1. Object graph
 
@@ -9,320 +9,419 @@ GUI thread; long-running work is delegated to `QProcess`.
 
 ```text
 QApplication
-├─ SettingsManager        (QSettings + UE detection)
+├─ SettingsManager        (QSettings + UE registry + detection)
 ├─ LogModel               (live log model)
-└─ BuildQueue             (orchestrator)
-   ├─ BuildJobModel       (jobs)
-   ├─ JobStorage          (jobs.json)
-   └─ BuildRunner         (QProcess + ZipHelper)
+├─ DiagnosticModel        (filtered compiler diagnostics)
+├─ BuildQueue             (QML facade)
+│  ├─ BuildJobModel       (jobs)
+│  ├─ JobStorage          (jobs.json)
+│  ├─ TaskScheduler       (concurrency)
+│  │  └─ ProcessTaskRunner × N
+│  │     ├─ UatCommandBuilder
+│  │     └─ PostBuildPipeline
+│  └─ JobLogWriter        (per-job log files)
+├─ UnrealInstallModel     (read-only view of the registry)
+└─ UpdateChecker          (GitHub releases via QApi)
 ```
 
-The first three objects are exposed to QML as context properties:
+The objects exposed to QML as context properties are:
 
 ```cpp
-engine.rootContext()->setContextProperty("buildQueue", queue);
-engine.rootContext()->setContextProperty("logModel", logModel);
+engine.rootContext()->setContextProperty("buildQueue",      queue);
+engine.rootContext()->setContextProperty("logModel",        logModel);
+engine.rootContext()->setContextProperty("diagnostics",     diagnostics);
 engine.rootContext()->setContextProperty("settingsManager", settings);
+engine.rootContext()->setContextProperty("unrealInstalls",  unrealInstalls);
+engine.rootContext()->setContextProperty("updateChecker",   updateChecker);
 ```
 
-## 2. `BuildJob`
+`main.cpp` also installs the translator before creating the engine, so `qsTr()`
+is resolved from the first render. If no catalogue matches the system locale,
+nothing is installed and English is used — that is intentional.
 
-`BuildJob` is a `QObject` with `Q_PROPERTY` declarations so the same data can be
-read from C++ and QML. It is a pure data object with validation on write.
+## 2. PbCore model types
 
-### Properties
+### `BuildTypes`
 
-| Property | Type | Notes |
-|---|---|---|
-| `id` | `QString` | UUID, immutable after creation (except storage de-duplication) |
-| `name` | `QString` | trimmed, max 200 chars |
-| `version` | `QString` | max 64 chars |
-| `pluginPath` | `QString` | cleaned path, max 4096 chars |
-| `distPath` | `QString` | cleaned output folder |
-| `ueVersions` | `QStringList` | deduplicated, empty values removed, max 32 |
-| `platforms` | `QStringList` | same limits |
-| `buildProfile` | `QString` | `Production` or `Debug` |
-| `priority` | `QString` | `Normal`, `High`, `Urgent` |
-| `optFAB` … `optValidation` | `bool` | packaging options |
-| `status` | `QString` | queued/building/done/failed/partial/cancelled |
-| `progress` | `int` | clamped 0–100 |
-| `message` | `QString` | short status text |
+Shared enums and value types:
 
-### FAB preset
+- `JobStatus`: `Queued`, `Running`, `Succeeded`, `Failed`, `Cancelled`,
+  `PartiallyFailed`.
+- `TaskStatus`: `Pending`, `Running`, `Succeeded`, `Failed`, `Cancelled`.
+- `Priority`: `Normal = 0`, `High = 1`, `Urgent = 2`.
+- `BuildProfile`: `Production` (adds `-Rocket`), `Debug`.
+- `LogLevel`: `Info`, `Warning`, `Error`, `Success`.
+- `PackagingOptions`: `fabPreset`, `zip`, `cleanIntermediate`, `cleanBinaries`,
+  `validate`, with `effective*()` accessors read as-is by the pipeline.
 
-`setOptFAB(true)` forces:
+`toKey()` / `*FromKey()` are the only conversion point between enums and the
+stable strings written to `jobs.json` and read by QML. They are deliberately not
+named `toString`/`fromString`: QTest resolves its value formatter through
+argument-dependent lookup and would pick up a free `pb::toString(enum)`.
 
-- `optZIP = true`
-- `optCleanInter = true`
-- `optCleanBin = true`
+### `BuildTask`
 
-The same normalisation is applied by `fromJson()` for old queue files. `BuildQueue`
-sets the individual options **before** `setOptFAB()` so the preset wins.
+One plugin × one Engine version. Fields: `taskId`, `jobId`, `jobName`,
+`jobVersion`, `pluginPath`, `outputRoot`, `ueVersion`, `enginePath`, `platforms`,
+`profile`, `options`, `priority`.
 
-### JSON
+Helpers:
 
-`toJson()` writes every property. `fromJson()` sanitises the input:
+| Method | Meaning |
+|---|---|
+| `packageName()` | `EOSAuth_UE5.4_v1.0` — shared by the folder and the archive |
+| `stagingDir()` | `outputRoot/.staging/<packageName>-<id8>`; unique per concurrent task |
+| `isValid()` | task carries enough information to run |
+| `resourceKey()` | normalised Engine path, used to reason about UAT's mutex |
 
-- invalid/missing UUID → generated UUID;
-- unknown status → `queued`;
-- progress clamped;
-- lists deduplicated and bounded;
-- unknown build profile → `Production`;
-- unknown priority → `Normal`;
-- invalid FAB/package combination → FAB preset applied.
+### `JobExecution`
 
-`assignId()` exists for `JobStorage` de-duplication.
+Aggregates one job's tasks. It records each task's status, progress and whether
+it started, and derives:
 
-## 3. `BuildJobModel`
+- `status()`: `Succeeded` only when every task succeeded; `Failed` when every
+  task failed; `PartiallyFailed` for a mixed outcome; `Cancelled` when every
+  finished task was cancelled.
+- `progress()`: average across tasks; succeeded counts as 100, failed/cancelled
+  keeps its last percentage.
+- `isComplete()`: every registered task has finished.
+- `taskIds()`, `hasTask()`, `finishedTasks()`, `totalTasks()`.
 
-`BuildJobModel` derives from `QAbstractListModel` and exposes one role per job
-field (`name`, `status`, `progress`, `meta`, `ueVersionsStr`, …).
+## 3. PbCore exec
 
-- `addJob(job)` sets the model as the job parent, calls `beginInsertRows()` and
-  connects all job signals.
-- `removeJob(id)` finds the row, calls `beginRemoveRows()` and `deleteLater()`.
-- `replaceAll(jobs)` is used by `JobStorage`; it re-parents the jobs.
-- `setData()` supports status/progress/message.
-- `connectJob()` emits `dataChanged()` with the **specific roles** affected, not
-  a blanket refresh. `MetaRole`, `UeVersionsStrRole` and `PlatformsStrRole` are
-  updated together with their source lists.
+### `ITaskRunner` / `ITaskRunnerFactory`
 
-## 4. `BuildQueue`
+Abstract executor for exactly one task. Each runner owns its task and process,
+and never shares mutable state with another runner.
 
-`BuildQueue` is the only backend object the UI should call for queue actions.
+`Result` carries `taskId`, `jobId`, `status`, `exitCode`, `errorMessage`,
+`producedPath` and `retryable`. Signals: `progress(taskId, percent)`,
+`logLine(taskId, level, message)` and `finished(result)`, emitted exactly once.
 
-### Public API
+The factory is injected into the scheduler so tests can swap in
+`FakeTaskRunner`.
+
+### `TaskScheduler`
+
+Runs up to N plugins concurrently in priority order.
 
 | Method | Purpose |
 |---|---|
-| `addJob(...)` → `QString` | validate, create and persist a job; returns its id or an empty string |
-| `updateJob(...)` → `bool` | update a queued/partial job |
-| `removeJob(id)` | cancel + remove + persist |
-| `clearAll()` | cancel everything, clear the model and counters |
-| `startQueue()` | enqueue all `queued`/`partial` jobs by priority |
-| `buildNow(id)` | enqueue one job immediately (after current tasks) |
-| `pauseQueue()` / `resumeQueue()` | stop/restart task scheduling |
-| `cancelJob(id)` | remove queued tasks and kill the current task if it belongs to the job |
-| `cancelRunning()` | cancel the active job only |
-| `exportJobs(path)` / `importJobs(path)` | JSON queue exchange |
-| `logsFolder()` / `openLogsFolder()` | log location |
-| `urlToLocalFile(url)` | safe QML URL → local path conversion |
+| `enqueue(task)` / `enqueue(list)` | Add work; a stable sort keeps FIFO within a priority |
+| `setMaxParallel(n)` | Clamp to [1, 8]; raising starts queued work immediately, lowering never kills a running task |
+| `setMaxAttempts(n)` | Clamp to [1, 5]; only `retryable` failures are replayed |
+| `setRetryDelayMs(ms)` | Delay before a replay; 0 replays synchronously |
+| `setPaused(bool)` | Stop starting new tasks; running ones finish |
+| `cancelTask(id)` | Cancel one task, pending or running |
+| `cancelJob(jobId)` | Cancel every task of one job, leave the others |
+| `cancelAll()` | Cancel everything |
+| `activeCount()` / `pendingCount()` / `isIdle()` | Introspection |
+| `taskCountForJob(jobId)` | Pending plus running tasks for a job |
 
-### Task accounting
+Signals: `taskStarted`, `taskProgress`, `taskLog`, `taskFinished`, `idle`,
+`activeCountChanged`, `pendingCountChanged`.
 
-```cpp
-struct JobProgress {
-    int  total     { 0 };
-    int  remaining { 0 };
-    bool success   { true };
-};
-QHash<QString, JobProgress> m_jobProgress;
-```
+Internals worth knowing:
 
-- `enqueueJob()` computes `total = ueVersions.size() * platforms.size()`.
-- `onRunnerTaskStarted()` sets `building` and increments `activeCount`.
-- `onRunnerFinished()` decrements `remaining`, accumulates `success`, updates
-  progress proportionally; only the last task sets `done`/`failed` and emits
-  `buildFinished`.
-- `m_cancelledJobs` suppresses the failure status for a killed task.
-- `recomputeRunning()` uses the runner state and pending tasks, not the UI status.
+- `m_activeJobs` records which plugins have a running task; a second version of
+  the same plugin cannot start until the first finishes.
+- `indexOfNextRunnable()` skips a blocked task instead of stalling the queue
+  behind it, so another plugin starts immediately.
+- `m_attempts` and `m_retryPending` implement retry accounting; a cancelled job
+  is not brought back by a pending replay.
+- `pump()` is re-entrancy guarded because a fake runner can finish
+  synchronously.
 
-### Priority
+### `ProcessTaskRunner`
 
-`priorityRank()` maps `Urgent=2`, `High=1`, `Normal=0`. `startQueue()` stable-sorts
-the queued jobs before enqueueing.
+One concrete runner = one `QProcess` + one archiver + one `PostBuildPipeline`.
+Nothing is shared with a sibling.
 
-### Logs
+- `start(task)` validates the descriptor when requested, creates the staging
+  directory, builds the UAT invocation with `UatCommandBuilder::build()`, and
+  starts the process.
+- `requestCancel()` sets the cancel flag, calls `terminate()`, then `kill()`
+  after `gracePeriodMs` (default 5000 ms). The result status is `Cancelled`.
+- `onProcessFinished()` interprets the exit code, checks for contention, and
+  starts the packaging pipeline on success.
+- `reportBuildProgress()` maps the raw UAT percentage into 0–85%, counting
+  platform counter restarts and clamping so the bar never moves backwards.
+- `setExtraArguments()` appends engine-specific switches to every invocation.
 
-`onRunnerLogLine()` writes to `LogModel` and to a per-job file:
+`ProcessTaskRunnerFactory` creates runners and applies extra arguments.
 
-```text
-<AppData>/logs/<safeJobName>_<jobId8>.log
-```
+### `UatCommandBuilder`
 
-The name is sanitised to `[A-Za-z0-9._-]`. All tasks of a job share the file.
-
-### Elapsed time
-
-`m_elapsed` + `m_elapsedTimer` expose a live `hh:mm:ss` string while a build is
-active. The timer stops when no task/process remains.
-
-## 5. `BuildRunner`
-
-### Validation
-
-`validateTask()` checks:
-
-- `jobId` non-empty;
-- UE version matches `^\d{1,2}\.\d{1,2}$`;
-- platform matches `^[A-Za-z][A-Za-z0-9_]{0,31}$`;
-- profile is `Production` or `Debug`;
-- `pluginPath` and `distPath` are non-empty and contain no `& | < > ^ % ! "`
-  or CR/LF;
-- the `.uplugin` file exists and has the right extension.
-
-If `optValidation` is true, `validateUplugin()` parses the JSON and requires
-`FileVersion`. Success is logged as `Plugin validation passed`.
-
-### Process lifecycle
-
-```mermaid
-sequenceDiagram
-    participant BR as BuildRunner
-    participant QP as QProcess
-    participant UBT as UBT
-
-    BR->>BR: startNext()
-    BR->>BR: validateTask()
-    BR->>QP: setProgram(UBT or .bat)
-    BR->>QP: setArguments(...)
-    BR->>QP: start()
-    QP->>UBT: spawn
-    UBT-->>QP: merged stdout/stderr
-    QP-->>BR: readyReadStandardOutput
-    BR->>BR: parseProgress / parseLevel
-    BR-->>BQ: logLine + progressChanged
-    UBT-->>QP: exit
-    QP-->>BR: finished(exitCode, status)
-    BR->>BR: finishCurrentTask()
-```
-
-- Channels are merged (`MergedChannels`) so `stderr` is not lost.
-- `onProcessError()` only concludes on `FailedToStart`; crashes also emit
-  `finished()`, which is handled once.
-- `errorOccurred(Crashed)` is intentionally ignored to avoid a double
-  `taskFinished`.
-- A 2-hour `QTimer` kills the process tree and fails the task.
-- `killProcessTree()` uses `taskkill /PID <pid> /T /F` on Windows, then
-  `QProcess::kill()`.
-
-### Arguments
+Pure and static: no I/O, no state. `build(task, extra)` returns:
 
 ```text
-BuildPlugin
--Plugin=<absolute .uplugin path>
--Package=<distPath>/<pluginBase>_<ueVersion>_<platform>_<jobId8>
--TargetPlatforms=<platform>
--Configuration=<Shipping|Development>
+program:   <engine>/Engine/Build/BatchFiles/RunUAT.bat
+arguments: BuildPlugin
+           -Plugin=<raw plugin path>
+           -Package=<raw staging dir>
+           -TargetPlatforms=Win64+Linux
+           [-Rocket for Production]
+           -VS2022
+           -Progress
+           -WaitForUATMutex
+           [extra arguments]
+workingDirectory: RunUAT.bat's folder
 ```
 
-No embedded quotes are added; `QProcess` performs the CRT quoting. Values that
-could escape the argument (for a `.bat` run through `cmd.exe`) are rejected.
+Two rules are load-bearing:
 
-### Post-processing
+1. **UAT, not UBT.** `BuildPlugin` is an AutomationTool command. Pointing at
+   `RunUBT.bat` produces an unknown-command failure.
+2. **No hand-written quotes.** `QProcess` quotes each argument itself. Wrapping
+   a value in literal quotes passes the quote characters through and UAT cannot
+   find the file.
 
-`finishCurrentTask()`:
+`runUatPath()` tolerates an engine root, a path already ending in `RunUAT.bat`,
+or a `BatchFiles` directory. `targetPlatformsValue()` joins platforms with `+`,
+deduplicates, and falls back to `Win64` when empty.
 
-1. on success, `postProcess()` removes `Intermediate/` and/or `Binaries/` in the
-   plugin folder according to the options;
-2. if `optZIP` is true, `ZipHelper` creates `<packageDir>.zip`;
-3. `completeTask()` emits exactly one `taskFinished()` and schedules the next
-   task via a queued connection.
+### `OutputParser`
 
-`Prepare for FAB` is a preset; it does not create a Fab marketplace layout.
+Static helpers used by `ProcessTaskRunner`:
 
-### Success criteria
-
-A task succeeds when:
-
-- `ExitStatus == NormalExit`;
-- exit code is `0`;
-- no line classified as `ERROR` was seen during the run.
-
-## 6. `JobStorage`
-
-- Constructor creates the AppData directory.
-- `save()` uses `QSaveFile`; the previous file is copied to `.bak` first.
-- `writeJsonFile()` checks every write and `commit()`.
-- `load()` reads at most 16 MiB, parses into a temporary list, resets interrupted
-  `building` jobs to `queued`, and replaces the model only on success.
-- Invalid files are renamed to `jobs.corrupt-<timestamp>.json`.
-- `parseJson()` validates the root object/array, bounds to 5,000 jobs, regenerates
-  duplicate IDs and normalises jobs.
-- `serializeJson()` writes `schemaVersion: 1`.
-- Ownership: jobs are created without a parent; `BuildJobModel::replaceAll()`
-  re-parents them.
-
-## 7. `LogModel`
-
-`LogModel` stores all entries plus a sorted index list for the active filter.
-
-- `appendLine()` only emits `beginInsertRows()` when the visible row count
-  actually changes.
-- `removeOldestEntry()` removes the oldest **real** entry and keeps filtered
-  indexes consistent.
-- `clearForJob()` uses one model reset.
-- `setFilter()` / `clearFilter()` reset the model once and emit `countChanged`.
-- `setMaxEntries()` clamps to at least 1 and trims safely.
-
-## 8. `SettingsManager`
-
-### Storage
-
-- `ubt/path<digits>` keys store UBT paths (`path53` → UE 5.3, `path510` → 5.10).
-- `unreal/installs` is the legacy JSON array used by older builds; it is read and
-  merged for compatibility.
-- `general/defaultDistPath`, `general/checkUpdatesOnStartup`.
-
-### Detection
-
-`detectEngines()` looks at:
-
-1. `HKLM\SOFTWARE\EpicGames\Unreal Engine` and WOW6432Node;
-2. `HKCU\SOFTWARE\EpicGames\Unreal Engine` and `Epic Games` variants;
-3. `C:/ProgramData/Epic/EpicGamesLauncher/Data/Manifests/*.item`;
-4. common `Epic Games/UE_*` folders on C/D/E.
-
-`ubtPathForInstallDir()` prefers `RunUBT.bat`, then
-`Engine/Binaries/DotNET/UnrealBuildTool/UnrealBuildTool.exe`, then the
-AutomationTool variant.
-
-### Public API
-
-| Member | Purpose |
+| Helper | Purpose |
 |---|---|
-| `supportedUeVersions()` | base versions + configured dynamic versions |
-| `configuredVersions()` | versions with a non-empty path |
-| `detectedEngines()` | `QVariantList` of detected engines |
-| `autoCompleteUbtPaths()` | fill missing/invalid paths; returns the number added |
-| `removeUbtPath(version)` | delete a configuration (UI + legacy JSON + QSettings) |
-| `revision` / `revisionChanged` | forces QML Repeaters and chips to refresh |
+| `extractProgress(line)` | Reads UAT's `[X/Y]` counter |
+| `classify(line)` | Maps a line to `Info`, `Warning`, `Error` or `Success` |
+| `parseDiagnostic(line)` | Extracts file, line, column and message from MSVC/Clang output |
+| `looksLikeContention(line)` | Detects a lost race over the shared BuildRules lock |
 
-## 9. `ZipHelper`
+Severity is content-based; a warning is never promoted to an error just because
+it arrived on stderr.
 
-Tool order:
+## 4. PbCore config, IO and post
 
-1. `zipper.exe` next to the application, then `zipper` in `PATH`;
-2. Windows `tar.exe` (`-a -c -f`);
-3. Unix `zip` (`-r -q`).
+### `UnrealInstall` / `UnrealInstallRegistry` / `UnrealDetector`
 
-The destination is written as `<output>.tmp.zip` (the `.zip` suffix is required
-for `tar -a`), checked for existence and non-zero size, then renamed atomically.
-`onProcessExit()` verifies the archive before reporting success. No extraction is
-performed, so Zip Slip is not applicable to the current code.
+An installation is identified by its version string. It carries a display name,
+the Engine root (`enginePath`), an `obsolete` flag and an `autoDetected` flag.
+`isUsable()` checks that `RunUAT.bat` actually exists.
 
-## 10. `main.cpp`
+The registry:
 
-- sets organisation/application/version;
-- acquires a `QLockFile` (30 s stale timeout) and refuses a second instance;
-- creates the object graph;
-- exposes the three context properties;
-- forwards `BuildQueue::errorOccurred` to `qWarning`;
-- loads `qrc:/qt/qml/PluginBuilderNextGenContent/App.qml`;
-- adds the application `qml/` and `:/` import paths.
+- `addOrUpdate()` treats the version as identity, so adding `5.4` twice updates
+  rather than duplicates;
+- `mergeDetected()` never overwrites a hand-set path, only fills gaps;
+- `selectableInstalls()` excludes obsolete or unusable entries;
+- `toJson()` / `loadFromJson()` round-trip the list; garbage yields an empty
+  registry rather than a crash;
+- `sortInstalls()` orders versions naturally, newest last.
 
-## 11. Signals and slots
+`UnrealDetector` reads Epic's `LauncherInstalled.dat` and the per-version
+registry keys. `versionFromPath()` derives `5.4` from `.../UE_5.4`.
 
-| Signal | Emitted by | Consumed by |
+### `PlatformSupport`
+
+Pre-flight check for obviously impossible targets. On a non-macOS host, Apple
+platforms are rejected before UAT is launched; an Android target with a dangling
+`NDKROOT` is named explicitly. Unknown platforms are left to UAT — the check is
+conservative by design.
+
+### `JobLogWriter`
+
+One file per job, opened on the first line, appended with line buffering,
+flushed and closed when the job ends. `beginJob()` starts a fresh file for a
+re-run (it does not append to the previous session). `pruneOlderThan(30)` is
+called at startup. `removeAllLogs()` deletes files but skips a file a running
+build still holds open.
+
+Sanitisation keeps the job name safe for a file name: anything outside
+`[A-Za-z0-9._-]` becomes `_`.
+
+### `PostBuildPipeline`
+
+Stages, in order:
+
+1. Validate `Intermediate/` / `Binaries/` options.
+2. Ensure UAT actually produced the staging directory.
+3. Remove `Intermediate/` when requested.
+4. Remove `Binaries/` when requested.
+5. Refuse to archive an empty package.
+6. Compress when requested; verify the archive; then delete the staging folder.
+7. Without ZIP, keep the folder and report it as the produced path.
+
+`validatePluginDescriptor()` is a static pre-flight check: the file exists, has
+the `.uplugin` extension, parses as JSON, and carries `FileVersion`. It is used
+both by the runner before UAT and by `BuildQueue::validationProblems()`.
+
+### Archivers
+
+`SystemZipArchiver` uses `%SystemRoot%/System32/tar.exe` on Windows (deliberately
+not `tar` from `PATH`, which may be Git/MSYS and may not write ZIP) and `bsdtar`
+elsewhere. `NullArchiver` reports unavailability asynchronously. The pipeline
+degrades to an unzipped folder when no backend is supported.
+
+## 5. Adapters
+
+### `BuildJob`
+
+A `QObject` with `Q_PROPERTY` declarations, used from both C++ and QML. It is a
+data object with change-guarded setters.
+
+| Property | Type | Notes |
 |---|---|---|
-| `taskStarted(jobId, ueVersion, platform)` | `BuildRunner` | `BuildQueue::onRunnerTaskStarted` |
-| `progressChanged(jobId, percent)` | `BuildRunner` | `BuildQueue::onRunnerProgress` |
-| `logLine(jobId, level, text)` | `BuildRunner` | `BuildQueue::onRunnerLogLine` |
-| `taskFinished(jobId, success)` | `BuildRunner` | `BuildQueue::onRunnerFinished` |
-| `allFinished()` | `BuildRunner` | `BuildQueue::recomputeRunning` |
-| `runningChanged/pausedChanged` | `BuildQueue` | QML |
-| `buildStarted/buildFinished` | `BuildQueue` | QML |
-| `revisionChanged` | `SettingsManager` | QML chip/dialog sync |
+| `id` | `QString` | UUID, constant after creation |
+| `name` | `QString` | plugin name |
+| `version` | `QString` | plugin version |
+| `pluginPath` | `QString` | path to the `.uplugin` |
+| `distPath` | `QString` | output folder |
+| `ueVersions` | `QStringList` | Engine versions to build |
+| `platforms` | `QStringList` | all passed in one UAT call |
+| `buildProfile` | `QString` | `Production` or `Debug` |
+| `priority` | `QString` | `Normal`, `High`, `Urgent` |
+| `optFAB` … `optValidation` | `bool` | packaging options |
+| `status` | `QString` | `queued`/`building`/`done`/`failed`/`partial`/`cancelled` |
+| `progress` | `int` | 0–100 |
+| `message` | `QString` | short status text |
+| `lastOutputPath` | `QString` | package folder or archive from the last success |
 
-See [security.md](security.md) for the validation rules and
-[build-and-test.md](build-and-test.md) for test coverage.
+`toJson()` writes every field; `fromJson()` supplies defaults for missing keys
+(`optFAB`/`optZIP`/`optCleanInter`/`optValidation` default to true,
+`optCleanBin` to false, status to `queued`). `setOptFAB()` is a plain setter:
+the FAB preset is applied by the UI, not hidden in C++.
+
+### `BuildJobModel`
+
+`QAbstractListModel` with one role per job field (`name`, `status`, `progress`,
+`meta`, `ueVersionsStr`, `platformsStr`, `lastOutputPath`, …).
+
+- `addJob(job)` re-parents the job, calls `beginInsertRows()`, connects signals.
+- `removeJob(id)` finds the row, calls `beginRemoveRows()`, uses
+  `deleteLater()`.
+- `replaceAll(jobs)` is used by `JobStorage` on load/import.
+- `connectJob()` emits `dataChanged()` with the specific roles affected, not a
+  blanket refresh. `MetaRole`, `UeVersionsStrRole` and `PlatformsStrRole` are
+  updated with their source lists.
+
+### `BuildQueue`
+
+The only backend object the UI calls for queue actions.
+
+| Method | Purpose |
+|---|---|
+| `addJob(...)` → `QString` | create and persist a job; returns its id |
+| `updateJob(...)` | update an editable job |
+| `removeJob(id)` | cancel + remove + persist |
+| `clearAll()` | cancel everything, clear the model |
+| `startQueue()` | enqueue every `queued` job and unpause |
+| `buildNow(id)` | enqueue one job immediately and unpause |
+| `pauseQueue()` / `resumeQueue()` | stop/restart new starts |
+| `cancelJob(id)` / `cancelAll()` | cancellation without disturbing other jobs |
+| `isJobEditable(id)` | queued or finished jobs are editable; a building job is not |
+| `validationProblems(...)` | one sentence per blocker, before a job is created |
+| `openJobOutput(id)` | reveal the package/archive in the file manager |
+| `exportJobs(path)` / `importJobs(path)` | JSON queue exchange |
+| `logsFolder()` / `openLogsFolder()` / `clearLogs()` | log location and cleanup |
+| `openJobLogFile(id)` | open the job's full log |
+
+Signals: `runningChanged`, `activeCountChanged`, `pausedChanged`,
+`maxParallelJobsChanged`, `jobAdded`, `jobRemoved`, `jobUpdated`,
+`buildStarted`, `buildFinished`, `errorOccurred`, `statsChanged`,
+`logsFolderChanged`.
+
+Task flow:
+
+1. `submit(job)` calls `planTasks()` → one `BuildTask` per Engine version.
+2. A fresh `JobExecution` is registered; diagnostics for that job are cleared.
+3. Tasks are enqueued; `TaskScheduler` starts them when a slot and the plugin
+   are free.
+4. `onTaskStarted` sets the job to `building`, opens the log file on the first
+   task, and emits `buildStarted`.
+5. `onTaskProgress` updates the execution aggregate and the job's averaged
+   progress.
+6. `onTaskLog` appends to `LogModel`, the per-job file, and (for errors and
+   warnings) `DiagnosticModel`.
+7. `onTaskFinished` updates the execution; only `isComplete()` finalizes the
+   job, closes the log, emits `buildFinished` and persists.
+
+Counters exposed to QML: `countBuilding`, `countQueued`, `countDone`,
+`countFailed`.
+
+### `JobStorage`
+
+Persists the queue as:
+
+```json
+{ "jobs": [ { ... }, { ... } ] }
+```
+
+- `save(model)` schedules a write after 300 ms (coalesces rapid edits).
+- `flush()` forces a pending write; called on destruction.
+- `writeNow()` uses `QSaveFile` and `cancelWriting()` on a short write, so a
+  crash cannot leave a truncated `jobs.json`.
+- `load(model)` parses, resets interrupted `building` jobs to `queued`, and
+  calls `replaceAll()`.
+- `importFromFile()` replaces the model only when at least one job was parsed;
+  a corrupt or empty file never erases the existing queue.
+- `exportToFile()` writes the same format to a user-chosen path.
+
+The file lives at `QStandardPaths::AppDataLocation/jobs.json`.
+
+### `LogModel`
+
+Append-only storage model plus a `QSortFilterProxyModel` exposed to QML:
+
+- `appendLine(jobId, level, message)` with a FIFO cap (`setMaxEntries`).
+- `setFilter(jobId)` / `clearFilter()`; an empty filter shows everything.
+- `lineText(row)`, `allText()` (respects the active filter), `copy*` helpers.
+- `clear()` and `clearForJob()`.
+- Roles: timestamp, level, message, job id, formatted line.
+
+The oldest lines are dropped at the cap. The full history is in the per-job
+file, not here.
+
+### `DiagnosticModel`
+
+`OutputParser::parseDiagnostic()` already recovers file/line/column/message from
+compiler output; this model collects them so the log panel can offer an
+**Errors** view. It is a proxy over `DiagnosticEntryModel`:
+
+- `ingest(jobId, message)` stores a recognised diagnostic and returns true.
+- `setFilter(jobId)` / `clearFilter()`.
+- `errorCount` counts errors separately from warnings.
+- `revealFile(row)` opens the offending source file's folder.
+- Cap: 500 entries, far below the log cap on purpose.
+
+### `SettingsManager`
+
+Owns `QSettings`, the `UnrealInstallRegistry` and detection.
+
+- Engine API: `enginePathForVersion`, `isVersionConfigured`,
+  `availableUeVersions`, `availableUeDisplayNames`, `addUnrealInstall`,
+  `removeUnrealInstall`, `setUnrealInstallObsolete`, `browseUnrealInstall`,
+  `detectUnrealInstalls`, `detectUnrealInstallsAsync`.
+- Logs: `logsPath`, `setLogsPath`, `browseLogsPath`, `resetLogsPath`,
+  `effectiveLogsPath`.
+- General: `defaultDistPath`, `maxParallelJobs` (clamped 1–8),
+  `checkUpdatesOnStartup`.
+- Lifecycle: `save`, `load`, `reset`.
+- Deprecated shims `ubtPath51`…`ubtPath55` and `ubtPathForVersion()` still back
+  the older QML; new code uses the registry API.
+
+`load()` migrates the old `ubt/pathXX` keys into the registry. `save()` writes
+`unreal/installs` as compact JSON. `detectUnrealInstallsAsync()` sets
+`detecting`, lets the UI paint, performs detection, then holds the busy state
+briefly so a fast detection does not flash.
+
+### `UnrealInstallModel`
+
+Read-only `QAbstractListModel` over the registry, with roles `version`,
+`displayName`, `enginePath`, `obsolete`, `autoDetected`, `usable`, and a
+`count` property. Every mutation goes through `SettingsManager`, so there is one
+write path.
+
+### `UpdateChecker`
+
+Compares the running version with the latest GitHub release tag. It is
+deliberately quiet: offline, rate-limited or renamed-repository failures leave
+the application unchanged. Nothing is downloaded or installed; finding an update
+only reveals a link. `compareVersions()` is static and pure so ordering is
+unit-tested without a network.
+
+This is the project's only network feature, and the only reason `libs/QApi`
+exists.

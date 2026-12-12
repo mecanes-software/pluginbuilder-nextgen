@@ -29,23 +29,33 @@ import QtQuick.Controls
 Rectangle {
     id: root
 
-    //! Text shown on the button.
+    //! EN: Text shown on the button.
+    //! FR: Texte affiché sur le bouton.
     property string label: ""
 
-    //! Width the layout should give it; the height is fixed.
+    //! EN: Width the layout should give it; the height is fixed.
+    //! FR: Largeur que la mise en page doit lui donner ; la hauteur est fixe.
     property int preferredWidth: 140
 
-    //! Paint it as a destructive action.
+    //! EN: Paint it as a destructive action.
+    //! FR: L affiche comme une action destructrice.
     property bool danger: false
 
     /*!
-     * \brief The action is running; the button is dimmed and ignores clicks.
+     * EN: The action is running; the button is dimmed and ignores clicks.
      *
-     * Blocking the click matters as much as the dimming: without it a second
-     * click queues a second run of something already in progress.
+     *     Blocking the click matters as much as the dimming: without it a
+     *     second click queues a second run of something already in progress.
+     *
+     * FR: L action est en cours ; le bouton est atténué et ignore les clics.
+     *
+     *     Bloquer le clic compte autant que l atténuation : sans cela un second
+     *     clic met en file une seconde exécution de quelque chose déjà en cours.
      */
     property bool busy: false
 
+    // EN: Emitted on click; ignored while busy.
+    // FR: Émis au clic ; ignoré pendant que busy est vrai.
     signal clicked()
 
     Layout.preferredWidth: root.preferredWidth
@@ -61,8 +71,10 @@ Rectangle {
     border.color: danger ? "#7d3440" : "#344055"
     border.width: 1
 
-    // Le changement de couleur au survol est le seul retour visuel du bouton :
-    // sans transition il clignote.
+    // EN: The hover colour change is the button's only visual feedback: without
+    //     a transition it blinks.
+    // FR: Le changement de couleur au survol est le seul retour visuel du bouton :
+    //     sans transition il clignote.
     Behavior on color { ColorAnimation { duration: 90 } }
 
     Label {

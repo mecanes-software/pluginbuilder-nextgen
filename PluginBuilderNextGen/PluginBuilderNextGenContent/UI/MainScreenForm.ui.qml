@@ -3,7 +3,19 @@
 /*
   MainScreen.ui.qml  —  "Fusion" Design  v3.0
   ──────────────────────────────────────────────────────────────────────
-  Melds Design 1 (sidebar enrichie, stat cards, packaging rows avec notes,
+  EN: Melds Design 1 (enriched sidebar, stat cards, packaging rows with
+  notes, Build Profile / Priority, Action Center, log with wrapMode) with
+  Design Forge (UE/platform toggle-chips, uppercase section headers +
+  accent bar, strict .ui.qml compatibility).
+
+  .ui.qml rules honoured:
+    • No JavaScript blocks  { if … return }
+    • No function declarations
+    • onClicked handlers: simple assignments only
+    • Responsive: readonly property bool + Flow + ternary
+    • Hover: HoverHandler (never onEntered/onExited)
+
+  FR: Melds Design 1 (sidebar enrichie, stat cards, packaging rows avec notes,
   Build Profile / Priority, Action Center, log avec wrapMode) avec le
   Design Forge (toggle-chips UE/platform, section-headers uppercase +
   barre accent, compatibilité .ui.qml stricte).
@@ -27,13 +39,16 @@ Item {
     width: 1600
     height: 960
 
-    // ── Signaux ────────────────────────────────────────────────────
+    // ── EN: Signals ────────────────────────────────────────────────
+    // ── FR: Signaux ────────────────────────────────────────────────
     signal primaryActionRequested
-    // "Add to queue" OU "Save changes"
+    // EN: "Add to queue" OR "Save changes".
+    // FR: "Add to queue" OU "Save changes"
     signal buildNowRequested
     signal newJobRequested
 
-    // ── Données du job affiché (alimentées par MainScreen.qml) ────
+    // ── EN: Displayed job data (fed by MainScreen.qml) ──────────────
+    // ── FR: Données du job affiché (alimentées par MainScreen.qml) ──
     property string displayJobName: ""
     property string displayJobStatus: ""
     property int displayJobProgress: 0
@@ -44,7 +59,8 @@ Item {
     property string displayJobUEVersions: ""
     property string displayJobPlatforms: ""
 
-    // ── Couleurs calculées depuis displayJobStatus ─────────────────
+    // ── EN: Colours computed from displayJobStatus ─────────────────
+    // ── FR: Couleurs calculées depuis displayJobStatus ─────────────
     readonly property color displayStatusColor: displayJobStatus === "building" ? accent : displayJobStatus === "done" ? green : displayJobStatus === "failed" ? red : txtDim
 
     readonly property color displayStatusColorSoft: displayJobStatus === "building" ? accentSoft : displayJobStatus === "done" ? greenSoft : displayJobStatus === "failed" ? redSoft : Qt.rgba(1, 1, 1, 0.05)
@@ -57,42 +73,68 @@ Item {
 
     readonly property color displayPriorityColorSoft: displayJobPriority === "Urgent" ? redSoft : displayJobPriority === "High" ? amberSoft : panelSoft
 
+    // EN: Exposed to MainScreen.qml: the action row and the log panel.
+    // FR: Exposés à MainScreen.qml : la rangée d actions et le panneau de log.
     property alias actionButtons: actionCenterButtons
     property alias buildLog: buildLogPanel
 
-    // ── États de navigation ────────────────────────────────────────
+    // ── EN: Navigation states ──────────────────────────────────────
+    // ── FR: États de navigation ────────────────────────────────────
     readonly property bool viewingJob: jobListView.currentIndex !== -1
-    // Un job en cours de build n est pas modifiable : ses taches portent deja
-    // les anciennes valeurs, les changer ne changerait rien au build en cours
-    // et laisserait la fiche mentir sur ce qui tourne.
-    // Modifiable sauf pendant un build : ses taches portent deja les anciennes
-    // valeurs, les changer ne changerait rien au build en cours et laisserait
-    // la fiche mentir sur ce qui tourne.
+    // EN: A job being built is not editable: its tasks already carry the old
+    //     values, changing them would change nothing in the running build and
+    //     would leave the card lying about what is running.
+    // FR: Un job en cours de build n est pas modifiable : ses taches portent deja
+    //     les anciennes valeurs, les changer ne changerait rien au build en cours
+    //     et laisserait la fiche mentir sur ce qui tourne.
+    // EN: Editable except during a build: its tasks already carry the old
+    //     values, changing them would change nothing in the running build and
+    //     would leave the card lying about what is running.
+    // FR: Modifiable sauf pendant un build : ses taches portent deja les anciennes
+    //     valeurs, les changer ne changerait rien au build en cours et laisserait
+    //     la fiche mentir sur ce qui tourne.
     //
-    // Un job termine ou en echec reste modifiable a dessein : corriger un
-    // chemin ou retirer une plateforme puis relancer est le geste naturel
-    // apres un echec, et l ancienne regle (modifiable seulement si "queued")
-    // l interdisait.
+    // EN: A finished or failed job stays editable on purpose: fixing a path or
+    //     removing a platform then relaunching is the natural move after a
+    //     failure, and the former rule (editable only when "queued") forbade it.
+    // FR: Un job termine ou en echec reste modifiable a dessein : corriger un
+    //     chemin ou retirer une plateforme puis relancer est le geste naturel
+    //     apres un echec, et l ancienne regle (modifiable seulement si "queued")
+    //     l interdisait.
     readonly property bool viewingEditable: viewingJob
                                             && displayJobStatus !== "building"
     readonly property bool viewingReadOnly: viewingJob && !viewingEditable
 
-    // ── Validation ─────────────────────────────────────────────────
-    // (la vérif "au moins une version UE" se fait dans MainScreen.qml)
+    // ── EN: Validation ──────────────────────────────────────────────
+    // ── FR: Validation ──────────────────────────────────────────────
+    // EN: (the "at least one UE version" check happens in MainScreen.qml)
+    // FR: (la vérif "au moins une version UE" se fait dans MainScreen.qml)
+    // EN: Minimum requirement: a source file. The rest is checked in C++.
+    // FR: Exigence minimale : un fichier source. Le reste est vérifié en C++.
     readonly property bool formValid: pluginFilePath.text !== ""
 
-    // ── Index en attente de suppression ───────────────────────────
+    // ── EN: Index pending deletion ──────────────────────────────────
+    // ── FR: Index en attente de suppression ─────────────────────────
     property int pendingDeleteIndex: -1
 
-    // ── Modèle UE versions ─────────────────────────────────────────
+    // ── EN: UE versions model ───────────────────────────────────────
     //
-    // Volontairement vide : il est peuple a l execution par
-    // MainScreen.syncUeVersions() depuis les installations reellement
-    // presentes sur la machine. La liste etait auparavant ecrite en dur ici
-    // (5.1 a 5.7), ce qui affichait des versions non installees et masquait
-    // celles qui l etaient.
+    //     Deliberately empty: it is populated at runtime by
+    //     MainScreen.syncUeVersions() from the installations actually present
+    //     on the machine. The list used to be hard-coded here (5.1 to 5.7),
+    //     which displayed versions that were not installed and hid those that
+    //     were.
+    // ── FR: Modèle UE versions ──────────────────────────────────────
+    //
+    //     Volontairement vide : il est peuple a l execution par
+    //     MainScreen.syncUeVersions() depuis les installations reellement
+    //     presentes sur la machine. La liste etait auparavant ecrite en dur ici
+    //     (5.1 a 5.7), ce qui affichait des versions non installees et masquait
+    //     celles qui l etaient.
     property ListModel ueVersions: ListModel {}
 
+    // EN: Default platform list; Win64 and Linux are pre-checked.
+    // FR: Liste de plateformes par défaut ; Win64 et Linux sont pré-cochées.
     property ListModel platforms: ListModel {
         ListElement {
             plat: "Win64"
@@ -116,39 +158,50 @@ Item {
         }
     }
 
-    // ── Aliases paths / browse buttons ─────────────────────────────
+    // ── EN: Path aliases / browse buttons ───────────────────────────
+    // ── FR: Aliases paths / browse buttons ──────────────────────────
     property alias browseBtnPluginPath: browseBtnPluginPath
     property alias pluginFilePath: pluginFilePath
     property alias browseBtnPluginDistPath: browseBtnPluginDistPath
     property alias pluginDistPath: pluginDistPath
 
-    // ── Aliases metadata ───────────────────────────────────────────
+    // ── EN: Metadata aliases ────────────────────────────────────────
+    // ── FR: Aliases metadata ────────────────────────────────────────
     property alias pluginName: nameInput.text
     property alias pluginVersion: versionInput.text
     property alias buildProfileIndex: buildProfileBox.currentIndex
     property alias priorityIndex: priorityBox.currentIndex
 
-    // ── Aliases packaging ──────────────────────────────────────────
+    // ── EN: Packaging aliases ───────────────────────────────────────
+    // ── FR: Aliases packaging ───────────────────────────────────────
     property alias optFAB: opt1.checked
     property alias optZIP: opt2.checked
     property alias optCleanInter: opt3.checked
     property alias optCleanBin: opt4.checked
     property alias optValidation: opt5.checked
 
-    // ── Alias navigation ───────────────────────────────────────────
+    // ── EN: Navigation alias ────────────────────────────────────────
+    // ── FR: Alias navigation ────────────────────────────────────────
     property alias currentJobIndex: jobListView.currentIndex
 
-    // ── Breakpoints ────────────────────────────────────────────────
+    // ── EN: Breakpoints ─────────────────────────────────────────────
+    // ── FR: Breakpoints ─────────────────────────────────────────────
     readonly property bool wide: width >= 1200
     readonly property bool medium: width >= 1100
     readonly property bool compact: width < 1100
 
+    // EN: Sidebar visibility, used only in compact layout.
+    // FR: Visibilité de la barre latérale, utilisée uniquement en compact.
     property bool sidebarOpen: false
 
+    // EN: Queue model exposed by C++ (null until buildQueue exists).
+    // FR: Modèle de file exposé par le C++, null tant que buildQueue n existe pas.
     property var pluginsInfo: buildQueue ? buildQueue.model : null
     readonly property int countTotal: buildQueue
                                       && buildQueue.model ? buildQueue.model.count : 0
 
+    // EN: Global counters for the queue pills.
+    // FR: Compteurs globaux des pastilles de file.
     readonly property int countBuilding: buildQueue ? buildQueue.countBuilding : 0
     readonly property int countQueued: buildQueue ? buildQueue.countQueued : 0
     readonly property int countDone: buildQueue ? buildQueue.countDone : 0
@@ -156,7 +209,14 @@ Item {
 
     // COLOR
 
-    // ── Palette ────────────────────────────────────────────────────
+    // ── EN: Palette ─────────────────────────────────────────────────
+    // ── FR: Palette ─────────────────────────────────────────────────
+    // EN: Roles: bg/bgSoft window, panel* surfaces, line* borders, accent*
+    //     highlights, txt* text, red/amber/green statuses.
+    // FR: Rôles : bg/bgSoft fenêtre, panel* surfaces, line* bordures, accent*
+    //     accents, txt* textes, red/amber/green statuts.
+    // EN: Same palette as App.qml; keep both in sync.
+    // FR: Même palette que App.qml ; garder les deux synchronisées.
     readonly property color bg: "#0d1017"
     readonly property color bgSoft: "#131820"
     readonly property color panel: "#181f2b"
@@ -179,7 +239,8 @@ Item {
     readonly property color txtDim: "#7f8aa1"
     readonly property color txtHint: "#3d4e66"
 
-    // ── Fond ───────────────────────────────────────────────────────
+    // ── EN: Background ──────────────────────────────────────────────
+    // ── FR: Fond ────────────────────────────────────────────────────
     Rectangle {
         anchors.fill: parent
         color: root.bg
@@ -188,6 +249,8 @@ Item {
     // ════════════════════════════════════════════════════════════════
     // ROOT LAYOUT
     // ════════════════════════════════════════════════════════════════
+    // EN: Two columns: the queue sidebar and the main area.
+    // FR: Deux colonnes : la barre latérale de la file et la zone principale.
     RowLayout {
         anchors.fill: parent
         spacing: 0
@@ -195,6 +258,10 @@ Item {
         // ════════════════════════════════════════════════════════════
         // SIDEBAR
         // ════════════════════════════════════════════════════════════
+        // EN: Queue sidebar: header card, counters and job cards. Collapsible
+        //     below 1100 px from the top bar.
+        // FR: Barre latérale de la file : carte d en-tête, compteurs et cartes
+        //     de jobs. Repliable sous 1100 px depuis la barre haute.
         Rectangle {
             id: sidebar
             Layout.preferredWidth: root.compact ? (root.sidebarOpen ? 308 : 0) : 308
@@ -235,7 +302,8 @@ Item {
                         anchors.margins: 14
                         spacing: 12
 
-                        // ── Titre ───────────────────────────────────────────────
+                        // ── EN: Title ──────────────────────────────────────────────────
+                        // ── FR: Titre ──────────────────────────────────────────────────
                         RowLayout {
                             spacing: 10
                             Layout.fillWidth: true
@@ -275,7 +343,8 @@ Item {
                             }
                         }
 
-                        // ── Séparateur ──────────────────────────────────────────
+                        // ── EN: Separator ──────────────────────────────────────────────
+                        // ── FR: Séparateur ─────────────────────────────────────────────
                         Rectangle {
                             visible: pluginsInfo ? pluginsInfo.count > 0 : false
                             Layout.fillWidth: true
@@ -283,13 +352,15 @@ Item {
                             color: root.line
                         }
 
-                        // ── Pills dynamiques ────────────────────────────────────
+                        // ── EN: Dynamic pills ──────────────────────────────────────────
+                        // ── FR: Pills dynamiques ───────────────────────────────────────
                         Flow {
                             visible: pluginsInfo ? pluginsInfo.count > 0 : false
                             Layout.fillWidth: true
                             spacing: 6
 
-                            // Building — dot animé
+                            // EN: Building — animated dot.
+                            // FR: Building — dot animé
                             Rectangle {
                                 visible: buildQueue.countBuilding > 0
                                 height: 24
@@ -394,6 +465,8 @@ Item {
                 }
 
                 // ── Queue list ──────────────────────────────────────
+                // EN: Job cards, one per queued job; click selects, right-click deletes.
+                // FR: Cartes de jobs, une par job en file ; clic pour sélectionner, clic droit pour supprimer.
                 ListView {
                     id: jobListView
                     visible: pluginsInfo ? pluginsInfo.count > 0 : false
@@ -421,11 +494,13 @@ Item {
                         jobBuildProfile: model.buildProfile
                         jobPriority: model.priority
 
-                        // APRÈS — simple binding sur un string C++
+                        // EN: AFTER — plain binding on a C++ string.
+                        // FR: APRÈS — simple binding sur un string C++
                         jobUEVersions: model.ueVersionsStr
                         jobPlatforms: model.platformsStr
 
-                        // Binder les couleurs sur le root de la sidebar
+                        // EN: Bind the card colours to the sidebar root.
+                        // FR: Binder les couleurs sur le root de la sidebar
                         colorAccent: root.accent
                         colorAccentSoft: root.accentSoft
                         colorGreen: root.green
@@ -433,7 +508,8 @@ Item {
                         colorRed: root.red
                         colorRedSoft: root.redSoft
 
-                        // highlight si c'est le job sélectionné
+                        // EN: highlight when this is the selected job.
+                        // FR: highlight si c'est le job sélectionné
                         colorPanel: jobListView.currentIndex == index ? root.cardHigh : root.panel
 
                         colorPanelHi: root.cardHigh
@@ -442,12 +518,16 @@ Item {
                         colorTxtSoft: root.txtSoft
                         colorTxtDim: root.txtDim
 
+                        // EN: Click selects the job; Delete asks MainScreen to remove it.
+                        // FR: Le clic sélectionne le job ; Delete demande à MainScreen de le retirer.
                         onClicked: jobListView.currentIndex = index
                         onDeleteRequested: root.pendingDeleteIndex = index
                     }
                 }
 
                 // ── Empty state ──────────────────────────────────────────────
+                // EN: Empty state: how to create the first job.
+                // FR: État vide : comment créer le premier job.
                 Item {
                     visible: pluginsInfo ? pluginsInfo.count === 0 : true
                     Layout.fillWidth: true
@@ -494,12 +574,16 @@ Item {
         // ════════════════════════════════════════════════════════════
         // MAIN AREA
         // ════════════════════════════════════════════════════════════
+        // EN: Top bar, scrollable form and the live log panel, stacked.
+        // FR: Barre haute, formulaire défilant et panneau de log, empilés.
         ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 0
 
             // ── Top bar ─────────────────────────────────────────────
+            // EN: Sidebar toggle in compact mode, product badge and section tags.
+            // FR: Bascule de la barre latérale en mode compact, badge produit et étiquettes.
             Rectangle {
                 Layout.fillWidth: true
                 height: 72
@@ -612,6 +696,8 @@ Item {
             }
 
             // ── Scrollable form ──────────────────────────────────────
+            // EN: Form column, capped in height so the log keeps room.
+            // FR: Colonne de formulaire, hauteur plafonnée pour laisser de la place au log.
             ScrollView {
                 Layout.fillWidth: true
                 Layout.fillHeight: false
@@ -633,6 +719,8 @@ Item {
                         spacing: 22
 
                         // BANNER
+                        // EN: Read-only / editable banner shown when a job is selected.
+                        // FR: Bandeau lecture seule / éditable affiché quand un job est sélectionné.
                         Rectangle {
                             visible: root.viewingJob
                             //visible: true
@@ -655,7 +743,8 @@ Item {
                                     Layout.fillWidth: true
                                 }
 
-                                // Bouton pour désélectionner
+                                // EN: Button to clear the selection.
+                                // FR: Bouton pour désélectionner
                                 MouseArea {
                                     width: closeLabel.implicitWidth
                                     height: parent.height
@@ -673,12 +762,17 @@ Item {
                         }
 
                         // ── STAT CARDS ──────────────────────────────────────────────
+                        // EN: Three read-only cards: queue/job status, targets or success rate,
+                        //     and packaging summary.
+                        // FR: Trois cartes en lecture seule : statut de la file/du job, cibles ou
+                        //     taux de réussite, et résumé du packaging.
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 12
 
                             // ════════════════════════════════════════════════════════
-                            // CARD 1 — Statut job / Queue globale
+                            // EN: CARD 1 — Job status / global queue
+                            // FR: CARD 1 — Statut job / Queue globale
                             // ════════════════════════════════════════════════════════
                             Rectangle {
                                 Layout.fillWidth: true
@@ -700,13 +794,16 @@ Item {
 
                                 ColumnLayout {
                                     id: c1Inner
-                                    anchors.top: parent.top // ← aligne en haut
+                                    // EN: aligned to the top.
+                                    // FR: ← aligne en haut
+                                    anchors.top: parent.top
                                     anchors.left: parent.left
                                     anchors.right: parent.right
                                     anchors.margins: 14
                                     spacing: 6
 
-                                    // ── Titre ───────────────────────────────────────
+                                    // ── EN: Title ──────────────────────────────────────────────────
+                                    // ── FR: Titre ──────────────────────────────────────────────────
                                     Label {
                                         text: root.viewingJob ? root.displayJobName : "Queue"
                                         font.pixelSize: 11
@@ -714,7 +811,8 @@ Item {
                                         color: root.viewingJob ? root.displayStatusColor : root.txtDim
                                     }
 
-                                    // ── Valeur principale ────────────────────────────
+                                    // ── EN: Main value ─────────────────────────────────────────────
+                                    // ── FR: Valeur principale ──────────────────────────────────────
                                     RowLayout {
                                         spacing: 10
 
@@ -730,7 +828,8 @@ Item {
                                             }
                                         }
 
-                                        // Dot animé si building
+                                        // EN: Animated dot while building.
+                                        // FR: Dot animé si building
                                         Rectangle {
                                             visible: root.viewingJob ? root.displayJobStatus === "building" : root.countBuilding > 0
                                             width: 8
@@ -795,7 +894,8 @@ Item {
                                         }
                                     }
 
-                                    // ── Pills globales (mode queue) ──────────────────
+                                    // ── EN: Global pills (queue mode) ──────────────────────────────
+                                    // ── FR: Pills globales (mode queue) ────────────────────────────
                                     Flow {
                                         visible: !root.viewingJob
                                         Layout.fillWidth: true
@@ -873,7 +973,8 @@ Item {
                             }
 
                             // ════════════════════════════════════════════════════════
-                            // CARD 2 — Targets job / Taux de succès global
+                            // EN: CARD 2 — Job targets / global success rate
+                            // FR: CARD 2 — Targets job / Taux de succès global
                             // ════════════════════════════════════════════════════════
                             Rectangle {
                                 Layout.fillWidth: true
@@ -885,20 +986,24 @@ Item {
 
                                 ColumnLayout {
                                     id: c2Inner
-                                    anchors.top: parent.top // ← aligne en haut
+                                    // EN: aligned to the top.
+                                    // FR: ← aligne en haut
+                                    anchors.top: parent.top
                                     anchors.left: parent.left
                                     anchors.right: parent.right
                                     anchors.margins: 14
                                     spacing: 6
 
-                                    // ── Titre ───────────────────────────────────────
+                                    // ── EN: Title ──────────────────────────────────────────────────
+                                    // ── FR: Titre ──────────────────────────────────────────────────
                                     Label {
                                         text: root.viewingJob ? "Targets" : "Success rate"
                                         font.pixelSize: 11
                                         color: root.txtDim
                                     }
 
-                                    // ── Mode job : version + platform + profile ──────
+                                    // ── EN: Job mode: version + platform + profile ─────────────────
+                                    // ── FR: Mode job : version + platform + profile ────────────────
                                     ColumnLayout {
                                         visible: root.viewingJob
                                         spacing: 8
@@ -963,7 +1068,8 @@ Item {
                                         }
                                     }
 
-                                    // ── Mode global : taux de succès ─────────────────
+                                    // ── EN: Global mode: success rate ──────────────────────────────
+                                    // ── FR: Mode global : taux de succès ───────────────────────────
                                     ColumnLayout {
                                         visible: !root.viewingJob
                                         spacing: 6
@@ -1012,7 +1118,8 @@ Item {
                             }
 
                             // ════════════════════════════════════════════════════════
-                            // CARD 3 — Packaging (synced avec le job ou le form)
+                            // EN: CARD 3 — Packaging (kept in sync with the job or the form)
+                            // FR: CARD 3 — Packaging (synced avec le job ou le form)
                             // ════════════════════════════════════════════════════════
                             Rectangle {
                                 Layout.fillWidth: true
@@ -1024,13 +1131,16 @@ Item {
 
                                 ColumnLayout {
                                     id: c3Inner
-                                    anchors.top: parent.top // ← aligne en haut
+                                    // EN: aligned to the top.
+                                    // FR: ← aligne en haut
+                                    anchors.top: parent.top
                                     anchors.left: parent.left
                                     anchors.right: parent.right
                                     anchors.margins: 14
                                     spacing: 6
 
-                                    // ── Titre ───────────────────────────────────────
+                                    // ── EN: Title ──────────────────────────────────────────────────
+                                    // ── FR: Titre ──────────────────────────────────────────────────
                                     RowLayout {
                                         spacing: 6
                                         Label {
@@ -1049,7 +1159,8 @@ Item {
                                         }
                                     }
 
-                                    // ── Compte actifs ────────────────────────────────
+                                    // ── EN: Active count ───────────────────────────────────────────
+                                    // ── FR: Compte actifs ──────────────────────────────────────────
                                     Label {
                                         text: (root.optFAB ? 1 : 0) + (root.optZIP ? 1 : 0)
                                               + (root.optCleanInter ? 1 : 0)
@@ -1205,7 +1316,11 @@ Item {
                             }
                         }
 
-                        // ── PATHS ───────────────────────────────────
+                        // ── EN: PATHS ───────────────────────────────────────────────────
+                        // ── FR: PATHS ───────────────────────────────────────────────────
+                        // EN: Where the .uplugin is read from and where the packaged builds
+                        //     are written.
+                        // FR: D ou le .uplugin est lu et ou les builds packages sont ecrits.
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 10
@@ -1480,7 +1595,10 @@ Item {
                             }
                         }
 
-                        // ── PLUGIN METADATA ─────────────────────────
+                        // ── EN: PLUGIN METADATA ─────────────────────────────────────────
+                        // ── FR: MÉTADONNÉES DU PLUGIN ───────────────────────────────────
+                        // EN: Name, version, build profile and priority; stored with the job.
+                        // FR: Nom, version, profil de build et priorité ; enregistrés avec le job.
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 10
@@ -1628,9 +1746,12 @@ Item {
                                                 width: parent.width
                                                 model: ["Production", "Debug"]
                                                 font.pixelSize: 13
-                                                // Hauteur explicite : un Rectangle nu a une taille
-                                                // implicite nulle et ecrasait celle fournie par le
-                                                // style, d ou un champ ecrase et non stylise.
+                                                // EN: Explicit height: a bare Rectangle has a zero implicit size and
+                                                //     overrode the one supplied by the style, which squashed and
+                                                //     unstyled the field.
+                                                // FR: Hauteur explicite : un Rectangle nu a une taille
+                                                //     implicite nulle et ecrasait celle fournie par le
+                                                //     style, d ou un champ ecrase et non stylise.
                                                 height: 44
                                                 background: Rectangle {
                                                     implicitWidth: 120
@@ -1643,17 +1764,22 @@ Item {
                                                 contentItem: Label {
                                                     leftPadding: 14
                                                     rightPadding: 14
-                                                    text: parent.displayText // SIMPLIFIÉ — MainScreen.qml gère currentIndex
+                                                    // EN: Simplified — MainScreen.qml drives currentIndex.
+                                                    // FR: Simplifié — MainScreen.qml pilote currentIndex.
+                                                    text: parent.displayText
                                                     font: parent.font
                                                     color: root.txt
                                                     verticalAlignment: Text.AlignVCenter
                                                 }
 
-                                                // Indicateur et menu deroulant
-                                                // repris a la palette du
-                                                // projet : sans cela la liste
-                                                // ouverte gardait la surface
-                                                // grise du style Material.
+                                                // EN: Indicator and drop-down menu taken from the project palette:
+                                                //     without it the open list kept the grey surface of the Material
+                                                //     style.
+                                                // FR: Indicateur et menu deroulant
+                                                //     repris a la palette du
+                                                //     projet : sans cela la liste
+                                                //     ouverte gardait la surface
+                                                //     grise du style Material.
                                                 indicator: Canvas {
                                                     x: parent.width - width - 12
                                                     y: (parent.height - height) / 2
@@ -1732,9 +1858,12 @@ Item {
                                                 width: parent.width
                                                 model: ["Normal", "High", "Urgent"]
                                                 font.pixelSize: 13
-                                                // Hauteur explicite : un Rectangle nu a une taille
-                                                // implicite nulle et ecrasait celle fournie par le
-                                                // style, d ou un champ ecrase et non stylise.
+                                                // EN: Explicit height: a bare Rectangle has a zero implicit size and
+                                                //     overrode the one supplied by the style, which squashed and
+                                                //     unstyled the field.
+                                                // FR: Hauteur explicite : un Rectangle nu a une taille
+                                                //     implicite nulle et ecrasait celle fournie par le
+                                                //     style, d ou un champ ecrase et non stylise.
                                                 height: 44
                                                 background: Rectangle {
                                                     implicitWidth: 120
@@ -1747,17 +1876,22 @@ Item {
                                                 contentItem: Label {
                                                     leftPadding: 14
                                                     rightPadding: 14
-                                                    text: parent.displayText // SIMPLIFIÉ
+                                                    // EN: Simplified.
+                                                    // FR: Simplifié
+                                                    text: parent.displayText
                                                     font: parent.font
                                                     color: root.txt
                                                     verticalAlignment: Text.AlignVCenter
                                                 }
 
-                                                // Indicateur et menu deroulant
-                                                // repris a la palette du
-                                                // projet : sans cela la liste
-                                                // ouverte gardait la surface
-                                                // grise du style Material.
+                                                // EN: Indicator and drop-down menu taken from the project palette:
+                                                //     without it the open list kept the grey surface of the Material
+                                                //     style.
+                                                // FR: Indicateur et menu deroulant
+                                                //     repris a la palette du
+                                                //     projet : sans cela la liste
+                                                //     ouverte gardait la surface
+                                                //     grise du style Material.
                                                 indicator: Canvas {
                                                     x: parent.width - width - 12
                                                     y: (parent.height - height) / 2
@@ -1823,7 +1957,12 @@ Item {
                             }
                         }
 
-                        // ── UE VERSIONS (toggle-chips) ───────────────
+                        // ── EN: UNREAL ENGINE VERSIONS (toggle chips) ──────────────────
+                        // ── FR: VERSIONS UNREAL ENGINE (chips à bascule) ───────────────
+                        // EN: Fed at runtime by settingsManager.availableUeVersions; no
+                        //     installation, no chip.
+                        // FR: Alimenté à l exécution par settingsManager.availableUeVersions ;
+                        //     aucune installation, aucune chip.
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 10
@@ -1861,7 +2000,12 @@ Item {
                             }
                         }
 
-                        // ── PLATFORMS (toggle-chips) ─────────────────
+                        // ── EN: TARGET PLATFORMS (toggle chips) ────────────────────────
+                        // ── FR: PLATEFORMES CIBLES (chips à bascule) ───────────────────
+                        // EN: Checked platforms are passed to the build once validation
+                        //     confirms this machine can build them.
+                        // FR: Les plateformes cochées sont passées au build une fois la
+                        //     validation confirmée pour cette machine.
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 10
@@ -1899,7 +2043,12 @@ Item {
                             }
                         }
 
-                        // ── PACKAGING OPTIONS ────────────────────────
+                        // ── EN: PACKAGING OPTIONS ──────────────────────────────────────
+                        // ── FR: OPTIONS DE PACKAGING ───────────────────────────────────
+                        // EN: FAB preset plus ZIP, Intermediate/Binaries cleanup and
+                        //     pre-build validation; mirrored in the stat card.
+                        // FR: Preset FAB plus ZIP, nettoyage Intermediate/Binaries et
+                        //     validation avant build ; repris dans la carte.
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 10
@@ -2310,7 +2459,11 @@ Item {
                             }
                         }
 
-                        // ── ACTION CENTER ────────────────────────────
+                        // ── EN: ACTION CENTER ──────────────────────────────────────────
+                        // ── FR: CENTRE D ACTION ────────────────────────────────────────
+                        // EN: The editor's two exit points: queue the job, or build it now.
+                        // FR: Les deux sorties de l éditeur : mettre le job en file, ou le
+                        //     construire tout de suite.
                         Rectangle {
                             Layout.fillWidth: true
                             height: acRow.implicitHeight + 28
@@ -2344,8 +2497,12 @@ Item {
 
                                 // Button Layout
                                 RowLayout {
-                                    spacing: 12 // ← espace entre les deux boutons
-                                    Layout.alignment: Qt.AlignRight // ← aligné verticalement au centre
+                                    // EN: gap between the two buttons.
+                                    // FR: ← espace entre les deux boutons
+                                    spacing: 12
+                                    // EN: right-aligned and vertically centred.
+                                    // FR: ← aligné verticalement au centre
+                                    Layout.alignment: Qt.AlignRight
 
                                     ActionCenterButtons {
                                         id: actionCenterButtons
@@ -2372,7 +2529,12 @@ Item {
             }
 
             // ════════════════════════════════════════════════════════
-            // LIVE BUILD LOG
+            // EN: LIVE BUILD LOG
+            // FR: JOURNAL DE BUILD EN DIRECT
+            // EN: Bottom panel: live output, diagnostics and the real elapsed
+            //     time of the current build.
+            // FR: Panneau inférieur : sortie en direct, diagnostics et le
+            //     temps écoulé réel du build courant.
             // ════════════════════════════════════════════════════════
             BuildLogPanel {
                 id: buildLogPanel

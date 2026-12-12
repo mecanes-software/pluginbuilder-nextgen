@@ -40,36 +40,63 @@ class UatCommandBuilder
 {
 public:
     /*!
-     * \brief A fully resolved process invocation.
+     * \brief EN: A fully resolved process invocation.
+     *        FR: Une invocation de processus entierement resolue.
      */
     struct Command {
-        QString     program;           //!< Absolute path to RunUAT.bat.
-        QStringList arguments;         //!< Arguments, unquoted and unescaped.
-        QString     workingDirectory;  //!< Directory RunUAT.bat is started from.
+        QString     program;           ///< EN: Absolute path to RunUAT.bat. / FR: Chemin absolu de RunUAT.bat.
+        QStringList arguments;         ///< EN: Arguments, unquoted and unescaped. / FR: Arguments, sans guillemets ni echappement.
+        QString     workingDirectory;  ///< EN: Directory RunUAT.bat is started from. / FR: Dossier depuis lequel RunUAT.bat est lance.
 
+        /// EN: Valid when a program path was resolved. / FR: Valide quand un chemin de programme a ete resolu.
         bool isValid() const { return !program.isEmpty(); }
     };
 
-    //! Relative path of RunUAT.bat inside an Unreal Engine installation.
+    /// EN: Relative path of RunUAT.bat inside an Unreal Engine installation.
+    /// FR: Chemin relatif de RunUAT.bat dans une installation d'Unreal Engine.
     static QString runUatRelativePath();
 
-    //! Absolute path to RunUAT.bat for the given engine root, or empty.
+    /// EN: Absolute path to RunUAT.bat for the given engine root, or empty.
+    /// FR: Chemin absolu de RunUAT.bat pour la racine d'engine donnee, ou vide.
     static QString runUatPath(const QString &enginePath);
 
     /*!
-     * \brief Build the UAT invocation for \a task.
+     * \brief EN: Build the UAT invocation for \a task.
+     *        FR: Construit l'invocation UAT pour \a task.
      *
-     * Returns an invalid Command when the task lacks an engine path.
-     * \a extraArguments is appended verbatim, letting a user add
-     * engine-specific switches without a code change.
+     * EN: Returns an invalid Command when the task lacks an engine path.
+     *     \a extraArguments is appended verbatim, letting a user add
+     *     engine-specific switches without a code change.
+     *
+     * FR: Renvoie une Command invalide quand la tache n'a pas de chemin
+     *     d'engine. \a extraArguments est ajoute tel quel, ce qui permet a
+     *     l'utilisateur d'ajouter des options propres a son engine sans
+     *     modifier le code.
+     *
+     * \param task EN: Task whose paths and options drive the command.
+     *             FR: Tache dont les chemins et options pilotent la commande.
+     * \param extraArguments EN: Switches appended after the built-in ones.
+     *                       FR: Options ajoutees apres celles construites ici.
+     * \return EN: The resolved command, invalid when no engine path is known.
+     *         FR: La commande resolue, invalide si aucun chemin d'engine n'est connu.
      */
     static Command build(const BuildTask &task,
                          const QStringList &extraArguments = {});
 
     /*!
-     * \brief Joins platforms the way UAT expects: "Win64+Android+Linux".
+     * \brief EN: Joins platforms the way UAT expects: "Win64+Android+Linux".
+     *        FR: Joint les plateformes comme UAT l'attend : "Win64+Android+Linux".
      *
-     * Falls back to "Win64" when the list is empty, matching legacy behaviour.
+     * EN: Falls back to "Win64" when the list is empty, matching legacy behaviour.
+     *     Blank and duplicate entries are dropped so a sloppy selection cannot
+     *     produce "Win64++Win64".
+     *
+     * FR: Retombe sur "Win64" quand la liste est vide, conformement au
+     *     comportement legacy. Les entrees vides et les doublons sont supprimes
+     *     pour qu'une selection approximative ne produise pas "Win64++Win64".
+     *
+     * \param platforms EN: Selected platform names. / FR: Noms des plateformes selectionnees.
+     * \return EN: '+'-joined list, never empty. / FR: Liste jointe par '+', jamais vide.
      */
     static QString targetPlatformsValue(const QStringList &platforms);
 };

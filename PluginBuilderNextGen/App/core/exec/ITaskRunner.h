@@ -40,15 +40,16 @@ class ITaskRunner : public QObject
 
 public:
     /*!
-     * \brief Outcome of a finished task.
+     * \brief EN: Outcome of a finished task.
+     *        FR: Resultat d'une tache terminee.
      */
     struct Result {
-        QString    taskId;
-        QString    jobId;
-        TaskStatus status { TaskStatus::Failed };
-        int        exitCode { -1 };
-        QString    errorMessage;   //!< Filled for Failed / Cancelled outcomes.
-        QString    producedPath;   //!< Package directory or archive, when successful.
+        QString    taskId;          ///< EN: Task that produced this result. / FR: Tache qui a produit ce resultat.
+        QString    jobId;           ///< EN: Owning job, used to free its schedule slot. / FR: Job proprietaire, utilise pour liberer son emplacement.
+        TaskStatus status { TaskStatus::Failed };  ///< EN: Terminal status of the task. / FR: Statut terminal de la tache.
+        int        exitCode { -1 };                ///< EN: Process exit code; -1 when no process ran. / FR: Code de sortie du processus ; -1 si aucun processus n'a tourne.
+        QString    errorMessage;   ///< EN: Filled for Failed / Cancelled outcomes. / FR: Renseigne pour les resultats Failed / Cancelled.
+        QString    producedPath;   ///< EN: Package directory or archive, when successful. / FR: Dossier du package ou archive, en cas de succes.
 
         /*!
          * \brief The build lost a race, rather than being broken.
@@ -76,52 +77,83 @@ public:
          */
         bool retryable { false };
 
+        /// EN: Convenience predicate: true only for TaskStatus::Succeeded.
+        /// FR: Predicat de commodite : vrai seulement pour TaskStatus::Succeeded.
         bool succeeded() const { return status == TaskStatus::Succeeded; }
     };
 
+    /// EN: Constructs a runner with no task attached. / FR: Construit un runner sans tache attachee.
     explicit ITaskRunner(QObject *parent = nullptr) : QObject(parent) {}
+    /// EN: Virtual destructor: runners are deleted through this interface.
+    /// FR: Destructeur virtuel : les runners sont supprimes via cette interface.
     ~ITaskRunner() override = default;
 
-    //! Begin executing \a task. Must emit finished() exactly once, eventually.
+    /// EN: Begin executing \a task. Must emit finished() exactly once, eventually.
+    /// FR: Demarre l'execution de \a task. Doit emettre finished() exactement une fois, a terme.
     virtual void start(const BuildTask &task) = 0;
 
     /*!
-     * \brief Ask the task to stop.
+     * \brief EN: Ask the task to stop.
+     *        FR: Demande a la tache de s'arreter.
      *
-     * Implementations must distinguish a cancellation from a failure: a
-     * killed process exits with a non-zero code, but the resulting Result
-     * must carry TaskStatus::Cancelled, never TaskStatus::Failed.
+     * EN: Implementations must distinguish a cancellation from a failure: a
+     *     killed process exits with a non-zero code, but the resulting Result
+     *     must carry TaskStatus::Cancelled, never TaskStatus::Failed.
+     *
+     * FR: Les implementations doivent distinguer une annulation d'un echec :
+     *     un processus tue sort avec un code non nul, mais le Result produit
+     *     doit porter TaskStatus::Cancelled, jamais TaskStatus::Failed.
+     *
+     * EN: Safe to call when nothing is running; it must still produce exactly
+     *     one finished() with Cancelled.
+     * FR: Appelable sans execution en cours ; cela doit tout de meme produire
+     *     exactement un finished() avec Cancelled.
      */
     virtual void requestCancel() = 0;
 
+    /// EN: True while a process or post-build step is still active.
+    /// FR: Vrai tant qu'un processus ou une etape post-build est actif.
     virtual bool      isRunning() const = 0;
+    /// EN: Copy of the task this runner currently owns.
+    /// FR: Copie de la tache que ce runner possede actuellement.
     virtual BuildTask task()      const = 0;
 
 signals:
-    //! Progress in percent, 0-100.
+    /// EN: Progress in percent, 0-100.
+    /// FR: Avancement en pourcentage, 0-100.
     void progress(const QString &taskId, int percent);
 
-    //! One line of output, already classified.
+    /// EN: One line of output, already classified.
+    /// FR: Une ligne de sortie, deja classee.
     void logLine(const QString &taskId, pb::LogLevel level, const QString &message);
 
-    //! Emitted exactly once per task, whatever the outcome.
+    /// EN: Emitted exactly once per task, whatever the outcome.
+    /// FR: Emis exactement une fois par tache, quel que soit le resultat.
     void finished(const pb::ITaskRunner::Result &result);
 };
 
 /*!
- * \brief Creates runners for the scheduler.
+ * \brief EN: Creates runners for the scheduler.
+ *        FR: Cree les runners pour l'ordonnanceur.
  *
- * Injected at construction so tests can swap in fake runners.
+ * EN: Injected at construction so tests can swap in fake runners.
+ *
+ * FR: Injectee a la construction pour que les tests puissent fournir de faux
+ *     runners.
  */
 class ITaskRunnerFactory
 {
 public:
+    /// EN: Virtual destructor for polymorphic deletion. / FR: Destructeur virtuel pour suppression polymorphe.
     virtual ~ITaskRunnerFactory() = default;
 
-    //! Create a runner. Ownership is transferred to the caller.
+    /// EN: Create a runner. Ownership is transferred to the caller.
+    /// FR: Cree un runner. La propriete est transferee a l'appelant.
     virtual ITaskRunner *createRunner(QObject *parent) = 0;
 };
 
 } // namespace pb
 
+/// EN: Lets Result travel through queued signals and QVariant-based storage.
+/// FR: Permet a Result de circuler dans des signaux en file et un stockage QVariant.
 Q_DECLARE_METATYPE(pb::ITaskRunner::Result)

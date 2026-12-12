@@ -39,6 +39,8 @@ class tst_PlatformSupport : public QObject
     Q_OBJECT
 
 private slots:
+    // EN: On Windows, Win64 is always considered buildable.
+    // FR: Sous Windows, Win64 est toujours considere constructible.
     void hostPlatformIsAlwaysAvailable()
     {
 #ifdef Q_OS_WIN
@@ -46,6 +48,8 @@ private slots:
 #endif
     }
 
+    // EN: Mac, IOS and TVOS are refused off macOS, with the platform named in the reason.
+    // FR: Mac, IOS et TVOS sont refuses hors macOS, avec la plateforme nommee dans la raison.
     void applePlatformsAreRejectedAwayFromMacOs()
     {
 #ifndef Q_OS_MACOS
@@ -60,6 +64,8 @@ private slots:
 #endif
     }
 
+    // EN: Platform names are matched case-insensitively.
+    // FR: Les noms de plateforme sont compares sans tenir compte de la casse.
     void platformNamesAreCaseInsensitive()
     {
 #ifndef Q_OS_MACOS
@@ -68,6 +74,8 @@ private slots:
 #endif
     }
 
+    // EN: Unknown and console platforms are assumed available, so UAT decides and an NDA build is not blocked.
+    // FR: Les plateformes inconnues et console sont supposees disponibles : UAT decide, sans bloquer un build sous NDA.
     void unknownPlatformsAreLeftToUat()
     {
         // A console platform behind an NDA has its own installation rules.
@@ -76,11 +84,15 @@ private slots:
         QVERIFY(PlatformSupport::isAvailable(QString()));
     }
 
+    // EN: An available platform has an empty reason.
+    // FR: Une plateforme disponible a une raison vide.
     void reasonIsEmptyForAnAvailablePlatform()
     {
         QVERIFY(PlatformSupport::unavailableReason(QStringLiteral("SomeConsole")).isEmpty());
     }
 
+    // EN: unavailablePlatforms() returns only the blocked entries from a mixed list.
+    // FR: unavailablePlatforms() ne renvoie que les entrees bloquees d une liste mixte.
     void listsOnlyTheBlockedPlatforms()
     {
         const QStringList targets{QStringLiteral("Win64"),
@@ -95,6 +107,8 @@ private slots:
 #endif
     }
 
+    // EN: describeUnavailable() is empty when every target is buildable or the list is empty.
+    // FR: describeUnavailable() est vide quand toutes les cibles sont constructibles ou la liste vide.
     void descriptionIsEmptyWhenEverythingIsBuildable()
     {
         QVERIFY(PlatformSupport::describeUnavailable(
@@ -102,6 +116,8 @@ private slots:
         QVERIFY(PlatformSupport::describeUnavailable({}).isEmpty());
     }
 
+    // EN: A combined message names every blocked platform, not just the first.
+    // FR: Un message combine nomme chaque plateforme bloquee, pas seulement la premiere.
     void descriptionCoversEveryBlockedPlatform()
     {
 #ifndef Q_OS_MACOS
@@ -113,6 +129,8 @@ private slots:
 #endif
     }
 
+    // EN: A stale NDKROOT is reported with the offending path, the commonest Android breakage.
+    // FR: Un NDKROOT perime est signale avec le chemin fautif, la panne Android la plus courante.
     void aDanglingNdkRootIsNamedInTheReason()
     {
         // The most common Android breakage by far: NDKROOT still points at an
@@ -133,6 +151,8 @@ private slots:
         else                    qputenv("NDKROOT", previous);
     }
 
+    // EN: An existing NDKROOT is left to UAT instead of being second-guessed.
+    // FR: Un NDKROOT existant est laisse a UAT au lieu d etre remis en cause.
     void anExistingNdkRootIsLeftToUat()
     {
         const QByteArray previous = qgetenv("NDKROOT");
@@ -144,6 +164,8 @@ private slots:
         else                    qputenv("NDKROOT", previous);
     }
 
+    // EN: Whitespace around a platform name is ignored.
+    // FR: Les espaces autour d un nom de plateforme sont ignores.
     void whitespaceAroundNamesIsIgnored()
     {
 #ifndef Q_OS_MACOS

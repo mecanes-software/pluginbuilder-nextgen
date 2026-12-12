@@ -33,7 +33,8 @@ class tst_UnrealRegistry : public QObject
     Q_OBJECT
 
 private:
-    //! Build a directory tree that looks like a real engine install.
+    //! EN: Build a directory tree that looks like a real engine install.
+    //! FR: Construit une arborescence qui ressemble a une vraie installation d'engine.
     static QString makeEngineTree(const QString &root, const QString &folder)
     {
         const QString engine = root + QLatin1Char('/') + folder;
@@ -46,6 +47,8 @@ private:
         return engine;
     }
 
+    // EN: Build a registry entry from a version label and an engine path.
+    // FR: Construit une entree de registre a partir d'un label de version et d'un chemin d'engine.
     static UnrealInstall install(const QString &version, const QString &path)
     {
         UnrealInstall v;
@@ -55,8 +58,11 @@ private:
     }
 
 private slots:
-    // -- Version parsing ---------------------------------------------------
+    // EN: -- Version parsing ---------------------------------------------------
+    // FR: -- Analyse des versions -----------------------------------------------
 
+    // EN: UE_5.4, UE 5.6 and 5.7/ all yield the expected version label.
+    // FR: UE_5.4, UE 5.6 et 5.7/ donnent tous l etiquette de version attendue.
     void derivesVersionFromCommonPathLayouts()
     {
         QCOMPARE(UnrealDetector::versionFromPath(
@@ -68,6 +74,8 @@ private slots:
                  QStringLiteral("5.7"));
     }
 
+    // EN: UE_5.4.0 collapses to 5.4, the label used everywhere else.
+    // FR: UE_5.4.0 se reduit a 5.4, l etiquette utilisee partout ailleurs.
     void collapsesPatchVersionsToTheEngineLabel()
     {
         // Epic ships "UE_5.4.0"; everything else in the app says "5.4".
@@ -75,17 +83,23 @@ private slots:
                  QStringLiteral("5.4"));
     }
 
+    // EN: A path with no version pattern yields an empty version, not a guess.
+    // FR: Un chemin sans motif de version renvoie une version vide, pas une supposition.
     void unrecognisablePathYieldsNoVersion()
     {
         QVERIFY(UnrealDetector::versionFromPath(
             QStringLiteral("C:/Program Files/SomethingElse")).isEmpty());
     }
 
-    // -- Registry basics ---------------------------------------------------
+    // EN: -- Registry basics ---------------------------------------------------
+    // FR: -- Bases du registre --------------------------------------------------
 
+    // EN: An unheard-of version such as 5.9 can be registered without recompiling.
+    // FR: Une version inedite comme 5.9 peut etre enregistree sans recompiler.
     void addsAnArbitraryVersionWithoutRecompiling()
     {
-        // The whole point: a version the code has never heard of.
+        // EN: The whole point: a version the code has never heard of.
+        // FR: Tout l'interet : une version dont le code n'a jamais entendu parler.
         UnrealInstallRegistry registry;
         QVERIFY(registry.addOrUpdate(install(QStringLiteral("5.9"),
                                              QStringLiteral("C:/UE_5.9"))));
@@ -94,6 +108,8 @@ private slots:
                  QStringLiteral("C:/UE_5.9"));
     }
 
+    // EN: Adding an existing version updates its path instead of duplicating the entry.
+    // FR: Ajouter une version existante met a jour son chemin au lieu de dupliquer l entree.
     void addingTheSameVersionTwiceUpdatesInsteadOfDuplicating()
     {
         UnrealInstallRegistry registry;
@@ -104,6 +120,8 @@ private slots:
         QCOMPARE(registry.enginePathFor(QStringLiteral("5.4")), QStringLiteral("C:/new"));
     }
 
+    // EN: An update with identical values reports false and emits nothing.
+    // FR: Une mise a jour identique renvoie faux et n emet rien.
     void identicalUpdateReportsNoChange()
     {
         UnrealInstallRegistry registry;
@@ -112,6 +130,8 @@ private slots:
                                               QStringLiteral("C:/UE_5.4"))));
     }
 
+    // EN: Backslashes and a trailing slash are normalised to C:/UE_5.4.
+    // FR: Les antislashs et la barre finale sont normalises en C:/UE_5.4.
     void trailingSlashesAndSeparatorsAreNormalised()
     {
         UnrealInstallRegistry registry;
@@ -120,6 +140,8 @@ private slots:
         QCOMPARE(registry.enginePathFor(QStringLiteral("5.4")), QStringLiteral("C:/UE_5.4"));
     }
 
+    // EN: An empty version is rejected, so no anonymous engine enters the registry.
+    // FR: Une version vide est rejetee : aucun engine anonyme n entre dans le registre.
     void emptyVersionIsRejected()
     {
         UnrealInstallRegistry registry;
@@ -127,6 +149,8 @@ private slots:
         QCOMPARE(registry.count(), 0);
     }
 
+    // EN: remove() deletes an entry once and reports false the second time.
+    // FR: remove() supprime une entree une fois et renvoie faux la seconde fois.
     void removeDropsTheEntry()
     {
         UnrealInstallRegistry registry;
@@ -136,6 +160,8 @@ private slots:
         QCOMPARE(registry.count(), 0);
     }
 
+    // EN: Versions sort naturally: 5.4, 5.9, 5.10 (not 5.10 before 5.9).
+    // FR: Les versions se trient naturellement : 5.4, 5.9, 5.10 (et non 5.10 avant 5.9).
     void versionsAreOrderedNaturally()
     {
         // "5.10" is newer than "5.9"; a plain string sort gets this wrong.
@@ -153,6 +179,8 @@ private slots:
         QCOMPARE(order, expected);
     }
 
+    // EN: changed is emitted once on a real mutation.
+    // FR: changed est emis une fois par vraie mutation.
     void changedIsEmittedOnMutation()
     {
         UnrealInstallRegistry registry;
@@ -161,8 +189,11 @@ private slots:
         QCOMPARE(spy.count(), 1);
     }
 
-    // -- Obsolete flag -----------------------------------------------------
+    // EN: -- Obsolete flag -----------------------------------------------------
+    // FR: -- Indicateur obsolete ------------------------------------------------
 
+    // EN: Obsolete installs disappear from selection but remain known for existing jobs.
+    // FR: Les installations obsoletes quittent la selection mais restent connues des jobs existants.
     void obsoleteInstallsAreExcludedFromSelection()
     {
         QTemporaryDir tmp;
@@ -178,6 +209,8 @@ private slots:
         QVERIFY(registry.contains(QStringLiteral("5.4")));
     }
 
+    // EN: The obsolete flag round-trips through JSON; the legacy app lost it on reload.
+    // FR: L indicateur obsolete survit au JSON ; l app legacy le perdait au rechargement.
     void obsoleteFlagSurvivesSerialisation()
     {
         // In the legacy app isObsolete styled the UI but was never written to
@@ -192,8 +225,11 @@ private slots:
         QVERIFY(b.installs().first().obsolete);
     }
 
-    // -- Usability ---------------------------------------------------------
+    // EN: -- Usability ---------------------------------------------------------
+    // FR: -- Utilisabilite -------------------------------------------------------
 
+    // EN: An install without RunUAT.bat stays registered but is not selectable.
+    // FR: Une installation sans RunUAT.bat reste enregistree mais n est pas selectionnable.
     void installWithoutRunUatIsNotSelectable()
     {
         UnrealInstallRegistry registry;
@@ -203,6 +239,8 @@ private slots:
         QCOMPARE(registry.selectableInstalls().size(), 0);
     }
 
+    // EN: An install with RunUAT.bat is usable and gets a default display name.
+    // FR: Une installation avec RunUAT.bat est utilisable et recoit un nom d affichage par defaut.
     void installWithRunUatIsUsable()
     {
         QTemporaryDir tmp;
@@ -213,8 +251,11 @@ private slots:
         QCOMPARE(v.effectiveDisplayName(), QStringLiteral("UE 5.5"));
     }
 
-    // -- Persistence -------------------------------------------------------
+    // EN: -- Persistence -------------------------------------------------------
+    // FR: -- Persistance ---------------------------------------------------------
 
+    // EN: JSON round-trip preserves version, display name and engine path.
+    // FR: L aller-retour JSON conserve version, nom d affichage et chemin d engine.
     void jsonRoundTripPreservesEverything()
     {
         UnrealInstallRegistry a;
@@ -231,6 +272,8 @@ private slots:
         QCOMPARE(b.installs().first().enginePath,  QStringLiteral("C:/UE_5.4"));
     }
 
+    // EN: Garbage JSON yields an empty registry instead of crashing.
+    // FR: Un JSON invalide donne un registre vide au lieu de planter.
     void loadingGarbageLeavesAnEmptyRegistry()
     {
         UnrealInstallRegistry registry;
@@ -238,8 +281,11 @@ private slots:
         QCOMPARE(registry.count(), 0);
     }
 
-    // -- Detection merge ---------------------------------------------------
+    // EN: -- Detection merge ---------------------------------------------------
+    // FR: -- Fusion de la detection ---------------------------------------------
 
+    // EN: mergeDetected() adds new versions but never overwrites a hand-set path.
+    // FR: mergeDetected() ajoute les nouvelles versions mais n ecrase jamais un chemin saisi a la main.
     void detectedInstallsNeverOverwriteAHandSetPath()
     {
         UnrealInstallRegistry registry;
@@ -256,6 +302,8 @@ private slots:
         QVERIFY(registry.contains(QStringLiteral("5.5")));
     }
 
+    // EN: Merging an empty detection list changes nothing and emits nothing.
+    // FR: Fusionner une liste de detection vide ne change rien et n emet rien.
     void mergingNothingChangesNothing()
     {
         UnrealInstallRegistry registry;
@@ -264,6 +312,8 @@ private slots:
         QCOMPARE(spy.count(), 0);
     }
 
+    // EN: The Epic launcher manifest yields the two engine entries and skips Fortnite.
+    // FR: Le manifeste du launcher Epic donne les deux engines et ignore Fortnite.
     void parsesAnEpicLauncherManifest()
     {
         QTemporaryDir tmp;
@@ -287,12 +337,15 @@ private slots:
         f.close();
 
         const QList<UnrealInstall> found = UnrealDetector::parseLauncherManifest(datPath);
-        // The non-engine entry carries no version and is skipped.
+        // EN: The non-engine entry carries no version and is skipped.
+        // FR: L'entree non-engine ne porte pas de version et est ignoree.
         QCOMPARE(found.size(), 2);
         QCOMPARE(found.at(0).version, QStringLiteral("5.4"));
         QCOMPARE(found.at(1).version, QStringLiteral("5.5"));
     }
 
+    // EN: A missing launcher manifest returns an empty list, not an error.
+    // FR: Un manifeste absent renvoie une liste vide, pas une erreur.
     void missingManifestIsNotAnError()
     {
         QVERIFY(UnrealDetector::parseLauncherManifest(

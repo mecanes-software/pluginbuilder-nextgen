@@ -152,8 +152,8 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-Ten suites, around 160 cases, roughly two seconds. They need no network and
-no Unreal Engine installation: the scheduler tests drive a fake runner that
+Eleven suites, 188 test functions, roughly four seconds. They need no network
+and no Unreal Engine installation: the scheduler tests drive a fake runner that
 completes on a timer instead of launching UAT, which is what makes concurrency
 and cancellation verifiable at all.
 
@@ -168,6 +168,7 @@ and cancellation verifiable at all.
 | `tst_logmodel` | Log model contract, capping and filtering |
 | `tst_joblogwriter` | Per-job log files, capping, path safety |
 | `tst_diagnosticmodel` | Compiler diagnostics, per-job filtering |
+| `tst_platformsupport` | Host platform rules and pre-flight rejection |
 | `tst_updatechecker` | Version ordering |
 
 ---

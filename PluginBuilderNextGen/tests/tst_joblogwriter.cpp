@@ -29,6 +29,8 @@ class tst_JobLogWriter : public QObject
     Q_OBJECT
 
 private:
+    // EN: Read a log file as UTF-8, returning empty text when it cannot be opened.
+    // FR: Lit un journal en UTF-8 et renvoie un texte vide s'il ne peut pas etre ouvert.
     static QString readAll(const QString &path)
     {
         QFile f(path);
@@ -37,14 +39,19 @@ private:
         return QString::fromUtf8(f.readAll());
     }
 
+    // EN: List the .log files in a directory, for assertions on pruning and clearing.
+    // FR: Liste les fichiers .log d'un dossier, pour verifier l'elagage et le vidage.
     static QStringList logFiles(const QString &dir)
     {
         return QDir(dir).entryList({QStringLiteral("*.log")}, QDir::Files);
     }
 
 private slots:
-    // -- Writing -----------------------------------------------------------
+    // EN: -- Writing -----------------------------------------------------------
+    // FR: -- Ecriture ----------------------------------------------------------
 
+    // EN: Each job gets its own .log file, and the severity tag is written for skimming.
+    // FR: Chaque job obtient son propre fichier .log, avec l etiquette de severite pour le survol.
     void writesLinesToAFilePerJob()
     {
         QTemporaryDir tmp;
@@ -69,6 +76,8 @@ private slots:
         QVERIFY(content.contains(QLatin1String("[ERROR]")));
     }
 
+    // EN: The disk log has no cap: the first line survives after 6000 appends.
+    // FR: Le journal disque n a pas de plafond : la premiere ligne survit apres 6000 ajouts.
     void keepsEveryLineEvenWhenTheMemoryLogWouldHaveDropped()
     {
         // The whole reason this class exists: no cap on disk.
@@ -90,6 +99,8 @@ private slots:
         QVERIFY(content.contains(QLatin1String("line 5999")));
     }
 
+    // EN: Concurrent jobs write to distinct files and cannot see each other s lines.
+    // FR: Des jobs concurrents ecrivent dans des fichiers distincts et ne voient pas les lignes des autres.
     void separatesConcurrentJobs()
     {
         QTemporaryDir tmp;
@@ -113,6 +124,8 @@ private slots:
         QVERIFY(readAll(pathB).contains(QLatin1String("from B")));
     }
 
+    // EN: A line arriving before beginJob() still opens the file, so no early output is lost.
+    // FR: Une ligne arrivant avant beginJob() ouvre quand meme le fichier : aucune sortie precoce n est perdue.
     void lineArrivingBeforeBeginJobIsStillKept()
     {
         // Losing output to an ordering detail would defeat the purpose.
@@ -129,6 +142,8 @@ private slots:
         QVERIFY(readAll(path).contains(QLatin1String("early line")));
     }
 
+    // EN: Re-running a job truncates its log instead of mixing two runs.
+    // FR: Relancer un job tronque son journal au lieu de melanger deux passes.
     void reRunningAJobStartsAFreshFile()
     {
         QTemporaryDir tmp;
@@ -150,6 +165,8 @@ private slots:
         QVERIFY(!content.contains(QLatin1String("first run")));
     }
 
+    // EN: Calling endJob() twice is harmless and clears the file mapping once.
+    // FR: Appeler endJob() deux fois est sans danger et efface une seule fois la correspondance de fichier.
     void closingIsIdempotent()
     {
         QTemporaryDir tmp;
@@ -161,6 +178,8 @@ private slots:
         QVERIFY(writer.filePathFor(QStringLiteral("job-1")).isEmpty());
     }
 
+    // EN: An empty job id creates no file.
+    // FR: Un identifiant de job vide ne cree aucun fichier.
     void emptyJobIdIsIgnored()
     {
         QTemporaryDir tmp;
@@ -170,8 +189,11 @@ private slots:
         QVERIFY(logFiles(tmp.path()).isEmpty());
     }
 
-    // -- File naming -------------------------------------------------------
+    // EN: -- File naming -------------------------------------------------------
+    // FR: -- Nommage des fichiers ----------------------------------------------
 
+    // EN: A plugin name with ../ or reserved characters stays inside the log directory.
+    // FR: Un nom de plugin contenant ../ ou des caracteres reserves reste dans le dossier de journaux.
     void plugInNameCannotEscapeIntoThePath()
     {
         // Plugin names come from the user; a slash would break the path.
@@ -191,6 +213,8 @@ private slots:
         QVERIFY(!QFileInfo(path).fileName().contains(QLatin1String("..")));
     }
 
+    // EN: The log file name starts with the plugin name and ends in .log, so it is recognisable.
+    // FR: Le nom du journal commence par le nom du plugin et finit par .log, pour rester reconnaissable.
     void fileNameCarriesTheJobName()
     {
         QTemporaryDir tmp;
@@ -203,8 +227,11 @@ private slots:
         QVERIFY(name.endsWith(QLatin1String(".log")));
     }
 
-    // -- Pruning -----------------------------------------------------------
+    // EN: -- Pruning -----------------------------------------------------------
+    // FR: -- Elagage -----------------------------------------------------------
 
+    // EN: pruneOlderThan() removes only files older than the given number of days.
+    // FR: pruneOlderThan() ne retire que les fichiers plus vieux que le nombre de jours donne.
     void prunesOldFilesOnly()
     {
         QTemporaryDir tmp;
@@ -228,6 +255,8 @@ private slots:
         QCOMPARE(logFiles(tmp.path()).size(), 2);
     }
 
+    // EN: A zero or negative age disables pruning instead of deleting everything.
+    // FR: Un age nul ou negatif desactive l elagage au lieu de tout supprimer.
     void pruningIsDisabledForNonPositiveAges()
     {
         QTemporaryDir tmp;
@@ -241,6 +270,8 @@ private slots:
         QCOMPARE(logFiles(tmp.path()).size(), 1);
     }
 
+    // EN: Pruning a directory that does not exist returns zero without error.
+    // FR: Elaguer un dossier inexistant renvoie zero sans erreur.
     void pruningAMissingDirectoryIsHarmless()
     {
         JobLogWriter writer;
@@ -248,8 +279,11 @@ private slots:
         QCOMPARE(writer.pruneOlderThan(1), 0);
     }
 
-    // -- Emptying the folder ------------------------------------------------
+    // EN: -- Emptying the folder ------------------------------------------------
+    // FR: -- Vidage du dossier ---------------------------------------------------
 
+    // EN: removeAllLogs() deletes every .log file and reports how many.
+    // FR: removeAllLogs() supprime tous les fichiers .log et indique combien.
     void removeAllLogsDeletesEveryFile()
     {
         QTemporaryDir tmp;
@@ -271,6 +305,8 @@ private slots:
                                             QDir::Files).count(), 0);
     }
 
+    // EN: The log of a build still in progress is preserved by removeAllLogs().
+    // FR: Le journal d un build en cours est conserve par removeAllLogs().
     void removeAllLogsKeepsTheFileAStillRunningBuildIsWriting()
     {
         // Deleting it would not stop the writer, it would only lose the log of
@@ -298,6 +334,8 @@ private slots:
         writer.endJob(QStringLiteral("live"));
     }
 
+    // EN: Clearing an empty log folder returns zero and does not fail.
+    // FR: Vider un dossier de journaux deja vide renvoie zero sans echouer.
     void removeAllLogsOnAnEmptyFolderIsHarmless()
     {
         QTemporaryDir tmp;

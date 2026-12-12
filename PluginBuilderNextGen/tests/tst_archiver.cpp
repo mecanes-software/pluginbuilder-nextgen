@@ -45,7 +45,8 @@ class tst_Archiver : public QObject
     Q_OBJECT
 
 private:
-    //! Create a small plugin-like tree under \a root and return its path.
+    //! EN: Create a small plugin-like tree under \a root and return its path.
+    //! FR: Cree une petite arborescence de plugin sous \a root et renvoie son chemin.
     static QString makePackageTree(const QString &root, const QString &name)
     {
         const QString pkg = root + QLatin1Char('/') + name;
@@ -63,6 +64,8 @@ private:
         return pkg;
     }
 
+    // EN: Write a small text fixture, failing the test if the file cannot be opened.
+    // FR: Ecrit une petite fixture texte, en faisant echouer le test si le fichier ne s'ouvre pas.
     static void writeFile(const QString &path, const QString &content)
     {
         QFile f(path);
@@ -70,6 +73,8 @@ private:
         f.write(content.toUtf8());
     }
 
+    // EN: Build the task description shared by the pipeline cases.
+    // FR: Construit la description de tache commune aux cas de pipeline.
     static BuildTask taskFor(const QString &outputRoot, const QString &pluginPath)
     {
         BuildTask t;
@@ -86,8 +91,11 @@ private:
     }
 
 private slots:
-    // -- Backend availability ---------------------------------------------
+    // EN: -- Backend availability ---------------------------------------------
+    // FR: -- Disponibilite du backend ------------------------------------------
 
+    // EN: Checks that the OS ZIP backend exists, so packaging never silently degrades to a plain folder.
+    // FR: Verifie que le backend ZIP du systeme existe, pour que le packaging ne retombe jamais silencieusement sur un simple dossier.
     void systemArchiverIsAvailable()
     {
         // If this fails the whole no-dependency approach is wrong, and the
@@ -98,8 +106,11 @@ private slots:
                  "System32\\tar.exe is missing (needs Windows 10 1803+).");
     }
 
-    // -- Round trip --------------------------------------------------------
+    // EN: -- Round trip --------------------------------------------------------
+    // FR: -- Aller-retour -------------------------------------------------------
 
+    // EN: Round-trips a package tree through ZIP and checks the PK signature, proving another tool can open the result.
+    // FR: Fait un aller-retour ZIP sur une arborescence de package et verifie la signature PK, preuve qu un autre outil peut ouvrir le resultat.
     void compressesADirectoryIntoAReadableArchive()
     {
         QTemporaryDir tmp;
@@ -128,6 +139,8 @@ private slots:
         QCOMPARE(magic.left(2), QByteArray("PK"));
     }
 
+    // EN: Ensures archive entry names carry no ./ prefix, which makes Windows Explorer show the ZIP as empty.
+    // FR: Garantit que les entrees d archive n ont pas de prefixe ./, qui ferait afficher le ZIP comme vide par l Explorateur Windows.
     void entriesAreNotPrefixedWithDotSlash()
     {
         // A "./" prefix makes Windows Explorer show the archive as empty: it
@@ -172,6 +185,8 @@ private slots:
         QVERIFY(entries.filter(QStringLiteral("Source/")).size() > 0);
     }
 
+    // EN: A missing source folder must fail with a reason and leave no half-written archive behind.
+    // FR: Un dossier source absent doit echouer avec une raison et ne laisser aucune archive a moitie ecrite.
     void archivingAMissingFolderFailsCleanly()
     {
         QTemporaryDir tmp;
@@ -188,6 +203,8 @@ private slots:
         QVERIFY(!QFile::exists(tmp.path() + QStringLiteral("/out.zip")));
     }
 
+    // EN: The NullArchiver fallback fails asynchronously, so every backend reports through the same signal ordering.
+    // FR: Le repli NullArchiver echoue de facon asynchrone, pour que tous les backends signalent dans le meme ordre.
     void nullArchiverReportsUnavailableAsynchronously()
     {
         NullArchiver archiver;
@@ -202,8 +219,11 @@ private slots:
         QVERIFY(!done.first().at(0).toBool());
     }
 
-    // -- Pipeline ----------------------------------------------------------
+    // EN: -- Pipeline ----------------------------------------------------------
+    // FR: -- Pipeline -----------------------------------------------------------
 
+    // EN: The FAB preset removes Intermediate/ and Binaries/, zips the package, then deletes the folder.
+    // FR: Le preset FAB retire Intermediate/ et Binaries/, compresse le package, puis supprime le dossier.
     void pipelineStripsBuildLeftoversAndArchives()
     {
         // The legacy behaviour behind "Prepare build for Fab distribution":
@@ -237,6 +257,8 @@ private slots:
         QVERIFY(!QFileInfo::exists(pkg));
     }
 
+    // EN: With every packaging option off, the pipeline succeeds and leaves the package tree untouched.
+    // FR: Toutes les options de packaging desactivees, le pipeline reussit et laisse l arborescence intacte.
     void pipelineKeepsTheFolderWhenNothingIsRequested()
     {
         QTemporaryDir tmp;
@@ -264,6 +286,8 @@ private slots:
         QVERIFY(QFileInfo::exists(pkg));
     }
 
+    // EN: A failed compression keeps the staging folder, so a packaging error never costs a successful build.
+    // FR: Une compression ratee conserve le dossier de staging : une erreur de packaging ne coute jamais un build reussi.
     void pipelineNeverDeletesThePackageWhenArchivingFails()
     {
         // The rule that protects the user's build: no archive, no deletion.
@@ -287,6 +311,8 @@ private slots:
         QCOMPARE(done.first().at(1).toString(), task.stagingDir());
     }
 
+    // EN: Cleaning that empties a package fails the run instead of shipping a valid but empty ZIP.
+    // FR: Un nettoyage qui vide le package fait echouer la passe au lieu de livrer un ZIP valide mais vide.
     void pipelineRefusesToShipAnEmptyPackage()
     {
         // Cleaning can empty a package -- a Blueprint-only plugin whose whole
@@ -320,6 +346,8 @@ private slots:
                                + task.packageName() + QStringLiteral(".zip")));
     }
 
+    // EN: Individual checkboxes win over the FAB preset, so unticking Delete Binaries is honoured.
+    // FR: Les cases individuelles priment sur le preset FAB : decocher Supprimer les binaires est respecte.
     void fabPresetNoLongerOverridesTheIndividualBoxes()
     {
         // Unticking "Delete Binaries folder" used to change nothing while the
@@ -333,6 +361,8 @@ private slots:
         QVERIFY(!options.effectiveZip());
     }
 
+    // EN: When UAT produced no package, the pipeline reports failure rather than an empty success.
+    // FR: Quand UAT n a produit aucun package, le pipeline signale un echec plutot qu un succes vide.
     void pipelineFailsWhenUatProducedNothing()
     {
         QTemporaryDir tmp;
@@ -349,8 +379,11 @@ private slots:
         QVERIFY(done.first().at(2).toString().contains(QLatin1String("no package")));
     }
 
-    // -- Descriptor validation ---------------------------------------------
+    // EN: -- Descriptor validation ---------------------------------------------
+    // FR: -- Validation du descripteur -----------------------------------------
 
+    // EN: A well-formed .uplugin is accepted and returns an empty reason.
+    // FR: Un .uplugin bien forme est accepte et renvoie une raison vide.
     void validatesAWellFormedDescriptor()
     {
         QTemporaryDir tmp;
@@ -363,6 +396,8 @@ private slots:
         QVERIFY(reason.isEmpty());
     }
 
+    // EN: A missing descriptor is rejected with an explanation.
+    // FR: Un descripteur absent est rejete avec une explication.
     void rejectsAMissingDescriptor()
     {
         QString reason;
@@ -371,6 +406,8 @@ private slots:
         QVERIFY(!reason.isEmpty());
     }
 
+    // EN: Malformed JSON in a descriptor is rejected and the reason mentions JSON.
+    // FR: Un JSON mal forme dans un descripteur est rejete et la raison mentionne JSON.
     void rejectsMalformedJson()
     {
         QTemporaryDir tmp;
@@ -382,6 +419,8 @@ private slots:
         QVERIFY(reason.contains(QLatin1String("JSON")));
     }
 
+    // EN: A file with another extension is refused even when its content is valid JSON.
+    // FR: Un fichier d une autre extension est refuse meme si son contenu est du JSON valide.
     void rejectsAFileThatIsNotAUplugin()
     {
         QTemporaryDir tmp;
@@ -392,6 +431,8 @@ private slots:
         QVERIFY(!PostBuildPipeline::validatePluginDescriptor(path, &reason));
     }
 
+    // EN: An empty path is rejected with a clear reason instead of touching the filesystem.
+    // FR: Un chemin vide est rejete avec une raison claire, sans toucher au systeme de fichiers.
     void rejectsAnEmptyPath()
     {
         QString reason;

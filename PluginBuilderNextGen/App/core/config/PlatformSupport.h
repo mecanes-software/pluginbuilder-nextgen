@@ -8,7 +8,8 @@
 namespace pb {
 
 /*!
- * \brief Tells whether a target platform can actually be built here.
+ * \brief EN: Tells whether a target platform can actually be built here.
+ *        FR: Indique si une plateforme cible peut reellement etre construite ici.
  *
  * EN: Ticking Android without its SDK does not fail fast. UAT compiles the
  *     host platform first -- happily, all seventeen modules -- and only then
@@ -43,19 +44,46 @@ namespace pb {
 class PlatformSupport
 {
 public:
-    //! Why a platform cannot be built, empty when it can.
+    /*!
+     * \brief EN: Why a platform cannot be built, empty when it can.
+     *        FR: Pourquoi une plateforme ne peut pas etre construite, vide quand elle le peut.
+     * \param platform EN: Platform label as passed to UAT, e.g. "Win64" or "Android".
+     *                 FR: Libelle de plateforme tel que passe a UAT, ex. "Win64" ou "Android".
+     * \return EN: A human-readable reason when the platform is obviously unbuildable,
+     *             otherwise an empty string.
+     *         FR: Une raison lisible quand la plateforme est manifestement non
+     *             constructible, sinon une chaine vide.
+     */
     static QString unavailableReason(const QString &platform);
 
-    //! True when nothing obviously prevents building \a platform.
+    /*!
+     * \brief EN: True when nothing obviously prevents building \a platform.
+     *        FR: Vrai quand rien n empeche manifestement de construire \a platform.
+     * \param platform EN: Platform label to test. / FR: Libelle de plateforme a tester.
+     * \return EN: True when unavailableReason() returns an empty string.
+     *         FR: Vrai quand unavailableReason() renvoie une chaine vide.
+     */
     static bool isAvailable(const QString &platform);
 
-    //! Subset of \a platforms that cannot be built here.
+    /*!
+     * \brief EN: Subset of \a platforms that cannot be built here.
+     *        FR: Sous-ensemble de \a platforms qui ne peuvent pas etre construites ici.
+     * \param platforms EN: Platforms requested for the build. / FR: Plateformes demandees pour le build.
+     * \return EN: The blocked platforms, trimmed, in their original order.
+     *         FR: Les plateformes bloquees, rognees, dans leur ordre d origine.
+     */
     static QStringList unavailablePlatforms(const QStringList &platforms);
 
     /*!
-     * \brief A single sentence naming the unbuildable platforms and why.
+     * \brief EN: A single sentence naming the unbuildable platforms and why.
+     *        FR: Une seule phrase nommant les plateformes non constructibles et pourquoi.
      *
-     * Empty when every platform is fine.
+     * EN: Empty when every platform is fine.
+     * FR: Vide quand toutes les plateformes conviennent.
+     *
+     * \param platforms EN: Platforms requested for the build. / FR: Plateformes demandees pour le build.
+     * \return EN: The joined reasons, or an empty string when nothing is blocked.
+     *         FR: Les raisons concatenees, ou une chaine vide quand rien n est bloque.
      */
     static QString describeUnavailable(const QStringList &platforms);
 };

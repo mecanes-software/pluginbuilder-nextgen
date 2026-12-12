@@ -33,12 +33,18 @@ class FakeTaskRunner : public pb::ITaskRunner
 public:
     /*!
      * \brief What a fake run should do.
+     *
+     * EN: Scripts the outcome and timing of one fake build.
+     * FR: Scripte le resultat et la duree d'un build factice.
      */
     struct Script {
-        int             durationMs { 0 };  //!< 0 = finish on the next event-loop turn.
+        //! EN: 0 = finish on the next event-loop turn.
+        //! FR: 0 = se termine au prochain tour de boucle d'evenements.
+        int             durationMs { 0 };
         pb::TaskStatus  outcome    { pb::TaskStatus::Succeeded };
         int             exitCode   { 0 };
-        //! Report the failure as a lost race the scheduler may replay.
+        //! EN: Report the failure as a lost race the scheduler may replay.
+        //! FR: Signale l'echec comme une course perdue que le scheduler peut rejouer.
         bool            retryable  { false };
     };
 
@@ -50,6 +56,8 @@ public:
         connect(&m_timer, &QTimer::timeout, this, &FakeTaskRunner::complete);
     }
 
+    // EN: Start the scripted run: report 0% and arm the timer.
+    // FR: Demarre la passe scriptee : signale 0 % et arme la minuterie.
     void start(const pb::BuildTask &task) override
     {
         m_task    = task;
@@ -64,22 +72,31 @@ public:
             return;
         m_cancelRequested = true;
         m_timer.stop();
-        // Mirror the real runner: cancellation resolves on the next turn,
-        // never synchronously inside the caller's stack frame.
+        // EN: Mirror the real runner: cancellation resolves on the next turn,
+        // EN: never synchronously inside the caller's stack frame.
+        // FR: Imite le vrai runner : l'annulation se resout au tour suivant,
+        // FR: jamais de facon synchrone dans la pile de l'appelant.
         QTimer::singleShot(0, this, &FakeTaskRunner::complete);
     }
 
+    // EN: isRunning() and task() mirror the real runner's observable state.
+    // FR: isRunning() et task() refletent l'etat observable du vrai runner.
     bool           isRunning() const override { return m_running; }
     pb::BuildTask  task()      const override { return m_task; }
 
-    //! Number of runners created so far, across all instances.
+    //! EN: Number of runners created so far, across all instances.
+    //! FR: Nombre de runners crees jusqu'ici, toutes instances confondues.
     static int liveCount() { return s_liveCount; }
 
 private slots:
+    // EN: Resolve the scripted run exactly once, as Cancelled when asked.
+    // FR: Resout la passe scriptee exactement une fois, en Cancelled si demande.
     void complete()
     {
         if (!m_running)
-            return;               // finished() must be emitted exactly once.
+            // EN: finished() must be emitted exactly once.
+            // FR: finished() doit etre emis exactement une fois.
+            return;
         m_running = false;
 
         pb::ITaskRunner::Result result;
@@ -109,6 +126,9 @@ private:
 
 /*!
  * \brief Hands out FakeTaskRunners, optionally scripting each one differently.
+ *
+ * EN: Stands in for the real runner factory, so the scheduler never spawns UAT.
+ * FR: Remplace la fabrique de runners reelle : le scheduler ne lance jamais UAT.
  */
 class FakeTaskRunnerFactory : public pb::ITaskRunnerFactory
 {
@@ -116,14 +136,20 @@ public:
     explicit FakeTaskRunnerFactory(FakeTaskRunner::Script defaultScript = {})
         : m_default(defaultScript) {}
 
-    //! Queue a script consumed by the next createRunner() call.
+    //! EN: Queue a script consumed by the next createRunner() call.
+    //! FR: Met en file un script consomme par le prochain createRunner().
     void pushScript(const FakeTaskRunner::Script &s) { m_scripts.enqueue(s); }
 
-    //! Force every runner created from now on to use \a s.
+    //! EN: Force every runner created from now on to use \a s.
+    //! FR: Force chaque runner cree desormais a utiliser \a s.
     void setDefaultScript(const FakeTaskRunner::Script &s) { m_default = s; }
 
+    //! EN: Number of runners handed out, used to assert replays.
+    //! FR: Nombre de runners distribues, utilise pour verifier les rejeux.
     int createdCount() const { return m_created; }
 
+    // EN: Create a runner, consuming a queued script before falling back to the default.
+    // FR: Cree un runner en consommant un script en file, puis le script par defaut.
     pb::ITaskRunner *createRunner(QObject *parent) override
     {
         ++m_created;

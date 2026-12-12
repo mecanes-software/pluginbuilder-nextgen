@@ -29,6 +29,8 @@ class tst_TaskScheduler : public QObject
     Q_OBJECT
 
 private:
+    // EN: Build one task for a plugin and engine version, with a default priority.
+    // FR: Construit une tache pour un plugin et une version d'engine, avec priorite par defaut.
     static BuildTask makeTask(const QString &jobId,
                               const QString &ueVersion,
                               Priority priority = Priority::Normal)
@@ -47,18 +49,22 @@ private:
         return t;
     }
 
+    // EN: Stable plugin name for the i-th generated job.
+    // FR: Nom de plugin stable pour le i-eme job genere.
     static QString jobName(int i)
     {
         return QStringLiteral("job") + QString::number(i);
     }
 
-    //! A distinct engine version per index, so tasks do not contend.
+    //! EN: A distinct engine version per index, so tasks do not contend.
+    //! FR: Une version d'engine distincte par index, pour que les taches ne se disputent rien.
     static QString engineVersion(int i)
     {
         return QStringLiteral("5.") + QString::number(i);
     }
 
-    //! Tracks the peak number of simultaneously running tasks.
+    //! EN: Tracks the peak number of simultaneously running tasks.
+    //! FR: Suit le pic de taches executees simultanement.
     struct ConcurrencyWatcher {
         int current { 0 };
         int peak    { 0 };
@@ -75,6 +81,8 @@ private:
     };
 
 private slots:
+    // EN: Registers the metatypes used by queued connections, which QSignalSpy needs on some platforms.
+    // FR: Enregistre les metatypes des connexions en file, dont QSignalSpy a besoin sur certaines plateformes.
     void initTestCase()
     {
         qRegisterMetaType<pb::ITaskRunner::Result>("pb::ITaskRunner::Result");
@@ -82,8 +90,11 @@ private slots:
         qRegisterMetaType<pb::LogLevel>("pb::LogLevel");
     }
 
-    // -- Parallelism -------------------------------------------------------
+    // EN: -- Parallelism -------------------------------------------------------
+    // FR: -- Parallelisme --------------------------------------------------------
 
+    // EN: Six plugins, two slots: the peak concurrency never exceeds the limit.
+    // FR: Six plugins, deux emplacements : le pic de concurrence ne depasse jamais la limite.
     void neverExceedsMaxParallel()
     {
         FakeTaskRunnerFactory factory({ 20, TaskStatus::Succeeded, 0 });
@@ -103,6 +114,8 @@ private slots:
         QCOMPARE(watcher.peak, 2);
     }
 
+    // EN: Two plugins start together; the freed slot goes to the next queued task, EOS 5.6.
+    // FR: Deux plugins demarrent ensemble ; l emplacement libere revient a la tache suivante, EOS 5.6.
     void twoPluginsBuildSideBySideThenTheNextTakesTheFreedSlot()
     {
         // The scenario the whole queue exists for: two plugins advance side by
@@ -136,6 +149,8 @@ private slots:
         QCOMPARE(startOrder, expected);
     }
 
+    // EN: Raising the limit starts queued tasks at once, without a new enqueue.
+    // FR: Augmenter la limite demarre aussitot les taches en attente, sans nouvel enqueue.
     void raisingMaxParallelStartsQueuedTasksImmediately()
     {
         FakeTaskRunnerFactory factory({ 200, TaskStatus::Succeeded, 0 });
@@ -150,6 +165,8 @@ private slots:
         QCOMPARE(scheduler.activeCount(), 3);
     }
 
+    // EN: Lowering the limit lets in-flight work finish; it never kills a running task.
+    // FR: Baisser la limite laisse finir le travail en cours ; aucune tache en cours n est tuee.
     void loweringMaxParallelNeverKillsARunningTask()
     {
         FakeTaskRunnerFactory factory({ 200, TaskStatus::Succeeded, 0 });
@@ -165,8 +182,11 @@ private slots:
         QCOMPARE(scheduler.activeCount(), 3);
     }
 
-    // -- Priority ----------------------------------------------------------
+    // EN: -- Priority ----------------------------------------------------------
+    // FR: -- Priorite ------------------------------------------------------------
 
+    // EN: Among queued tasks, Urgent runs before High before Normal.
+    // FR: Parmi les taches en attente, Urgent passe avant High puis Normal.
     void higherPriorityIsDequeuedFirst()
     {
         FakeTaskRunnerFactory factory({ 10, TaskStatus::Succeeded, 0 });
@@ -194,6 +214,8 @@ private slots:
         QCOMPARE(startOrder, expected);
     }
 
+    // EN: Equal priorities are served in FIFO order.
+    // FR: A priorite egale, l ordre d insertion est respecte.
     void equalPrioritiesKeepInsertionOrder()
     {
         FakeTaskRunnerFactory factory({ 5, TaskStatus::Succeeded, 0 });
@@ -216,6 +238,8 @@ private slots:
         QCOMPARE(startOrder, expected);
     }
 
+    // EN: An urgent task waits for the running one; killing live UAT would waste its work.
+    // FR: Une tache urgente attend celle en cours ; tuer un UAT vivant gaspillerait son travail.
     void priorityDoesNotPreemptARunningTask()
     {
         FakeTaskRunnerFactory factory({ 100, TaskStatus::Succeeded, 0 });
@@ -232,8 +256,11 @@ private slots:
         QCOMPARE(scheduler.activeTasks().first().jobId, QStringLiteral("running"));
     }
 
-    // -- Cancellation ------------------------------------------------------
+    // EN: -- Cancellation ------------------------------------------------------
+    // FR: -- Annulation ----------------------------------------------------------
 
+    // EN: cancelJob() cancels one job while the other keeps running and succeeds.
+    // FR: cancelJob() annule un job pendant que l autre continue et reussit.
     void cancellingOneJobLeavesTheOthersRunning()
     {
         FakeTaskRunnerFactory factory({ 60, TaskStatus::Succeeded, 0 });
@@ -260,6 +287,8 @@ private slots:
         QCOMPARE(outcomes.value(QStringLiteral("ASA-5.5")), TaskStatus::Succeeded);
     }
 
+    // EN: Cancelling a job drops its pending tasks as Cancelled and leaves other jobs intact.
+    // FR: Annuler un job retire ses taches en attente en Cancelled et laisse les autres jobs intacts.
     void cancellingAJobDropsItsPendingTasksOnly()
     {
         FakeTaskRunnerFactory factory({ 80, TaskStatus::Succeeded, 0 });
@@ -287,6 +316,8 @@ private slots:
         QCOMPARE(outcomes.value(QStringLiteral("ASA-5.5")), TaskStatus::Succeeded);
     }
 
+    // EN: A cancelled task reports Cancelled, distinct from Failed.
+    // FR: Une tache annulee signale Cancelled, distinct de Failed.
     void cancellationIsReportedAsCancelledNotFailed()
     {
         // The legacy path marked a killed build "failed", so the user could
@@ -305,6 +336,8 @@ private slots:
         QVERIFY(r.status != TaskStatus::Failed);
     }
 
+    // EN: Every enqueued task, including a cancelled one, produces exactly one result, or a job stays building forever.
+    // FR: Chaque tache enfilee, y compris annulee, produit exactement un resultat, sinon un job reste bloque en build.
     void everyEnqueuedTaskYieldsExactlyOneResult()
     {
         // The job aggregate counts results; a missing or duplicated one would
@@ -329,6 +362,8 @@ private slots:
             QCOMPARE(it.value(), 1);
     }
 
+    // EN: cancelAll() finishes every task as cancelled and leaves the scheduler idle.
+    // FR: cancelAll() termine toutes les taches en annulation et laisse le scheduler au repos.
     void cancelAllStopsEverything()
     {
         FakeTaskRunnerFactory factory({ 100, TaskStatus::Succeeded, 0 });
@@ -345,8 +380,11 @@ private slots:
         QVERIFY(scheduler.isIdle());
     }
 
-    // -- Pause -------------------------------------------------------------
+    // EN: -- Pause -------------------------------------------------------------
+    // FR: -- Pause ---------------------------------------------------------------
 
+    // EN: Pause blocks new starts while in-flight tasks complete; unpausing resumes the queue.
+    // FR: La pause bloque les nouveaux departs mais laisse finir les taches en cours ; la reprise relance la file.
     void pauseStopsNewStartsButLetsRunningTasksFinish()
     {
         FakeTaskRunnerFactory factory({ 30, TaskStatus::Succeeded, 0 });
@@ -368,8 +406,11 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 2, 5000);
     }
 
-    // -- Lifecycle ---------------------------------------------------------
+    // EN: -- Lifecycle ---------------------------------------------------------
+    // FR: -- Cycle de vie --------------------------------------------------------
 
+    // EN: idle is emitted and isIdle() is true once the queue drains.
+    // FR: idle est emis et isIdle() vaut vrai une fois la file videe.
     void idleIsEmittedOnceTheQueueDrains()
     {
         FakeTaskRunnerFactory factory({ 10, TaskStatus::Succeeded, 0 });
@@ -381,6 +422,8 @@ private slots:
         QVERIFY(scheduler.isIdle());
     }
 
+    // EN: A failed task does not stop the following tasks.
+    // FR: Une tache echouee n arrete pas les taches suivantes.
     void failingTaskDoesNotStopTheQueue()
     {
         FakeTaskRunnerFactory factory;
@@ -424,6 +467,8 @@ private slots:
     //     lieu de le tuer : il ne justifiait donc pas de refuser deux plugins
     //     sur la meme version d'engine -- justement l'appariement demande.
 
+    // EN: Four versions of one plugin and four slots still run one at a time: a slot holds a plugin.
+    // FR: Quatre versions d un plugin et quatre emplacements n en executent qu une a la fois : un emplacement tient un plugin.
     void neverRunsTwoVersionsOfTheSamePlugin()
     {
         FakeTaskRunnerFactory factory({ 40, TaskStatus::Succeeded, 0 });
@@ -451,6 +496,8 @@ private slots:
         QCOMPARE(peak, 1);
     }
 
+    // EN: A plugin s versions run in the order they were queued.
+    // FR: Les versions d un plugin s executent dans l ordre d insertion.
     void aPluginsVersionsRunInTheOrderTheyWereQueued()
     {
         FakeTaskRunnerFactory factory({ 10, TaskStatus::Succeeded, 0 });
@@ -475,6 +522,8 @@ private slots:
         QCOMPARE(startOrder, expected);
     }
 
+    // EN: Different plugins run in parallel even on the same engine version.
+    // FR: Des plugins differents s executent en parallele, meme sur la meme version d engine.
     void differentPluginsRunInParallel()
     {
         FakeTaskRunnerFactory factory({ 40, TaskStatus::Succeeded, 0 });
@@ -485,10 +534,13 @@ private slots:
         scheduler.enqueue(makeTask(QStringLiteral("ASA"),   QStringLiteral("5.4")));
         scheduler.enqueue(makeTask(QStringLiteral("Board"), QStringLiteral("5.4")));
 
-        // Same engine version for all three: that is allowed, and wanted.
+        // EN: Same engine version for all three: that is allowed, and wanted.
+        // FR: Meme version d'engine pour les trois : c'est autorise, et souhaite.
         QCOMPARE(scheduler.activeCount(), 3);
     }
 
+    // EN: A blocked version is stepped over so another plugin can use the free slot.
+    // FR: Une version bloquee est contournee pour qu un autre plugin prenne l emplacement libre.
     void aBusyPluginDoesNotStallTheQueueBehindIt()
     {
         // A blocked task must be stepped over, not block everything after it.
@@ -511,6 +563,8 @@ private slots:
         QCOMPARE(startOrder, expected);
     }
 
+    // EN: The plugin slot is released when a version finishes, letting the next plugin start.
+    // FR: L emplacement du plugin est libere a la fin d une version, permettant au suivant de demarrer.
     void theSlotIsReleasedWhenAVersionFinishes()
     {
         FakeTaskRunnerFactory factory({ 20, TaskStatus::Succeeded, 0 });
@@ -531,6 +585,8 @@ private slots:
         QCOMPARE(startOrder, expected);
     }
 
+    // EN: Cancelling a job frees its slot for the next plugin.
+    // FR: Annuler un job libere son emplacement pour le plugin suivant.
     void cancellingAJobFreesItsSlotForTheNextPlugin()
     {
         FakeTaskRunnerFactory factory({ 200, TaskStatus::Succeeded, 0 });
@@ -574,6 +630,8 @@ private slots:
     //     derriere un retry gacherait des minutes et brouillerait le
     //     diagnostic.
 
+    // EN: A retryable lost race is replayed once and only the successful result reaches the user.
+    // FR: Une course perdue rejouable est rejouee une fois et seul le resultat reussi parvient a l utilisateur.
     void aLostRaceIsReplayedInsteadOfReported()
     {
         FakeTaskRunnerFactory factory({ 0, TaskStatus::Succeeded, 0, false });
@@ -591,6 +649,8 @@ private slots:
         QCOMPARE(factory.createdCount(), 2);
     }
 
+    // EN: Replay stops at setMaxAttempts(3) and reports Failed after three runners.
+    // FR: Le rejeu s arrete a setMaxAttempts(3) et signale Failed apres trois runners.
     void replayingGivesUpAfterTheAttemptLimit()
     {
         FakeTaskRunnerFactory factory({ 0, TaskStatus::Failed, 6, true });
@@ -606,6 +666,8 @@ private slots:
         QCOMPARE(factory.createdCount(), 3);
     }
 
+    // EN: A non-retryable compile error is reported at once, never replayed.
+    // FR: Une erreur de compilation non rejouable est signalee aussitot, jamais rejouee.
     void anOrdinaryFailureIsNeverReplayed()
     {
         // A compile error is a result, not bad luck.
@@ -619,6 +681,8 @@ private slots:
         QCOMPARE(factory.createdCount(), 1);
     }
 
+    // EN: setMaxAttempts(1) disables replay entirely.
+    // FR: setMaxAttempts(1) desactive completement le rejeu.
     void replayingCanBeTurnedOff()
     {
         FakeTaskRunnerFactory factory({ 0, TaskStatus::Failed, 6, true });
@@ -632,6 +696,8 @@ private slots:
         QCOMPARE(factory.createdCount(), 1);
     }
 
+    // EN: Cancelling during the retry delay wins; the pending replay cannot resurrect the job.
+    // FR: Annuler pendant le delai de rejeu l emporte ; le rejeu en attente ne ressuscite pas le job.
     void aCancelledJobIsNotBroughtBackByAPendingReplay()
     {
         // The retry waits on a timer. Cancelling in between must win, or the
@@ -659,6 +725,8 @@ private slots:
         QCOMPARE(finished.count(), 1);
     }
 
+    // EN: taskCountForJob() counts both pending and running tasks.
+    // FR: taskCountForJob() compte les taches en attente et en cours.
     void taskCountForJobCountsPendingAndRunning()
     {
         FakeTaskRunnerFactory factory({ 200, TaskStatus::Succeeded, 0 });

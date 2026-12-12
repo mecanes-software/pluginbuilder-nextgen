@@ -31,7 +31,8 @@ class tst_LogModel : public QObject
     Q_OBJECT
 
 private:
-    //! Attach the contract checker for the lifetime of a test.
+    //! EN: Attach the contract checker for the lifetime of a test.
+    //! FR: Attache le verificateur de contrat pour la duree d'un test.
     static QAbstractItemModelTester *attachTester(LogModel *model)
     {
         return new QAbstractItemModelTester(
@@ -39,8 +40,11 @@ private:
     }
 
 private slots:
-    // -- Basics ------------------------------------------------------------
+    // EN: -- Basics ------------------------------------------------------------
+    // FR: -- Bases -------------------------------------------------------------
 
+    // EN: appendLine() adds one row and rowCount() reflects it.
+    // FR: appendLine() ajoute une ligne et rowCount() la reflete.
     void appendsLinesAndCountsThem()
     {
         LogModel model;
@@ -52,6 +56,8 @@ private slots:
         QCOMPARE(model.rowCount(), 1);
     }
 
+    // EN: The QML roles expose level, message, job id and a non-empty display time.
+    // FR: Les roles QML exposent niveau, message, id de job et un horodatage non vide.
     void exposesRolesToQml()
     {
         LogModel model;
@@ -70,6 +76,8 @@ private slots:
         QVERIFY(!model.data(index, LogEntryModel::TimeStringRole).toString().isEmpty());
     }
 
+    // EN: countChanged is emitted on append so the UI badge updates.
+    // FR: countChanged est emis a l ajout pour que le badge de l interface se mette a jour.
     void countChangedIsEmittedOnAppend()
     {
         LogModel model;
@@ -79,8 +87,11 @@ private slots:
         QVERIFY(spy.count() >= 1);
     }
 
-    // -- Capping -----------------------------------------------------------
+    // EN: -- Capping -----------------------------------------------------------
+    // FR: -- Plafonnement ------------------------------------------------------
 
+    // EN: At the cap, the oldest line is dropped and the newest is kept.
+    // FR: Au plafond, la ligne la plus ancienne est retiree et la plus recente conservee.
     void oldestLinesAreDroppedAtTheCap()
     {
         LogModel model;
@@ -98,6 +109,8 @@ private slots:
                  QStringLiteral("line 24"));
     }
 
+    // EN: Trimming while a job filter is active must keep the model contract intact.
+    // FR: Elaguer pendant qu un filtre de job est actif doit preserver le contrat du modele.
     void cappingWhileFilteredKeepsTheModelConsistent()
     {
         // This is the exact combination the old implementation got wrong:
@@ -122,6 +135,8 @@ private slots:
         }
     }
 
+    // EN: setMaxEntries() trims existing rows at once, not only on the next append.
+    // FR: setMaxEntries() elague immediatement les lignes existantes, pas seulement au prochain ajout.
     void loweringTheCapTakesEffectImmediately()
     {
         LogModel model;
@@ -136,8 +151,11 @@ private slots:
         QCOMPARE(model.rowCount(), 5);
     }
 
-    // -- Filtering ---------------------------------------------------------
+    // EN: -- Filtering ---------------------------------------------------------
+    // FR: -- Filtrage ----------------------------------------------------------
 
+    // EN: setFilter() shows only the selected job, in original order.
+    // FR: setFilter() n affiche que le job selectionne, dans l ordre d origine.
     void filteringShowsOnlyTheSelectedJob()
     {
         LogModel model;
@@ -155,6 +173,8 @@ private slots:
                  QStringLiteral("c"));
     }
 
+    // EN: clearFilter() restores every job and empties filterJobId().
+    // FR: clearFilter() retablit tous les jobs et vide filterJobId().
     void clearFilterShowsEveryJobAgain()
     {
         LogModel model;
@@ -170,6 +190,8 @@ private slots:
         QVERIFY(model.filterJobId().isEmpty());
     }
 
+    // EN: An empty filter means show all; a made-up id used to hide everything.
+    // FR: Un filtre vide signifie tout afficher ; un faux identifiant masquait autrefois tout.
     void emptyFilterMeansShowEverything()
     {
         // MainScreen.qml used to pass a made-up id to "show all", which hid
@@ -181,6 +203,8 @@ private slots:
         QCOMPARE(model.rowCount(), 1);
     }
 
+    // EN: Filtering on a job with no lines yields an empty view.
+    // FR: Filtrer sur un job sans ligne donne une vue vide.
     void filteringOnAnUnknownJobShowsNothing()
     {
         LogModel model;
@@ -190,6 +214,8 @@ private slots:
         QCOMPARE(model.rowCount(), 0);
     }
 
+    // EN: While filtered, a new line appears only when it belongs to the visible job.
+    // FR: Sous filtre, une nouvelle ligne n apparait que si elle appartient au job visible.
     void linesArrivingWhileFilteredAppearOnlyIfTheyMatch()
     {
         LogModel model;
@@ -203,6 +229,8 @@ private slots:
         QCOMPARE(model.rowCount(), 1);
     }
 
+    // EN: filterChanged is emitted once per real change, not on an identical setFilter().
+    // FR: filterChanged n est emis qu au vrai changement, pas sur un setFilter() identique.
     void filterChangedIsEmittedOnce()
     {
         LogModel model;
@@ -213,12 +241,18 @@ private slots:
         QCOMPARE(spy.count(), 1);
     }
 
-    // -- Copying -----------------------------------------------------------
-    //
-    // Reporting a build failure means pasting the output somewhere. Only the
-    // text building is tested here; putting it on the clipboard is a one-line
-    // Qt call whose behaviour depends on the windowing system.
+    // EN: -- Copying -----------------------------------------------------------
+    // EN: Reporting a build failure means pasting the output somewhere. Only the
+    // EN: text building is tested here; putting it on the clipboard is a one-line
+    // EN: Qt call whose behaviour depends on the windowing system.
+    // FR: -- Copie -------------------------------------------------------------
+    // FR: Signaler un echec de build suppose coller la sortie quelque part. Seule
+    // FR: la construction du texte est testee ici ; le placement dans le
+    // FR: presse-papiers est un appel Qt dont le comportement depend du systeme
+    // FR: de fenetrage.
 
+    // EN: lineText() carries timestamp, level and message so a pasted excerpt keeps context.
+    // FR: lineText() contient horodatage, niveau et message pour qu un extrait colle garde son contexte.
     void lineTextCarriesTimeLevelAndMessage()
     {
         LogModel model;
@@ -232,6 +266,8 @@ private slots:
         QVERIFY(text.contains(QLatin1Char(':')));
     }
 
+    // EN: allText() joins every visible line in display order.
+    // FR: allText() assemble toutes les lignes visibles dans l ordre d affichage.
     void allTextJoinsEveryVisibleLine()
     {
         LogModel model;
@@ -245,6 +281,8 @@ private slots:
         QVERIFY(lines.at(1).contains(QLatin1String("second")));
     }
 
+    // EN: Copying applies the active filter, so the clipboard matches the screen.
+    // FR: La copie applique le filtre actif : le presse-papiers correspond a l ecran.
     void copyingFollowsTheActiveFilter()
     {
         // What is copied must match what the user sees on screen.
@@ -258,6 +296,8 @@ private slots:
         QVERIFY(!text.contains(QLatin1String("theirs")));
     }
 
+    // EN: Out-of-range indices return empty text and copyLine() returns false.
+    // FR: Des indices hors bornes renvoient un texte vide et copyLine() renvoie faux.
     void outOfRangeLineYieldsNothing()
     {
         LogModel model;
@@ -267,6 +307,8 @@ private slots:
         QVERIFY(!model.copyLine(5));
     }
 
+    // EN: Copying an empty log reports zero and leaves the clipboard alone.
+    // FR: Copier un journal vide renvoie zero et laisse le presse-papiers intact.
     void copyingAnEmptyLogReportsNothingCopied()
     {
         // Never wipe the clipboard over an empty log.
@@ -275,8 +317,11 @@ private slots:
         QVERIFY(model.allText().isEmpty());
     }
 
-    // -- Clearing ----------------------------------------------------------
+    // EN: -- Clearing ----------------------------------------------------------
+    // FR: -- Remise a zero ------------------------------------------------------
 
+    // EN: clear() removes every stored line.
+    // FR: clear() retire toutes les lignes stockees.
     void clearEmptiesEverything()
     {
         LogModel model;
@@ -288,6 +333,8 @@ private slots:
         QCOMPARE(model.rowCount(), 0);
     }
 
+    // EN: The model remains usable after clear(): new lines are visible.
+    // FR: Le modele reste utilisable apres clear() : les nouvelles lignes sont visibles.
     void appendingAfterAClearIsVisibleAgain()
     {
         LogModel model;
@@ -301,6 +348,8 @@ private slots:
         QCOMPARE(model.lineText(0).contains(QLatin1String("after")), true);
     }
 
+    // EN: clearForJob() removes one job s lines and keeps the others.
+    // FR: clearForJob() retire les lignes d un job et conserve les autres.
     void clearForJobRemovesOnlyThatJob()
     {
         LogModel model;
@@ -318,6 +367,8 @@ private slots:
         }
     }
 
+    // EN: clearForJob() handles a job whose lines appear in several separated runs.
+    // FR: clearForJob() gere un job dont les lignes forment plusieurs blocs separes.
     void clearForJobHandlesNonContiguousRuns()
     {
         LogModel model;
@@ -332,6 +383,8 @@ private slots:
         QCOMPARE(model.rowCount(), 2);
     }
 
+    // EN: Clearing a job that has no lines leaves the model unchanged.
+    // FR: Effacer un job sans ligne laisse le modele inchange.
     void clearingAnUnknownJobChangesNothing()
     {
         LogModel model;
