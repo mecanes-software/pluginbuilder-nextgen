@@ -28,6 +28,20 @@ Rectangle {
     // Onglet actif du panneau : journal complet ou erreurs seules.
     property bool showingErrors: false
 
+    // Chronomètre réel du build courant (le remote affichait auparavant une
+    // valeur fixe "00:01:23"). Il repart de zéro à chaque nouveau build.
+    property int  elapsedSeconds: 0
+    property bool buildWasRunning: false
+
+    function formatElapsed(seconds) {
+        var h = Math.floor(seconds / 3600)
+        var m = Math.floor((seconds % 3600) / 60)
+        var s = seconds % 60
+        return (h < 10 ? "0" : "") + h + ":"
+             + (m < 10 ? "0" : "") + m + ":"
+             + (s < 10 ? "0" : "") + s
+    }
+
     // ── Couleurs ───────────────────────────────────────────────────
     property color colorBg:       "#0d1017"
     property color colorBgSoft:   "#131820"
@@ -45,6 +59,24 @@ Rectangle {
 
     // ── Style ──────────────────────────────────────────────────────
     color: root.colorBgSoft
+
+    Timer {
+        id: elapsedTimer
+        interval: 1000
+        repeat: true
+        running: (typeof buildQueue !== "undefined") && buildQueue
+                 ? buildQueue.running : false
+        onTriggered: root.elapsedSeconds++
+    }
+
+    Connections {
+        target: (typeof buildQueue !== "undefined") ? buildQueue : null
+        function onRunningChanged() {
+            if (buildQueue.running && !root.buildWasRunning)
+                root.elapsedSeconds = 0
+            root.buildWasRunning = buildQueue.running
+        }
+    }
 
     Rectangle {
         anchors.top:   parent.top
@@ -90,9 +122,9 @@ Rectangle {
                 color:          root.colorTxt
             }
 
-            // Timer elapsed
+            // Timer elapsed (réel)
             Rectangle {
-                visible: root.medium
+                visible: root.medium && root.elapsedSeconds > 0
                 width:   runtimeLbl.implicitWidth + 16
                 height:  22
                 radius:  11
@@ -100,9 +132,9 @@ Rectangle {
                 Label {
                     id: runtimeLbl
                     anchors.centerIn: parent
-                    text: qsTr("00:01:23 elapsed")
+                    text: root.formatElapsed(root.elapsedSeconds) + " elapsed"
                     font.pixelSize: 10
-                    font.family:    "Courier New"
+                    font.family:    "Consolas"
                     color:          root.colorTxtSoft
                 }
             }

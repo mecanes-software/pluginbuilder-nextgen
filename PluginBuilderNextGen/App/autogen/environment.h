@@ -8,13 +8,39 @@
 #include <QGuiApplication>
 #include "qqmlextensionplugin.h"
 
+/**
+ * @file environment.h
+ * @brief EN: Startup glue generated for the Qt Quick application.
+ *        FR: Colle de démarrage générée pour l'application Qt Quick.
+ *
+ * EN: The Q_IMPORT_QML_PLUGIN macros force the static QML plugins of this project to be
+ *     linked into the executable, which is required when the QML modules are built as
+ *     static libraries instead of separate plugins.
+ * FR: Les macros Q_IMPORT_QML_PLUGIN forcent l'édition de liens des plugins QML statiques
+ *     du projet dans l'exécutable, ce qui est nécessaire quand les modules QML sont
+ *     compilés en bibliothèques statiques plutôt qu'en plugins séparés.
+ */
+
+// EN: Links the C++ side of the application QML module.
+// FR: Lie la partie C++ du module QML de l'application.
 Q_IMPORT_QML_PLUGIN(PluginBuilderNextGenPlugin)
+// EN: Links the content module that holds App.qml and its components.
+// FR: Lie le module de contenu qui contient App.qml et ses composants.
 Q_IMPORT_QML_PLUGIN(PluginBuilderNextGenContentPlugin)
 
-const char mainQmlFile[] = "qrc:/qt/qml/PluginBuilderNextGenContent/App.qml";
+// EN: Entry QML document, resolved from the resource system at runtime by main.cpp.
+// FR: Document QML d'entrée, résolu depuis le système de ressources à l'exécution par main.cpp.
+const char mainQmlFile[] = "qrc:/qt/qml/PluginBuilderNextGenContent/App.qml"; ///< EN: Resource URL of the root QML document loaded by main.cpp. / FR: URL de ressource du document QML racine chargé par main.cpp.
 
 #ifdef BUILD_QDS_COMPONENTS
 
+// EN: Only linked in Qt Design Studio builds: these modules provide the Studio
+//     components, effects, FlowView, logic helpers and the event simulator used by the
+//     design-time preview. Production builds skip them to keep the binary small.
+// FR: Liés uniquement dans les builds Qt Design Studio : ces modules fournissent les
+//     composants Studio, les effets, FlowView, les assistants logiques et le simulateur
+//     d'événements utilisés par l'aperçu de design. Les builds de production les
+//     omettent pour garder un binaire compact.
 Q_IMPORT_QML_PLUGIN(QtQuick_Studio_ComponentsPlugin)
 Q_IMPORT_QML_PLUGIN(QtQuick_Studio_EffectsPlugin)
 Q_IMPORT_QML_PLUGIN(QtQuick_Studio_ApplicationPlugin)
@@ -26,10 +52,23 @@ Q_IMPORT_QML_PLUGIN(QtQuick_Studio_EventSystemPlugin)
 
 #endif
 
+/**
+ * @brief EN: Sets the Qt environment variables that must be in place before QApplication.
+ *        FR: Pose les variables d'environnement Qt qui doivent l'être avant QApplication.
+ *
+ * EN: QML_COMPAT_RESOLVE_URLS_ON_ASSIGNMENT=1 keeps the historical behaviour of
+ *     resolving URL properties immediately on assignment, which the generated QML
+ *     relies on; QT_QUICK_CONTROLS_CONF points Qt Quick Controls at the application's
+ *     compiled style configuration instead of the user's global one, so the look is
+ *     reproducible on every machine.
+ * FR: QML_COMPAT_RESOLVE_URLS_ON_ASSIGNMENT=1 conserve le comportement historique de
+ *     résolution immédiate des propriétés URL à l'affectation, sur lequel s'appuie le
+ *     QML généré ; QT_QUICK_CONTROLS_CONF pointe Qt Quick Controls vers la configuration
+ *     de style compilée de l'application plutôt que vers celle de l'utilisateur, l'aspect
+ *     est donc reproductible sur toute machine.
+ */
 inline void set_qt_environment() {
     qputenv("QML_COMPAT_RESOLVE_URLS_ON_ASSIGNMENT", "1");
-    qputenv("QT_ENABLE_HIGHDPI_SCALING", "0");
-    qputenv("QT_LOGGING_RULES", "qt.qml.connections=false");
     qputenv("QT_QUICK_CONTROLS_CONF", ":/qtquickcontrols2.conf");
 }
 

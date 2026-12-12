@@ -18,6 +18,7 @@
 - [How a build works](#how-a-build-works)
 - [Project layout](#project-layout)
 - [Translations](#translations)
+- [Developer documentation](#developer-documentation)
 - [License](#license)
 - [Contact](#contact)
 
@@ -227,6 +228,18 @@ cmake --build build --target update_translations
 
 Then edit `i18n/PluginBuilderNextGen_fr_FR.ts` with Qt Linguist. Untranslated
 entries fall back to English rather than showing a blank.
+
+---
+
+## Developer documentation
+
+In-depth documentation is available in both languages:
+
+- **English:** [docs/en/README.md](docs/en/README.md)
+- **Français :** [docs/fr/README.md](docs/fr/README.md)
+
+The pages cover the architecture, the PbCore library, the QML layer, the build
+and test workflow, configuration, security and contribution guidelines.
 
 ---
 

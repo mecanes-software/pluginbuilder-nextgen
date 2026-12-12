@@ -1,13 +1,31 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE QtCreatorProject>
 <qtcreator>
+  <!--
+    EN: Shared Qt Creator project settings (XML, not CMake, despite the file name).
+    EN: Qt Creator stores the default shadow-build directory template and the
+    EN: project format version here so every developer gets the same layout.
+    FR: Réglages de projet Qt Creator partagés (XML, pas du CMake malgré le nom).
+    FR: Qt Creator y stocke le modèle de dossier de build « shadow » par défaut et
+    FR: la version du format de projet, pour un agencement identique chez tous.
+  -->
   <data>
   <variable>ProjectExplorer.Project.PluginSettings</variable>
   <valuemap type="QVariantMap">
    <valuelist type="QVariantList" key="ProjectExplorer.Project.Environment">
+    <!--
+      EN: QTC_DEFAULT_BUILD_DIRECTORY_TEMPLATE: build dir = ../<project>-<config>,
+      EN: i.e. a sibling folder of the source tree (out-of-source build).
+      FR: QTC_DEFAULT_BUILD_DIRECTORY_TEMPLATE : build dir = ../<projet>-<config>,
+      FR: c'est-à-dire un dossier voisin de l'arbre source (build hors source).
+    -->
     <value type="QString">QTC_DEFAULT_BUILD_DIRECTORY_TEMPLATE=../%{Asciify:%{Project:Name}-%{BuildConfig:Name}}</value>
    </valuelist>
   </valuemap>
+</data>
+<data>
+  <variable>ProjectExplorer.Project.Updater.FileVersion</variable>
+  <value type="int">22</value>
 </data>
 <data>
   <variable>Version</variable>

@@ -319,6 +319,17 @@ ApplicationWindow {
             }
 
             MenuItem {
+                text: qsTr("Unreal Engine")
+                icon.name: "applications-games"
+                onTriggered: {
+                    settingsDialog.page = 0
+                    settingsDialog.open()
+                }
+                contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.txt : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
+                background: Rectangle { implicitHeight: 40; radius: 6; color: parent.highlighted ? main.panelHi : "transparent"; Behavior on color { ColorAnimation { duration: 80 } } }
+            }
+
+            MenuItem {
                 text: qsTr("Settings")
                 icon.name: "document-properties"
                 onTriggered: settingsDialog.open()

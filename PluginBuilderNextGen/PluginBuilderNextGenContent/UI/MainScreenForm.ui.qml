@@ -139,7 +139,7 @@ Item {
     property alias currentJobIndex: jobListView.currentIndex
 
     // ── Breakpoints ────────────────────────────────────────────────
-    readonly property bool wide: width >= 1450
+    readonly property bool wide: width >= 1200
     readonly property bool medium: width >= 1100
     readonly property bool compact: width < 1100
 
@@ -902,32 +902,6 @@ Item {
                                     ColumnLayout {
                                         visible: root.viewingJob
                                         spacing: 8
-
-                                        // UE Versions
-                                        RowLayout {
-                                            spacing: 8
-                                            Rectangle {
-                                                width: 26
-                                                height: 18
-                                                radius: 5
-                                                color: root.accentSoft
-                                                Label {
-                                                    anchors.centerIn: parent
-                                                    text: qsTr("UE")
-                                                    font.pixelSize: 9
-                                                    font.bold: true
-                                                    color: root.accent
-                                                    font.family: "Courier New"
-                                                }
-                                            }
-                                            Label {
-                                                text: jobListView.currentItem ? jobListView.currentItem.jobUEVersions : "—"
-                                                font.pixelSize: 13
-                                                font.bold: true
-                                                color: root.txt
-                                                font.family: "Courier New"
-                                            }
-                                        }
 
                                         // Platforms
                                         RowLayout {
