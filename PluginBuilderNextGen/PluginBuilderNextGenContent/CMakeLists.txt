@@ -37,8 +37,8 @@ qt6_add_qml_module(PluginBuilderNextGenContent
         "UI/Components/subcomponent/ActionCenterButtons.qml"
         "UI/Components/subcomponent/BuildLogPanel.qml"
         "UI/Components/subcomponent/PlatformChips.qml"
+        "UI/Components/subcomponent/SettingsActionButton.qml"
         "UI/Components/subcomponent/SettingsUbtRow.qml"
-        "UI/Components/subcomponent/ThemedComboBox.qml"
         "UI/Components/subcomponent/UEVersionChips.qml"
 )
 

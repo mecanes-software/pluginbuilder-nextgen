@@ -1,318 +1,255 @@
 # Plugin Builder Next Gen
 
-[![Qt](https://img.shields.io/badge/Qt-6.8%2B-41CD52?logo=qt&logoColor=white)](https://www.qt.io/)
-[![CMake](https://img.shields.io/badge/CMake-3.21%2B-064F8C?logo=cmake&logoColor=white)](https://cmake.org/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078D4?logo=windows&logoColor=white)](#requirements)
+![Qt](https://img.shields.io/badge/Qt-6.8%2B-green.svg) ![C++](https://img.shields.io/badge/C%2B%2B-17-blue.svg) ![License](https://img.shields.io/badge/License-MIT-yellow.svg)
 
-**A desktop build queue for Unreal Engine plugins.** Configure your engine
-installations once, queue several plugins and targets, and let the application
-run the Unreal Build Tool jobs, stream the logs and package the artefacts.
+> Build, package and export Unreal Engine plugins for [FAB](https://www.fab.com/sellers/Mecanes) — several at a time, from one screen.
 
-> Documentation: [English](docs/en/README.md) · [Français](docs/fr/README.md)
+🇫🇷 [Version française](README_FR.md)
 
 ---
 
-## Table of contents
+## Table of Contents
 
-- [Overview](#overview)
-- [Features](#features)
-- [Architecture](#architecture)
+- [What it does](#what-it-does)
+- [Building several plugins at once](#building-several-plugins-at-once)
 - [Requirements](#requirements)
-- [Quick start](#quick-start)
-- [Using the application](#using-the-application)
-- [Configuration](#configuration)
-- [Logs](#logs)
-- [Tests](#tests)
-- [Installation and deployment](#installation-and-deployment)
+- [Building from source](#building-from-source)
+- [Running the tests](#running-the-tests)
+- [How a build works](#how-a-build-works)
 - [Project layout](#project-layout)
-- [Documentation](#documentation)
-- [Security notes](#security-notes)
-- [Known limitations](#known-limitations)
-- [Contributing](#contributing)
+- [Translations](#translations)
+- [Developer documentation](#developer-documentation)
 - [License](#license)
+- [Contact](#contact)
 
-## Overview
+---
 
-Plugin Builder Next Gen is a Qt 6 / QML front-end around Unreal Engine's
-`UnrealBuildTool` (UBT). It is meant for plugin developers who repeatedly build
-the same plugin for several engine versions and platforms.
+## What it does
 
-A **job** describes one plugin, its output folder, the UE versions, the target
-platforms, the build profile and packaging options. The queue expands a job into
-one **task** per `(UE version, platform)` pair and runs them sequentially.
+You point it at a `.uplugin` file, tick the engine versions and platforms you
+target, and it produces a distributable package for each version — cleaned,
+zipped and named the way FAB expects.
 
-The application is deliberately local and file-based:
+| | |
+|---|---|
+| **Plugin queue** | Queue several plugins and walk away; each is built across every engine version you ticked. |
+| **Job queue** | Add jobs, reorder by priority, run them all or one at a time. |
+| **Per-job logs** | Each build has its own log, filtered per job, with severities parsed from the UAT output. |
+| **Individual cancel** | Stop one build without touching the others. |
+| **Auto-detected engines** | Installed Unreal Engine versions are found on first launch; any version can be added by hand. |
+| **FAB packaging** | Strips `Intermediate/` and `Binaries/`, archives the package, and names it `Plugin_UE5.4_v1.0.zip`. |
+| **Pre-flight validation** | The `.uplugin` is checked before a build starts, so a typo costs a second instead of ten minutes. |
+| **Crash recovery** | A build interrupted by a crash comes back as queued, ready to run again. |
 
-- job definitions are stored in a JSON file under the user's application data;
-- engine paths and general preferences are stored with `QSettings`;
-- each job has its own log file;
-- no server, account or cloud service is involved.
+---
 
-## Features
+## Building several plugins at once
 
-- Multiple Unreal Engine installations, with automatic detection from the Epic
-  registry, Epic Games Launcher manifests and common install folders.
-- Automatic fallback from `RunUBT.bat` to `UnrealBuildTool.exe` when an engine
-  installation does not ship the batch wrapper.
-- Job queue with priority ordering (`Normal`, `High`, `Urgent`).
-- One task per UE version × platform, with per-job progress and final status.
-- Pause / resume, cancel one job, cancel the running job.
-- Live log panel with per-job filtering and colour-coded levels.
-- Persistent per-job log files under the application data folder.
-- Packaging preset **Prepare for FAB** = ZIP export + clean `Intermediate` +
-  clean `Binaries`.
-- Optional `.uplugin` validation (`FileVersion` / JSON sanity check) before
-  building.
-- ZIP export using `zipper.exe` when available, otherwise `tar` on Windows or
-  `zip` on Unix; the archive is verified before being renamed into place.
-- Atomic queue persistence (`QSaveFile`), `.bak` backup and quarantine of
-  corrupted `jobs.json`.
-- Import/export of queue files, with schema and bounds validation.
-- Single-instance protection.
-- Qt Quick dark theme, accessible controls and themed combo boxes.
-- Qt Test suite (15 tests) covering persistence, validation, multi-target
-  accounting, fake UBT execution, stderr capture and ZIP creation.
+This is the part that changed most from the previous generation.
 
-## Architecture
+A **job** is one plugin. A **task** is that plugin built for one engine
+version, with every selected platform packaged together in a single UAT call —
+which is both faster than one call per platform and the layout FAB expects.
 
-```mermaid
-flowchart LR
-    UI["QML UI<br/>App.qml / MainScreen.qml"] -->|invokable calls| BQ[BuildQueue]
-    BQ --> MODEL[BuildJobModel<br/>QAbstractListModel]
-    BQ --> STORAGE[JobStorage<br/>jobs.json]
-    BQ --> RUNNER[BuildRunner<br/>QProcess]
-    RUNNER --> UBT["RunUBT.bat or<br/>UnrealBuildTool.exe"]
-    RUNNER --> ZIP[ZipHelper]
-    RUNNER -->|taskStarted / progress / log / taskFinished| BQ
-    BQ --> LOG[LogModel]
-    LOG --> UI
-    SETTINGS[SettingsManager<br/>QSettings + UE detection] --> BQ
-    SETTINGS --> UI
+So a job targeting UE 5.4 and 5.5, on Win64 and Android, becomes two tasks:
+
+```
+EOSAuth · UE 5.4 · Win64+Android
+EOSAuth · UE 5.5 · Win64+Android
 ```
 
-The UI never talks to QProcess directly. `BuildQueue` is the orchestrator; it
-owns the model, storage, runner and per-job task counters. `BuildRunner` owns
-the QProcess lifecycle. `SettingsManager` owns engine paths and detection.
+A slot holds a **plugin**, not a task. Each worker takes one plugin, builds its
+engine versions in the order they were queued, and picks up the next plugin
+only once it is done:
 
-A more detailed architecture, including the job/task state machine and the data
-flow, is available in [docs/en/architecture.md](docs/en/architecture.md) and
-[docs/fr/architecture.md](docs/fr/architecture.md).
+```
+worker 1   EOSAuth 5.4  ██████  →  EOSAuth 5.5  ██████  →  EOSAuth 5.6  ███
+waiting    ASA 5.4, ASA 5.5, ASA 5.6
+```
+
+**The number of workers ships at 1**, because on a single Windows account
+running two plugins at once buys nothing. Both halves of that were measured on
+a real two-plugin queue:
+
+- *Same engine version.* AutomationTool holds a mutex derived from the path of
+  its own `AutomationTool.dll`. We pass `-WaitForUATMutex`, so the second run
+  waits rather than aborting — it waited 2 min 15 s with its slot doing
+  nothing, then took as long as if it had simply been queued.
+- *Different engine versions.* These do run side by side, and they race over
+  UnrealBuildTool's rules assembly. For an installed engine that is compiled
+  into `%LOCALAPPDATA%\UnrealEngine\Intermediate\Build\BuildRules`, a path
+  carrying neither the engine version nor a build id, so every concurrent build
+  on the account shares it. Five tasks died there in a single run; four
+  recovered on a retry and one did not.
+
+Raising the limit therefore costs reliability without saving time. It stays a
+setting, for machines where that is not true.
+
+A build that loses that race is replayed rather than reported as broken: the
+failure is recognised by its message and the task is run again, up to three
+attempts. `-WaitForUATMutex` also means a build started outside this
+application — from the editor, say — makes ours wait instead of fail.
+
+Two builds is the default on purpose: UAT already saturates several cores, and
+past two or three concurrent builds the gain collapses under disk and memory
+contention.
+
+A job only reports **done** once *all* of its tasks are — if UE 5.4 builds and
+UE 5.5 fails, the job reads *partially failed*, because neither "done" nor
+"failed" would be honest.
+
+Cancelling a job stops its tasks and drops its queued ones, and leaves every
+other build running. A cancelled build is reported as **cancelled**, never as
+failed, so you can tell "I stopped this" from "this is broken".
+
+---
 
 ## Requirements
 
-- **Qt 6.8 or newer** (the reference build uses **Qt 6.11.1 MinGW 64-bit**).
-- **CMake 3.21.1 or newer**.
-- A C++17 compiler. The reference toolchain is **MinGW 13.1**.
-- Unreal Engine installed, with either:
-  - `Engine/Build/BatchFiles/RunUBT.bat`, or
-  - `Engine/Binaries/DotNET/UnrealBuildTool/UnrealBuildTool.exe`.
-- Windows is the primary and tested platform. The Qt/QML code is portable, but
-  engine detection and process-tree termination are Windows-oriented.
-
-## Quick start
-
-```powershell
-git clone <repository-url> pb-ng
-cd pb-ng
-
-# Use the MinGW bin directory of your Qt kit so cc1plus can find its DLLs.
-$env:PATH = "C:\Qt\Tools\mingw1310_64\bin;$env:PATH"
-
-cmake -S .\PluginBuilderNextGen `
-      -B .\PluginBuilderNextGenApp-Debug `
-      -G "MinGW Makefiles" `
-      -DCMAKE_BUILD_TYPE=Debug `
-      -DCMAKE_PREFIX_PATH=C:/Qt/6.11.1/mingw_64
-
-cmake --build .\PluginBuilderNextGenApp-Debug --parallel
-.\PluginBuilderNextGenApp-Debug\PluginBuilderNextGenApp.exe
-```
-
-Qt Creator users can simply open `PluginBuilderNextGen/CMakeLists.txt` and use
-the provided kit; the default build directory is
-`../PluginBuilderNextGenApp-Debug`.
-
-> **Moving the repository:** CMake build trees contain absolute paths. Delete
-> the build directory and configure from scratch after moving the project.
-
-## Using the application
-
-1. Open **Tools → Unreal Engine**.
-2. Click **Auto complete**. The application detects installed engines and fills
-   their UBT paths. Missing or invalid paths are replaced; existing valid paths
-   are kept.
-3. Browse manually if an engine is not detected. Delete removes a configured
-   engine and its legacy settings entry.
-4. Create a job: choose the `.uplugin`, the output folder, the UE versions and
-   platforms, the build profile and priority.
-5. Check **Prepare for FAB** if you want the ZIP + cleanup preset, or select
-   the packaging options individually.
-6. Click **Add to queue**, then **Build now** for one job or **Queue → Start**
-   for all queued jobs.
-7. Select a job in the sidebar to see its live log and per-job status.
-
-`Run validation before build` parses the `.uplugin` JSON and checks that
-`FileVersion` is present. A successful check is written to the job log as
-`Plugin validation passed`.
-
-## Configuration
-
-The application uses `QSettings`:
-
-| Platform | Location |
+| Tool | Version |
 |---|---|
-| Windows | `HKEY_CURRENT_USER\Software\Mecanes\PluginBuilderNextGen` |
-| Linux | `~/.config/Mecanes/PluginBuilderNextGen.conf` |
-| macOS | `~/Library/Preferences/com.Mecanes.PluginBuilderNextGen.plist` |
+| Qt | 6.8 or newer |
+| CMake | 3.21.1+ |
+| Compiler | C++17 — MSVC 2022 and MinGW 13 are both tested |
+| Unreal Engine | Any version with `Engine/Build/BatchFiles/RunUAT.bat` |
 
-Main keys:
+Windows 10 (1803) or newer for the archiving step, which uses the ZIP support
+already present in the system. No third-party library, no Python, nothing to
+ship alongside the executable.
 
-| Key | Meaning |
+---
+
+## Building from source
+
+```bash
+git clone --recurse-submodules https://github.com/Mecanes-Org/pluginBuilder-nextgen.git
+cd pluginBuilder-nextgen
+```
+
+If you already cloned without the flag:
+
+```bash
+git submodule update --init
+```
+
+Then configure and build:
+
+```bash
+cmake -S PluginBuilderNextGen -B build -G Ninja -DCMAKE_PREFIX_PATH=/path/to/Qt/6.11.1/mingw_64
+cmake --build build
+```
+
+> **Windows note.** Build in a short path such as `C:\pbng-build`. A deep build
+> directory pushes generated file paths past the 260-character limit, and MSVC
+> fails with `C1041: cannot open program database` — an error that looks like a
+> code problem but is not.
+
+---
+
+## Running the tests
+
+```bash
+ctest --test-dir build --output-on-failure
+```
+
+Ten suites, around 160 cases, roughly two seconds. They need no network and
+no Unreal Engine installation: the scheduler tests drive a fake runner that
+completes on a timer instead of launching UAT, which is what makes concurrency
+and cancellation verifiable at all.
+
+| Suite | Covers |
 |---|---|
-| `ubt/path51` … `ubt/path58` | UBT path for UE 5.1 … 5.8 (and dynamically detected versions) |
-| `unreal/installs` | Legacy JSON array of engine installations (kept for compatibility) |
-| `general/defaultDistPath` | Default output folder for new jobs |
-| `general/checkUpdatesOnStartup` | Reserved preference |
+| `tst_taskscheduler` | Parallelism limits, priority ordering, per-job cancellation |
+| `tst_jobexecution` | Aggregating task outcomes into a job status |
+| `tst_uatcommandbuilder` | The generated UAT command line, pinned by golden tests |
+| `tst_outputparser` | Progress and severity parsed from UAT output |
+| `tst_archiver` | Real compress-then-read-back round trip, on real files |
+| `tst_unrealregistry` | Engine discovery, ordering and persistence |
+| `tst_logmodel` | Log model contract, capping and filtering |
+| `tst_joblogwriter` | Per-job log files, capping, path safety |
+| `tst_diagnosticmodel` | Compiler diagnostics, per-job filtering |
+| `tst_updatechecker` | Version ordering |
 
-Queue persistence:
+---
 
-```text
-%APPDATA%\Mecanes\PluginBuilderNextGen\jobs.json
-%APPDATA%\Mecanes\PluginBuilderNextGen\jobs.json.bak
-%APPDATA%\Mecanes\PluginBuilderNextGen\jobs.corrupt-YYYYMMDD-HHMMSS.json
+## How a build works
+
+```
+Job  ──►  planTasks()  ──►  one BuildTask per engine version
+                                    │
+                            TaskScheduler (N at a time)
+                                    │
+                            ProcessTaskRunner
+                                    ├── RunUAT.bat BuildPlugin …
+                                    ├── output parsed → progress + log
+                                    └── PostBuildPipeline
+                                            ├── remove Intermediate/
+                                            ├── remove Binaries/
+                                            └── archive, then drop the folder
 ```
 
-The queue file is written atomically with `QSaveFile`, keeps one `.bak` copy and
-quarantines unreadable files instead of silently clearing the queue. The format
-is documented in [docs/en/configuration.md](docs/en/configuration.md).
+The package folder is only deleted once its archive exists, so a failed
+compression can never cost you a successful build.
 
-## Logs
-
-Each job writes to its own file:
-
-```text
-%APPDATA%\Mecanes\PluginBuilderNextGen\logs\<JobName>_<jobId8>.log
-```
-
-All tasks of the same job append to the same file. The live log panel filters by
-job; `Clear` only clears the panel, not the historical file. The **Open logs
-folder** action is available in Settings and in the Tools menu.
-
-## Tests
-
-```powershell
-cmake --build .\PluginBuilderNextGenApp-Debug --target pbng_tests
-ctest --test-dir .\PluginBuilderNextGenApp-Debug --output-on-failure
-```
-
-The suite runs without a GUI and covers:
-
-- job JSON round-trip, validation and status normalisation;
-- FAB preset enforcement;
-- UBT argument construction and dangerous-value rejection;
-- atomic storage, backup and corrupt-file quarantine;
-- log filtering/trimming;
-- model role updates and progress clamping;
-- a real QProcess execution against a fake `RunUBT.bat`;
-- stderr capture and error detection;
-- multi-target job accounting;
-- ZIP archive creation with `PK` magic verification.
-
-## Installation and deployment
-
-```powershell
-cmake --install .\PluginBuilderNextGenApp-Debug --prefix .\dist
-```
-
-`qt_generate_deploy_qml_app_script()` copies the Qt runtime, QML plugins and the
-MinGW runtime DLLs next to the executable, so the installed application runs
-without Qt in `PATH`.
+---
 
 ## Project layout
 
-```text
-pb-ng/
-├─ README.md                  ← this file
-├─ LICENSE                    ← MIT
-├─ docs/
-│  ├─ en/                     ← English developer documentation
-│  └─ fr/                     ← documentation développeur en français
-└─ PluginBuilderNextGen/
-   ├─ CMakeLists.txt          ← root CMake project
-   ├─ App/                    ← C++ backend
-   ├─ PluginBuilderNextGen/   ← QML singleton module (QDS)
-   ├─ PluginBuilderNextGenContent/ ← QML screens and components
-   ├─ Dependencies/           ← generated Qt Quick Studio components
-   ├─ tests/                  ← Qt Test suite
-   └─ cmake/                  ← deployment helpers
+```
+PluginBuilderNextGen/
+├─ App/
+│  ├─ core/                 PbCore — business logic, Qt Core only
+│  │   ├─ model/            job and task types, status aggregation
+│  │   ├─ exec/             scheduler, process runner, UAT command, output parsing
+│  │   ├─ config/           Unreal Engine registry and detection
+│  │   └─ post/             packaging pipeline and archiving
+│  └─ *.cpp                 QML-facing adapters (models, controllers)
+├─ PluginBuilderNextGenContent/   QML — user interface only
+├─ tests/                   Qt Test suites
+└─ i18n/                    translations
+libs/QApi/                  HTTP library (submodule), used by the update check
 ```
 
-## Documentation
+`PbCore` deliberately depends on Qt Core alone — no Quick, no Widgets, no QML.
+That is what lets the tests link it directly and exercise the scheduler without
+ever starting a GUI.
 
-| English | Français |
-|---|---|
-| [Documentation index](docs/en/README.md) | [Index de la documentation](docs/fr/README.md) |
-| [Architecture](docs/en/architecture.md) | [Architecture](docs/fr/architecture.md) |
-| [Backend](docs/en/backend.md) | [Backend](docs/fr/backend.md) |
-| [QML UI](docs/en/ui.md) | [Interface QML](docs/fr/ui.md) |
-| [Build & test](docs/en/build-and-test.md) | [Build & tests](docs/fr/build-and-test.md) |
-| [Configuration](docs/en/configuration.md) | [Configuration](docs/fr/configuration.md) |
-| [Security & limitations](docs/en/security.md) | [Sécurité & limites](docs/fr/security.md) |
-| [FAQ](docs/en/faq.md) | [FAQ](docs/fr/faq.md) |
-| [Contributing](docs/en/contributing.md) | [Contribuer](docs/fr/contributing.md) |
+---
 
-## Security notes
+## Translations
 
-Imported queue files are treated as **untrusted input**:
+The interface is written in English; French is supplied as a translation.
 
-- engine versions, platforms and paths are validated before being used in a
-  command line;
-- shell metacharacters (`&`, `|`, `<`, `>`, `^`, `%`, `!`, quotes, CR/LF) are
-  rejected in command-line fields;
-- UBT paths must point to an existing file;
-- `jobs.json` writes are atomic, bounded and backed up;
-- a single instance is enforced with `QLockFile`;
-- ZIP output is written to a temporary file, checked for the `PK` signature and
-  renamed atomically.
+To refresh the catalogue after changing UI strings:
 
-Building an Unreal plugin inherently executes the plugin's `Build.cs`; this is
-an explicit developer action, not a sandbox. See
-[docs/en/security.md](docs/en/security.md) for the full threat model.
+```bash
+cmake --build build --target update_translations
+```
 
-## Known limitations
+Then edit `i18n/PluginBuilderNextGen_fr_FR.ts` with Qt Linguist. Untranslated
+entries fall back to English rather than showing a blank.
 
-- **Prepare for FAB** is a preset (ZIP + cleanup). It does not generate a Fab
-  marketplace folder layout yet.
-- Build tasks run sequentially; there is no parallel build pool.
-- Automatic engine detection is Windows-first. Other platforms may require
-  manual browsing.
-- Native file dialogs follow the operating system theme; the QML dark theme
-  cannot restyle them.
-- Qt Design Studio owns the generated QML module scaffolding and the
-  `Dependencies/Components` tree.
+---
 
-## Contributing
+## Developer documentation
 
-Contributions are welcome. Please read
-[docs/en/contributing.md](docs/en/contributing.md) (or the
-[French version](docs/fr/contributing.md)) first.
+In-depth documentation is available in both languages:
 
-Short version:
+- **English:** [docs/en/README.md](docs/en/README.md)
+- **Français :** [docs/fr/README.md](docs/fr/README.md)
 
-1. Keep changes focused and consistent with the existing style.
-2. Add bilingual (EN/FR) documentation for every new class, function, property
-   and non-trivial variable.
-3. Add or update a Qt Test when you change backend behaviour.
-4. Run `cmake --build … --target all` and `ctest` before opening a PR.
-5. Do not commit build directories or generated Qt Design Studio artefacts.
+The pages cover the architecture, the PbCore library, the QML layer, the build
+and test workflow, configuration, security and contribution guidelines.
+
+---
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Copyright (c) 2026 Mecanes.Org.
+MIT — see [LICENSE](LICENSE).
 
-## Acknowledgements
+---
 
-- [Qt](https://www.qt.io/) and Qt Quick Controls.
-- Epic Games / Unreal Engine for UnrealBuildTool.
-- The Qt Design Studio team for the generated QML scaffolding.
+## Contact
+
+- FAB — [fab.com/sellers/Mecanes](https://www.fab.com/sellers/Mecanes)
+- Discord — [join the server](https://discord.com/invite/xb78rVQ7F2)

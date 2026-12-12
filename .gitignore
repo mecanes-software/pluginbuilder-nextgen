@@ -1,69 +1,72 @@
-# ── CMake build trees ─────────────────────────────────────────────────
+# ─── Build output ──────────────────────────────────────────────────────────
 build/
+build-*/
 *-Debug/
 *-Release/
+PluginBuilderNextGenApp-*/
+
+# ─── CMake ─────────────────────────────────────────────────────────────────
 CMakeCache.txt
 CMakeFiles/
 cmake_install.cmake
-Makefile
-build.ninja
-.ninja_deps
-.ninja_log
+CTestTestfile.cmake
+install_manifest.txt
+compile_commands.json
+CMakeUserPresets.json
 
-# ── C++ / Qt compilation outputs ──────────────────────────────────────
-*.o
-*.obj
-*.slo
-*.lo
-*.a
-*.la
-*.lai
-*.so
-*.so.*
-*.dll
-*.dylib
-*.exe
+# ─── Qt generated (moc / uic / rcc / qmlcache / qmltypes) ──────────────────
+.qt/
+.rcc/
+meta_types/
+qmltypes/
+*_autogen/
 moc_*.cpp
 moc_*.h
 qrc_*.cpp
 ui_*.h
-*.moc
+*_qmlcache.qrc
 *.qmlc
 *.jsc
+*.moc
 *.qm
+
+# ─── Qt Creator / Qt Design Studio ─────────────────────────────────────────
+.qtcreator/
+CMakeLists.txt.user*
+*.qmlproject.user*
+*.pro.user*
+*.qbs.user*
+*.autosave
+*creator.user*
+# QDS merge leftovers (*.qtds.<sha>)
+*.qmlproject.qtds.[0-9a-f]*
+# QDS per-user project settings: holds a machine-unique EnvironmentId and the
+# local build directory, exactly like CMakeLists.txt.user. Never share it.
+*.qmlproject.qtds
+
+# ─── Binaries / objects ────────────────────────────────────────────────────
+*.exe
+*.dll
+*.so
+*.so.*
+*.dylib
+*.a
+*.lib
+*.o
+*.obj
+*.pdb
+*.ilk
+*.exp
 *.prl
+Makefile*
 object_script.*.Release
 object_script.*.Debug
 *_plugin_import.cpp
-/.qmake.cache
-/.qmake.stash
-*.pro.user
-*.pro.user.*
-*.qbs.user
-*.qbs.user.*
 
-# ── Qt Creator / Qt Design Studio local state ─────────────────────────
-*.autosave
-*.qmlproject.user
-*.qmlproject.user.*
-CMakeLists.txt.user*
-.qtc_clangd/
-*creator.user*
-PluginBuilderNextGen/*.qtds
-PluginBuilderNextGen/*.qtds.*
-
-# ── Qt Design Studio generated files ──────────────────────────────────
-PluginBuilderNextGen/.qt/
-PluginBuilderNextGen/.rcc/
-PluginBuilderNextGen/CMakeFiles/
-PluginBuilderNextGen/meta_types/
-PluginBuilderNextGen/qmltypes/
-PluginBuilderNextGen/cmake_install.cmake
-PluginBuilderNextGen/qds.cmake
-PluginBuilderNextGen/PluginBuilderNextGen.qrc
-PluginBuilderNextGen/PluginBuilderNextGenplugin_*.cpp
-PluginBuilderNextGen/Generated/*
-!PluginBuilderNextGen/Generated/Generated.txt
-
-# ── Code model ────────────────────────────────────────────────────────
-compile_commands.json
+# ─── IDE / OS ──────────────────────────────────────────────────────────────
+.vs/
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store

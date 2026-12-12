@@ -18,6 +18,7 @@
 # FR: visibilité dans l'IDE et pour qu'une modification force le rebuild de la
 # FR: cible qui l'inclut.
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
+    "main.cpp"
     "autogen/environment.h"
 )
 

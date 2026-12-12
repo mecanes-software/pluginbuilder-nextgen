@@ -2,63 +2,22 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Controls.Material
+import PluginBuilderNextGen
 import QtQuick.Dialogs
 import "UI/Components/subcomponent/"
 
-/*
- * EN: App.qml — application entry point. Declares the ApplicationWindow, the
- *     global dark palette, the entire menu bar (File / Queue / Data / Tools /
- *     Help), the MainScreen instance and every modal dialog (Unreal Engine,
- *     Settings, Export/Import, Import confirmation, Reset queue, About).
- * FR: App.qml — point d'entrée de l'application. Déclare l'ApplicationWindow,
- *     la palette sombre globale, toute la barre de menus (File / Queue / Data /
- *     Tools / Help), l'instance de MainScreen et toutes les boîtes de dialogue
- *     modales (Unreal Engine, Settings, Export/Import, confirmation d'import,
- *     Reset de la file, À propos).
- *
- * EN: This file only orchestrates UI chrome and dialogs; build/queue logic lives
- *     in the C++ BuildQueue exposed as the `buildQueue` context property.
- * FR: Ce fichier n'orchestre que l'habillage UI et les dialogues ; la logique de
- *     build/file vit dans le BuildQueue C++ exposé via la propriété de contexte
- *     `buildQueue`.
- */
 ApplicationWindow {
     id: main
-
-    // EN: Initial window geometry and the minimum size below which the layout
-    //     would no longer be usable.
-    // FR: Géométrie initiale de la fenêtre et taille minimale en dessous de
-    //     laquelle la mise en page ne serait plus exploitable.
     width: 1280
     height: 860
     minimumWidth: 800
     minimumHeight: 700
     visible: true
-    title: "Plugin Builder Next Gen"
+    title: qsTr("Plugin Builder Next Gen")
 
-    // EN: URL of the JSON file chosen in the import dialog, kept between the
-    //     file picker and the replace-queue confirmation dialog.
-    // FR: URL du fichier JSON choisi dans le dialogue d'import, conservée entre
-    //     le sélecteur de fichier et la confirmation de remplacement de file.
-    property url pendingImportUrl
-
-    // EN: Force the Material style into dark mode so stock controls (menus,
-    //     dialogs, buttons) match the custom palette below.
-    // FR: Force le style Material en mode sombre pour que les contrôles natifs
-    //     (menus, dialogues, boutons) correspondent à la palette ci-dessous.
     Material.theme: Material.Dark
 
-    /*
-     * EN: Design tokens shared by the whole application. Every color used by
-     *     MainScreen/MainScreenForm is mirrored here so the menu bar and the
-     *     dialogs stay visually consistent with the content area.
-     * FR: Jetons de design partagés par toute l'application. Chaque couleur
-     *     utilisée par MainScreen/MainScreenForm est dupliquée ici afin que la
-     *     barre de menus et les dialogues restent cohérents avec la zone de
-     *     contenu.
-     */
-    // ── EN: Palette (same as MainScreenForm_ui.qml Fusion) ────────
-    // ── FR: Palette (identique au MainScreenForm_ui.qml Fusion) ───
+    // ── Palette (identique au MainScreenForm_ui.qml Fusion) ───────
     readonly property color bg:         "#0d1017"
     readonly property color bgSoft:     "#131820"
     readonly property color panel:      "#181f2b"
@@ -71,46 +30,17 @@ ApplicationWindow {
     readonly property color txt:        "#eef2fb"
     readonly property color txtSoft:    "#b3bdd0"
     readonly property color txtDim:     "#7f8aa1"
-    readonly property color green:      "#39d08f"
-    readonly property color greenSoft:  "#153728"
-    readonly property color amber:      "#ffbe55"
-    readonly property color amberSoft:  "#3a2a10"
     readonly property color red:        "#ff6d7a"
     readonly property color redSoft:    "#421921"
+    // Memes valeurs que MainScreenForm.ui.qml : la palette y est
+    // dupliquee, et deux teintes y manquaient ici.
+    readonly property color amber:      "#ffbe55"
+    readonly property color green:      "#39d08f"
 
-    /*
-     * EN: Palette legend — bg/bgSoft: window and chrome backgrounds;
-     *     panel/panelHi/panelSoft: stacked card elevations; line/lineSoft:
-     *     borders; accent/accentSoft: primary actions and selections;
-     *     txt/txtSoft/txtDim: three-level text hierarchy; green/amber/red
-     *     (+ *Soft variants): success/warning/error statuses.
-     * FR: Légende de la palette — bg/bgSoft : fonds fenêtre et chrome ;
-     *     panel/panelHi/panelSoft : élévations des cartes ; line/lineSoft :
-     *     bordures ; accent/accentSoft : actions primaires et sélections ;
-     *     txt/txtSoft/txtDim : hiérarchie de texte à trois niveaux ;
-     *     green/amber/red (+ variantes *Soft) : statuts succès/alerte/erreur.
-     */
-
-    // ── EN: Menu bar ──────────────────────────────────────────────
-    // ── FR: Barre de menus ────────────────────────────────────────
-    /*
-     * EN: Native ApplicationWindow menu bar, fully restyled to match the dark
-     *     theme. Menus are declared in visual order: File, Queue, Data, Tools,
-     *     Help / Infos.
-     * FR: Barre de menus native de l'ApplicationWindow, entièrement restylée
-     *     pour correspondre au thème sombre. Les menus sont déclarés dans
-     *     l'ordre visuel : File, Queue, Data, Tools, Help / Infos.
-     */
+    // ── MenuBar ───────────────────────────────────────────────────
     menuBar: MenuBar {
 
-        /*
-         * EN: Bar background: soft panel color plus a one-pixel bottom rule that
-         *     separates the menu bar from the window content.
-         * FR: Fond de la barre : couleur de panneau douce plus un filet d'un
-         *     pixel en bas qui sépare la barre du contenu de la fenêtre.
-         */
-        // EN: Background of the whole bar
-        // FR: Fond de la barre entière
+        // Fond de la barre entière
         background: Rectangle {
             color: main.bgSoft
             Rectangle {
@@ -122,25 +52,10 @@ ApplicationWindow {
             }
         }
 
-        /*
-         * EN: Custom delegate for each top-level menu entry. Text and background
-         *     react to hover/highlight state, and an accent underline appears
-         *     while the menu is open.
-         * FR: Délégué personnalisé pour chaque entrée de premier niveau. Le
-         *     texte et le fond réagissent au survol/à l'ouverture, et un
-         *     soulignement accent apparaît quand le menu est ouvert.
-         */
-        // EN: Style of each menu button in the bar
-        // FR: Style du bouton de chaque menu dans la barre
+        // Style du bouton de chaque menu dans la barre
         delegate: MenuBarItem {
             id: mbi
 
-            /*
-             * EN: Menu title label. Color priority: highlighted (menu open) >
-             *     hovered > idle, with a short animated fade between states.
-             * FR: Libellé du menu. Priorité des couleurs : ouvert (menu actif) >
-             *     survolé > repos, avec un court fondu animé entre les états.
-             */
             contentItem: Text {
                 text:                  mbi.text
                 font.pixelSize:        13
@@ -155,13 +70,6 @@ ApplicationWindow {
             }
 
             background: Rectangle {
-                /*
-                 * EN: Rounded hover/open plate behind the menu title, plus the
-                 *     2 px accent underline shown only when the menu is open.
-                 * FR: Plaque arrondie derrière le titre du menu, plus le
-                 *     soulignement accent de 2 px visible uniquement à
-                 *     l'ouverture.
-                 */
                 implicitHeight: 40
                 radius: 6
                 color: mbi.highlighted ? main.accentSoft
@@ -170,8 +78,7 @@ ApplicationWindow {
 
                 Behavior on color { ColorAnimation { duration: 120 } }
 
-                // EN: Accent underline while the menu is open
-                // FR: Underline accent quand le menu est ouvert
+                // Underline accent quand le menu est ouvert
                 Rectangle {
                     anchors.bottom: parent.bottom
                     anchors.left:   parent.left
@@ -186,35 +93,15 @@ ApplicationWindow {
                 }
             }
 
-            // EN: Internal padding of the button
-            // FR: Padding interne du bouton
-            // EN: Horizontal padding around the menu title.
-            // FR: Marge horizontale autour du titre du menu.
+            // Padding interne du bouton
             leftPadding:  14
             rightPadding: 14
         }
 
-        // ── EN: FILE ──────────────────────────────────────────────
-        // ── FR: FICHIER ───────────────────────────────────────────
-        /*
-         * EN: File menu — create a new job or quit the application. Each item
-         *     reuses the same custom pattern: a Text contentItem whose color
-         *     reacts to highlight and a rounded Rectangle background; the
-         *     pattern is not repeated in comments for every item below.
-         * FR: Menu File — créer un job ou quitter l'application. Chaque entrée
-         *     réutilise le même motif : un Text dont la couleur réagit à la
-         *     surbrillance et un fond Rectangle arrondi ; ce motif n'est pas
-         *     recommenté pour chaque entrée ci-dessous.
-         */
+        // ── FILE ──────────────────────────────────────────────────
         Menu {
-            title: "File"
+            title: qsTr("File")
 
-            /*
-             * EN: Dropdown panel: fixed width, rounded corners and a one-pixel
-             *     border matching the application lines.
-             * FR: Panneau déroulant : largeur fixe, coins arrondis et bordure
-             *     d'un pixel assortie aux lignes de l'application.
-             */
             background: Rectangle {
                 implicitWidth:  200
                 radius:         10
@@ -224,11 +111,7 @@ ApplicationWindow {
             }
 
             MenuItem {
-                // EN: Ask MainScreen to reset the form and deselect the current
-                //     job (File → New Job).
-                // FR: Demande à MainScreen de réinitialiser le formulaire et de
-                //     désélectionner le job courant (File → New Job).
-                text: "New Job"
+                text: qsTr("New Job")
                 icon.name: "document-new"
                 onTriggered: mainScreen.newJobRequested()
 
@@ -249,12 +132,7 @@ ApplicationWindow {
                 }
             }
 
-            // EN: Visual separator before Clear
-            // FR: Séparateur visuel avant Clear
-            /*
-             * EN: Separator between "New Job" and the system "Exit" entry.
-             * FR: Séparateur entre « New Job » et l'entrée système « Exit ».
-             */
+            // Séparateur visuel avant Clear
             MenuSeparator {
                 contentItem: Rectangle {
                     implicitHeight: 1
@@ -264,12 +142,8 @@ ApplicationWindow {
 
 
             MenuItem {
-                text: "Exit"
+                text: qsTr("Exit")
                 icon.name: "application-exit"
-                // EN: Terminate the Qt event loop immediately; pending builds
-                //     are handled by the backend, not by this window.
-                // FR: Termine immédiatement la boucle d'événements Qt ; les
-                //     builds en cours relèvent du backend, pas de cette fenêtre.
                 onTriggered: {
                     Qt.quit()
                 }
@@ -294,18 +168,9 @@ ApplicationWindow {
 
         }
 
-        // ── EN: QUEUE ─────────────────────────────────────────────
-        // ── FR: FILE D'ATTENTE ────────────────────────────────────
-        /*
-         * EN: Queue menu — add a job, start/pause/resume the queue, cancel the
-         *     running build or clear every job. All actions delegate to the C++
-         *     `buildQueue` object.
-         * FR: Menu Queue — ajouter un job, démarrer/mettre en pause/reprendre
-         *     la file, annuler le build en cours ou vider la file. Toutes les
-         *     actions délèguent à l'objet C++ `buildQueue`.
-         */
+        // ── QUEUE ─────────────────────────────────────────────────
         Menu {
-            title: "Queue"
+            title: qsTr("Queue")
 
             background: Rectangle {
                 implicitWidth: 210
@@ -316,25 +181,14 @@ ApplicationWindow {
             }
 
             MenuItem {
-                text: "Add"
+                text: qsTr("Add")
                 icon.name: "list-add"
-                // EN: Same effect as File → New Job: reset the editor for a
-                //     brand-new job.
-                // FR: Même effet que File → New Job : réinitialise l'éditeur
-                //     pour un nouveau job.
-                onTriggered: mainScreen.newJobRequested()
                 contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.txt : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
                 background: Rectangle { implicitHeight: 40; radius: 6; color: parent.highlighted ? main.panelHi : "transparent"; Behavior on color { ColorAnimation { duration: 80 } } }
             }
 
             MenuItem {
-                /*
-                 * EN: "Start" launches the sequential processing of every
-                 *     queued job (the backend decides concurrency).
-                 * FR: « Start » lance le traitement séquentiel de tous les
-                 *     jobs en file (le backend décide de la concurrence).
-                 */
-                text: "Start"
+                text: qsTr("Start")
                 onTriggered: buildQueue.startQueue()
                 icon.name: "media-playback-start"
                 contentItem: Text {
@@ -353,19 +207,9 @@ ApplicationWindow {
             }
 
             MenuItem {
-                /*
-                 * EN: Single toggle entry: label and icon flip according to
-                 *     `buildQueue.paused`; the handler resumes or pauses the
-                 *     queue accordingly.
-                 * FR: Entrée à bascule unique : le libellé et l'icône changent
-                 *     selon `buildQueue.paused` ; le handler reprend ou met en
-                 *     pause la file en conséquence.
-                 */
-                text: buildQueue.paused ? "Resume" : "Pause"
-                onTriggered: buildQueue.paused ? buildQueue.resumeQueue()
-                                               : buildQueue.pauseQueue()
-                icon.name: buildQueue.paused ? "media-playback-start"
-                                             : "media-playback-pause"
+                text: qsTr("Pause")
+                onTriggered: buildQueue.pauseQueue()
+                icon.name: "media-playback-pause"
                 contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.txt : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
                 background: Rectangle {
                     implicitHeight: 40; radius: 6; color: parent.highlighted ? main.panelHi : "transparent";
@@ -374,14 +218,8 @@ ApplicationWindow {
             }
 
             MenuItem {
-                /*
-                 * EN: Destructive action styled in red: aborts the build that
-                 *     is currently running (queued jobs are preserved).
-                 * FR: Action destructive en rouge : interrompt le build en
-                 *     cours (les jobs en file sont conservés).
-                 */
-                text: "Cancel Running"
-                onTriggered: buildQueue.cancelRunning()
+                text: qsTr("Cancel Running")
+                onTriggered: buildQueue.cancelJob("")
                 icon.name: "media-playback-stop"
                 contentItem: Text {
                     text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.red : main.txtSoft;
@@ -391,14 +229,7 @@ ApplicationWindow {
                 background: Rectangle { implicitHeight: 40; radius: 6; color: parent.highlighted ? main.redSoft : "transparent"; Behavior on color { ColorAnimation { duration: 80 } } }
             }
 
-            // EN: Visual separator before Clear
-            // FR: Séparateur visuel avant Clear
-            /*
-             * EN: Separates the running-state actions from the destructive
-             *     "Clear" entry.
-             * FR: Sépare les actions sur l'état d'exécution de l'entrée
-             *     destructive « Clear ».
-             */
+            // Séparateur visuel avant Clear
             MenuSeparator {
                 contentItem: Rectangle {
                     implicitHeight: 1
@@ -407,13 +238,7 @@ ApplicationWindow {
             }
 
             MenuItem {
-                /*
-                 * EN: Removes every job from the queue without confirmation
-                 *     (Data → Reset offers the confirming variant).
-                 * FR: Retire tous les jobs de la file sans confirmation
-                 *     (Data → Reset propose la variante avec confirmation).
-                 */
-                text: "Clear"
+                text: qsTr("Clear")
                 onTriggered: buildQueue.clearAll()
                 icon.name: "edit-clear"
                 contentItem: Text {
@@ -433,14 +258,9 @@ ApplicationWindow {
             }
         }
 
-        // ── EN: DATA ──────────────────────────────────────────────
-        // ── FR: DONNÉES ───────────────────────────────────────────
-        /*
-         * EN: Data menu — JSON export/import of the queue and a guarded reset.
-         * FR: Menu Data — export/import JSON de la file et reset protégé.
-         */
+        // ── DATA ──────────────────────────────────────────────────
         Menu {
-            title: "Data"
+            title: qsTr("Data")
 
             background: Rectangle {
                 implicitWidth: 200
@@ -451,12 +271,7 @@ ApplicationWindow {
             }
 
             MenuItem {
-                text: "Export"
-                // EN: Open the system save dialog; the actual serialization is
-                //     done by buildQueue.exportJobs() once a path is accepted.
-                // FR: Ouvre le dialogue d'enregistrement système ; la
-                //     sérialisation est faite par buildQueue.exportJobs() une
-                //     fois le chemin accepté.
+                text: qsTr("Export")
                 onTriggered: exportDialog.open()
                 icon.name: "document-save"
                 contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.txt : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
@@ -464,11 +279,7 @@ ApplicationWindow {
             }
 
             MenuItem {
-                text: "Import"
-                // EN: Pick a JSON file first; the import is only applied after
-                //     the user confirms the queue replacement dialog.
-                // FR: Choisir d'abord un fichier JSON ; l'import n'est appliqué
-                //     qu'après confirmation du remplacement de file.
+                text: qsTr("Import")
                 onTriggered: importDialog.open()
                 icon.name: "document-open"
                 contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.txt : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
@@ -480,28 +291,16 @@ ApplicationWindow {
             }
 
             MenuItem {
-                text: "Reset"
+                text: qsTr("Reset")
                 icon.name: "view-refresh"
-                // EN: Destructive red entry opening the confirmation dialog
-                //     before emptying the queue.
-                // FR: Entrée destructive rouge ouvrant le dialogue de
-                //     confirmation avant de vider la file.
-                onTriggered: resetDialog.open()
                 contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.red : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
                 background: Rectangle { implicitHeight: 40; radius: 6; color: parent.highlighted ? main.redSoft : "transparent"; Behavior on color { ColorAnimation { duration: 80 } } }
             }
         }
 
-        // ── EN: TOOLS ─────────────────────────────────────────────
-        // ── FR: OUTILS ────────────────────────────────────────────
-        /*
-         * EN: Tools menu — open the logs folder, manage Unreal Engine
-         *     installations and application-wide settings.
-         * FR: Menu Tools — ouvrir le dossier des logs, gérer les installations
-         *     Unreal Engine et les réglages globaux de l'application.
-         */
+        // ── TOOLS ─────────────────────────────────────────────────
         Menu {
-            title: "Tools"
+            title: qsTr("Tools")
 
             background: Rectangle {
                 implicitWidth: 210
@@ -512,11 +311,7 @@ ApplicationWindow {
             }
 
             MenuItem {
-                text: "Open Logs Folder"
-                // EN: Ask the backend to reveal the per-build log directory in
-                //     the OS file explorer.
-                // FR: Demande au backend d'ouvrir le dossier des logs de build
-                //     dans l'explorateur de fichiers du système.
+                text: qsTr("Open Logs Folder")
                 onTriggered: buildQueue.openLogsFolder()
                 icon.name: "folder-open"
                 contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.txt : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
@@ -524,40 +319,28 @@ ApplicationWindow {
             }
 
             MenuItem {
-                text: "Unreal Engine"
+                text: qsTr("Unreal Engine")
                 icon.name: "applications-games"
-                // EN: Opens the dialog listing every configured UE version and
-                //     its UBT path (add via Auto complete / Browse, remove).
-                // FR: Ouvre le dialogue listant chaque version UE configurée et
-                //     son chemin UBT (ajout via Auto complete / Browse,
-                //     suppression).
-                onTriggered: unrealEngineDialog.open()
+                onTriggered: {
+                    settingsDialog.page = 0
+                    settingsDialog.open()
+                }
                 contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.txt : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
                 background: Rectangle { implicitHeight: 40; radius: 6; color: parent.highlighted ? main.panelHi : "transparent"; Behavior on color { ColorAnimation { duration: 80 } } }
             }
 
             MenuItem {
-                text: "Settings"
+                text: qsTr("Settings")
                 icon.name: "document-properties"
-                // EN: Opens the Settings dialog (output folder, logs, reset).
-                // FR: Ouvre le dialogue Settings (dossier de sortie, logs,
-                //     réinitialisation).
                 onTriggered: settingsDialog.open()
                 contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.txt : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
                 background: Rectangle { implicitHeight: 40; radius: 6; color: parent.highlighted ? main.panelHi : "transparent"; Behavior on color { ColorAnimation { duration: 80 } } }
             }
         }
 
-        // ── EN: HELP / INFOS ──────────────────────────────────────
-        // ── FR: AIDE / INFOS ──────────────────────────────────────
-        /*
-         * EN: Help menu. Documentation, Report Issue and Check Update are
-         *     placeholders (enabled: false); only "About Us" is wired.
-         * FR: Menu Help. Documentation, Report Issue et Check Update sont des
-         *     placeholders (enabled: false) ; seul « About Us » est câblé.
-         */
+        // ── HELP / INFOS ──────────────────────────────────────────
         Menu {
-            title: "Help / Infos"
+            title: qsTr("Help / Infos")
 
             background: Rectangle {
                 implicitWidth: 220
@@ -568,17 +351,15 @@ ApplicationWindow {
             }
 
             MenuItem {
-                text: "Documentation"
+                text: qsTr("Documentation")
                 icon.name: "address-book-new"
-                enabled: false
                 contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.txt : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
                 background: Rectangle { implicitHeight: 40; radius: 6; color: parent.highlighted ? main.panelHi : "transparent"; Behavior on color { ColorAnimation { duration: 80 } } }
             }
 
             MenuItem {
-                text: "Report Issue"
+                text: qsTr("Report Issue")
                 icon.name: "dialog-warning"
-                enabled: false
                 contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.txt : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
                 background: Rectangle { implicitHeight: 40; radius: 6; color: parent.highlighted ? main.panelHi : "transparent"; Behavior on color { ColorAnimation { duration: 80 } } }
             }
@@ -588,18 +369,20 @@ ApplicationWindow {
             }
 
             MenuItem {
-                text: "Check Update"
+                text: updateChecker.checking ? qsTr("Checking...") : qsTr("Check Update")
+                enabled: !updateChecker.checking
                 icon.name: "system-software-update"
-                enabled: false
+                onTriggered: {
+                    updateChecker.checkNow()
+                    updateDialog.open()
+                }
                 contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.accent : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
                 background: Rectangle { implicitHeight: 40; radius: 6; color: parent.highlighted ? main.accentSoft : "transparent"; Behavior on color { ColorAnimation { duration: 80 } } }
             }
 
             MenuItem {
-                text: "About Us"
+                text: qsTr("About Us")
                 icon.name: "help-about"
-                // EN: Opens the small About dialog (version + one-line pitch).
-                // FR: Ouvre le dialogue À propos (version + description courte).
                 onTriggered: aboutDialog.open()
                 contentItem: Text { text: parent.text; font.pixelSize: 13; color: parent.highlighted ? main.txt : main.txtSoft; leftPadding: parent.indicator ? parent.indicator.width : 0; verticalAlignment: Text.AlignVCenter; Behavior on color { ColorAnimation { duration: 80 } } }
                 background: Rectangle { implicitHeight: 40; radius: 6; color: parent.highlighted ? main.panelHi : "transparent"; Behavior on color { ColorAnimation { duration: 80 } } }
@@ -607,14 +390,7 @@ ApplicationWindow {
         }
     }
 
-    // ── EN: Window background ─────────────────────────────────────
-    // ── FR: Fond de la fenêtre ────────────────────────────────────
-    /*
-     * EN: Full-window background rectangle painted behind every child; the
-     *     MainScreen itself is transparent and draws its own cards.
-     * FR: Rectangle de fond couvrant toute la fenêtre, peint derrière chaque
-     *     enfant ; MainScreen est transparent et dessine ses propres cartes.
-     */
+    // ── Fond de la fenêtre ────────────────────────────────────────
     Rectangle {
         anchors.fill: parent
         color: main.bg
@@ -625,350 +401,45 @@ ApplicationWindow {
         anchors.fill: parent
     }
 
-    /*
-     * EN: Shared look for every modal dialog below: dark rounded panel, subtle
-     *     border, semi-transparent black overlay (#aa000000, ~67%) dimming the main
- *     window.
-     * FR: Apparence commune à tous les dialogues modaux ci-dessous : panneau
-     *     sombre arrondi, bordure discrète, voile noir semi-transparent (#aa000000, ~67 %) assombrissant la
-     *     fenêtre principale.
-     */
-
-    // ── EN: Unreal Engine dialog ───────────────────────────────
-    // ── FR: Dialogue Unreal Engine ─────────────────────────────
-    /*
-     * EN: Manages the list of configured Unreal Engine installations. Each row
-     *     shows the version and its UBT (UnrealBuildTool) path; Auto complete
-     *     probes the machine and registers every detected engine.
-     * FR: Gère la liste des installations Unreal Engine configurées. Chaque
-     *     ligne affiche la version et son chemin UBT (UnrealBuildTool) ; Auto
-     *     complete sonde la machine et enregistre chaque moteur détecté.
-     */
-    Dialog {
-        id: unrealEngineDialog
-        width: 640
-        /*
-         * EN: Height grows with the number of configured engines (64 px per
-         *     row) and is clamped between 280 and 620 px.
-         * FR: La hauteur suit le nombre de moteurs configurés (64 px par
-         *     ligne), bornée entre 280 et 620 px.
-         */
-        height: Math.min(620, Math.max(280, 180 + settingsManager.configuredVersions.length * 64))
-        // EN: Centered manually over the parent window.
-        // FR: Centrage manuel au-dessus de la fenêtre parente.
-        x: Math.round((parent.width  - width)  / 2)
-        y: Math.round((parent.height - height) / 2)
-        modal: true
-        padding: 20
-        // EN: True while the simulated detection (2 s timer) is running;
-        //     disables the Auto complete button and shows a BusyIndicator.
-        // FR: Vrai pendant la détection simulée (timer de 2 s) ; désactive le
-        //     bouton Auto complete et affiche un BusyIndicator.
-        property bool autoCompleting: false
-
-        // EN: Reset the status line each time the dialog is opened.
-        // FR: Réinitialise la ligne de statut à chaque ouverture.
-        onOpened: {
-            unrealStatus.text = ""
-            unrealStatus.color = main.txtDim
-        }
-
-        /*
-         * EN: Semi-transparent overlay behind the modal dialog.
-         * FR: Voile semi-transparent derrière le dialogue modal.
-         */
-        Overlay.modal: Rectangle {
-            color: "#aa000000"
-        }
-
-        background: Rectangle {
-            radius: 16
-            color: main.panel
-            border.color: main.line
-            border.width: 1
-        }
-
-        /*
-         * EN: Custom header: title + subtitle stacked on the left, with a
-         *     one-pixel bottom separator.
-         * FR: En-tête personnalisé : titre + sous-titre empilés à gauche, avec
-         *     un séparateur d'un pixel en bas.
-         */
-        header: Rectangle {
-            height: 64
-            color: "transparent"
-
-            Column {
-                anchors.left: parent.left
-                anchors.leftMargin: 24
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 2
-
-                Label {
-                    text: "Unreal Engine"
-                    font.pixelSize: 16
-                    font.bold: true
-                    color: main.txt
-                }
-                Label {
-                    text: "Configured Unreal Engine installations"
-                    font.pixelSize: 11
-                    color: main.txtDim
-                }
-            }
-
-            Rectangle {
-                anchors.bottom: parent.bottom
-                anchors.left: parent.left
-                anchors.right: parent.right
-                height: 1
-                color: main.line
-            }
-        }
-
-        contentItem: ColumnLayout {
-            spacing: 10
-
-            /*
-             * EN: Section label (uppercase, letter-spaced) above the engine
-             *     list.
-             * FR: Libellé de section (majuscules, espacement de lettres)
-             *     au-dessus de la liste des moteurs.
-             */
-            Label {
-                text: "CONFIGURED VERSIONS"
-                font.pixelSize: 11
-                font.bold: true
-                color: main.txtDim
-                font.letterSpacing: 0.9
-            }
-
-            Label {
-                // EN: Empty-state hint shown only when no engine is configured.
-                // FR: Aide d'état vide affichée uniquement si aucun moteur
-                //     n'est configuré.
-                visible: settingsManager.configuredVersions.length === 0
-                text: "No Unreal Engine configured. Click Auto complete to detect installed versions."
-                font.pixelSize: 12
-                color: main.txtDim
-                wrapMode: Text.WordWrap
-                Layout.fillWidth: true
-            }
-
-            /*
-             * EN: Scrollable list of configured engines. Its height follows the
-             *     row count (capped at 320 px) and it is hidden entirely when
-             *     the list is empty.
-             * FR: Liste défilante des moteurs configurés. Sa hauteur suit le
-             *     nombre de lignes (plafonnée à 320 px) et elle est masquée
-             *     quand la liste est vide.
-             */
-            ScrollView {
-                Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(320, settingsManager.configuredVersions.length * 64)
-                visible: settingsManager.configuredVersions.length > 0
-                clip: true
-
-                ColumnLayout {
-                    width: parent.width
-                    spacing: 0
-
-                    /*
-                     * EN: One row per configured engine version, rendered with
-                     *     the reusable SettingsUbtRow component.
-                     * FR: Une ligne par version de moteur configurée, rendue
-                     *     avec le composant réutilisable SettingsUbtRow.
-                     */
-                    Repeater {
-                        model: settingsManager.configuredVersions
-
-                        delegate: SettingsUbtRow {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 54
-                            label: "UE " + modelData
-                            showSeparator: false
-                            showDelete: true
-
-                            /*
-                             * EN: Dummy `rev` property bound to the manager
-                             *     revision counter: it forces pathText to be
-                             *     re-evaluated whenever the configuration
-                             *     changes, even if modelData is unchanged.
-                             * FR: Propriété `rev` factice liée au compteur de
-                             *     révision du manager : elle force la
-                             *     réévaluation de pathText à chaque changement
-                             *     de configuration, même si modelData ne change
-                             *     pas.
-                             */
-                            property int rev: settingsManager.revision
-                            pathText: rev >= 0
-                                      ? settingsManager.ubtPathForVersion(modelData)
-                                      : ""
-
-                            // EN: Browse opens a file picker in the manager;
-                            //     Delete removes this engine from settings.
-                            // FR: Browse ouvre un sélecteur de fichier dans le
-                            //     manager ; Delete retire ce moteur des réglages.
-                            onBrowseClicked: settingsManager.browseUbtPath(modelData)
-                            onDeleteClicked: settingsManager.removeUbtPath(modelData)
-                        }
-                    }
-                }
-            }
-
-            Label {
-                id: unrealStatus
-                // EN: Status/feedback line under the list: detection result,
-                //     "all paths already configured", or save confirmation.
-                // FR: Ligne de statut sous la liste : résultat de détection,
-                //     « chemins déjà configurés » ou confirmation de sauvegarde.
-                text: "Click Auto complete to detect installed Unreal Engine versions."
-                font.pixelSize: 11
-                color: main.txtDim
-                wrapMode: Text.WordWrap
-                Layout.fillWidth: true
-            }
-        }
-
-        /*
-         * EN: Footer row: Auto complete (with its busy indicator) on the left,
-         *     Save and Close on the right.
-         * FR: Rangée de pied de dialogue : Auto complete (avec son indicateur
-         *     d'activité) à gauche, Save et Close à droite.
-         */
-        footer: Item {
-            implicitHeight: 64
-
-            RowLayout {
-                anchors.fill: parent
-                anchors.margins: 16
-                spacing: 12
-
-                Button {
-                    id: autoCompleteButton
-                    // EN: Label flips to "Detecting…" during the simulated scan
-                    //     and the button is disabled to prevent re-entry.
-                    // FR: Le libellé passe à « Detecting… » pendant le scan
-                    //     simulé et le bouton est désactivé pour éviter les
-                    //     clics répétés.
-                    text: unrealEngineDialog.autoCompleting ? "Detecting…"
-                                                            : "Auto complete"
-                    enabled: !unrealEngineDialog.autoCompleting
-                    onClicked: {
-                        /*
-                         * EN: Synchronous detection is wrapped in a 2 s timer so
-                         *     the UI has time to show the busy state. Results
-                         *     (engine count and newly added paths) are stored on
-                         *     the timer, which then reports them on timeout.
-                         * FR: La détection synchrone est enveloppée dans un
-                         *     timer de 2 s pour laisser à l'UI le temps
-                         *     d'afficher l'état occupé. Les résultats (nombre de
-                         *     moteurs et chemins ajoutés) sont stockés sur le
-                         *     timer, qui les restitue à l'expiration.
-                         */
-                        unrealEngineDialog.autoCompleting = true
-                        unrealStatus.text = "Detecting Unreal Engine installations…"
-                        unrealStatus.color = main.txtDim
-
-                        autoCompleteTimer.detected = settingsManager.detectedEngines().length
-                        autoCompleteTimer.added = settingsManager.autoCompleteUbtPaths()
-                        autoCompleteTimer.restart()
-                    }
-                }
-
-                // EN: Spinner shown while autoCompleting is true.
-                // FR: Indicateur animé visible tant que autoCompleting est vrai.
-                BusyIndicator {
-                    visible: unrealEngineDialog.autoCompleting
-                    running: unrealEngineDialog.autoCompleting
-                    Layout.preferredWidth: 26
-                    Layout.preferredHeight: 26
-                }
-
-                Item { Layout.fillWidth: true }
-
-                Button {
-                    text: "Save"
-                    // EN: Persist settings to disk and confirm in green.
-                    // FR: Persiste les réglages sur disque et confirme en vert.
-                    onClicked: {
-                        settingsManager.save()
-                        unrealStatus.text = "Configuration saved."
-                        unrealStatus.color = main.green
-                    }
-                }
-
-                Button {
-                    text: "Close"
-                    onClicked: unrealEngineDialog.close()
-                }
-            }
-
-            /*
-             * EN: One-shot 2 s timer that ends the fake "detection" phase and
-             *     composes the result message:
-             *       - 0 detected  -> red "nothing found";
-             *       - 0 added     -> green, everything already configured;
-             *       - otherwise   -> green, X detected / Y configured.
-             * FR: Timer one-shot de 2 s qui termine la phase de « détection »
-             *     simulée et compose le message de résultat :
-             *       - 0 détecté   -> rouge « rien trouvé » ;
-             *       - 0 ajouté    -> vert, tout est déjà configuré ;
-             *       - sinon       -> vert, X détectés / Y configurés.
-             */
-            Timer {
-                id: autoCompleteTimer
-                interval: 2000
-                repeat: false
-                // EN: Results captured when the button is clicked.
-                // FR: Résultats capturés au clic sur le bouton.
-                property int detected: 0
-                property int added: 0
-
-                onTriggered: {
-                    unrealEngineDialog.autoCompleting = false
-
-                    if (autoCompleteTimer.detected === 0) {
-                        unrealStatus.text = "No Unreal Engine installation detected."
-                        unrealStatus.color = main.red
-                    } else if (autoCompleteTimer.added === 0) {
-                        unrealStatus.text = autoCompleteTimer.detected
-                                          + " engine(s) detected; all paths are already configured."
-                        unrealStatus.color = main.green
-                    } else {
-                        unrealStatus.text = autoCompleteTimer.detected
-                                          + " engine(s) detected, "
-                                          + autoCompleteTimer.added
-                                          + " path(s) configured."
-                        unrealStatus.color = main.green
-                    }
-                }
-            }
-        }
-    }
-
-    // ── EN: Settings dialog ────────────────────────────────────
-    // ── FR: Dialogue Settings ──────────────────────────────────
-    /*
-     * EN: Global settings dialog: read-only summary of the Unreal Engine paths
-     *     location, the default output (distribution) folder, a shortcut to the
-     *     logs folder, and a full settings reset button.
-     * FR: Dialogue de réglages globaux : rappel de l'emplacement des chemins
-     *     Unreal Engine, dossier de sortie (distribution) par défaut,
-     *     raccourci vers les logs et bouton de réinitialisation complète.
-     */
+    // ── Settings Dialog ────────────────────────────────────────
     Dialog {
             id: settingsDialog
-            width: 560
-            height: 380
+
+            //! Rubrique affichee : index dans la barre laterale.
+            property int page: 0
+
+            //! Chemin des journaux, relu quand le reglage change.
+            //
+            // logsFolder() est une methode, pas une propriete : une liaison
+            // dessus ne se reevaluerait jamais. On la relit sur le signal.
+            property string logsFolderText: ""
+
+            Connections {
+                target: buildQueue
+                function onLogsFolderChanged() {
+                    settingsDialog.logsFolderText = buildQueue.logsFolder()
+                }
+            }
+
+            // Rouvrir sur la derniere rubrique consultee laisserait
+            // croire que le dialogue a change de contenu.
+            onOpened: {
+                page = 0
+                logsFolderText = buildQueue.logsFolder()
+            }
+
+            // Voile modal sombre. Le style Material en applique un clair par
+            // defaut, qui delavait toute la fenetre derriere le dialogue.
+            Overlay.modal: Rectangle {
+                color: Qt.rgba(0, 0, 0, 0.62)
+            }
+            // Elargi avec la barre laterale : a 620 les chemins d engine
+            // etaient tronques a "C:/Pr...E_5.4", ce qui ne dit plus rien.
+            width: 780
+            height: 620
             x: Math.round((parent.width  - width)  / 2)
             y: Math.round((parent.height - height) / 2)
             modal: true
-            padding: 20
-
-            Overlay.modal: Rectangle {
-                color: "#aa000000"
-            }
 
             background: Rectangle {
                 radius: 16
@@ -980,13 +451,11 @@ ApplicationWindow {
             header: Rectangle {
                 height: 56
                 color: "transparent"
-                // EN: Dialog title plus a bottom rule.
-                // FR: Titre du dialogue plus un filet en bas.
                 Label {
                     anchors.left: parent.left
                     anchors.leftMargin: 24
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "Settings"
+                    text: qsTr("Settings")
                     font.pixelSize: 16
                     font.bold: true
                     color: main.txt
@@ -1000,106 +469,468 @@ ApplicationWindow {
                 }
             }
 
-            contentItem: ColumnLayout {
-                spacing: 12
-
-                // EN: Section heading in the same uppercase style as the rest
-                //     of the app.
-                // FR: Titre de section dans le même style majuscules que le
-                //     reste de l'application.
-                Label {
-                    text: "GENERAL"
-                    font.pixelSize: 11
-                    font.bold: true
-                    color: main.txtDim
-                    font.letterSpacing: 0.9
-                }
-
-                Label {
-                    // EN: Informational note: engine paths are edited elsewhere
-                    //     (Tools → Unreal Engine), not in this dialog.
-                    // FR: Note informative : les chemins des moteurs se règlent
-                    //     ailleurs (Tools → Unreal Engine), pas dans ce dialogue.
-                    text: "Unreal Engine paths are configured from Tools → Unreal Engine."
-                    font.pixelSize: 12
-                    color: main.txtDim
-                    wrapMode: Text.WordWrap
-                    Layout.fillWidth: true
-                }
-
-                SettingsUbtRow {
-                    /*
-                     * EN: Reused row component to display and browse the default
-                     *     distribution folder ("Output"). Browse is delegated to
-                     *     settingsManager; the path is read from the manager.
-                     * FR: Composant de ligne réutilisé pour afficher et choisir
-                     *     le dossier de distribution par défaut (« Output »).
-                     *     Le parcours est délégué à settingsManager ; le chemin
-                     *     est lu depuis le manager.
-                     */
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 54
-                    label: "Output"
-                    pathText: settingsManager.defaultDistPath
-                    onBrowseClicked: settingsManager.browseDefaultDistPath()
-                }
+            contentItem: Rectangle {
+                // Fond sombre explicite : sans lui, le style Material applique
+                // une surcouche d elevation claire sur la zone de contenu, qui
+                // tranchait avec l en-tete et le pied restes sombres.
+                color: main.panel
 
                 RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 12
+                    anchors.fill: parent
+                    spacing: 0
 
-                    Button {
-                        text: "Open logs folder"
-                        // EN: Same backend action as Tools → Open Logs Folder.
-                        // FR: Même action backend que Tools → Open Logs Folder.
-                        onClicked: buildQueue.openLogsFolder()
-                    }
+                    // ── Rubriques ─────────────────────────────────────
+                    Rectangle {
+                        Layout.preferredWidth: 172
+                        Layout.fillHeight: true
+                        color: main.bgSoft
 
-                    Item { Layout.fillWidth: true }
+                        ColumnLayout {
+                            anchors.fill: parent
+                            anchors.topMargin: 12
+                            spacing: 2
 
-                    Button {
-                        text: "Reset settings"
-                        // EN: Wipes persisted settings immediately (no confirm
-                        //     dialog) and shows an inline success message.
-                        // FR: Efface immédiatement les réglages persistés (sans
-                        //     confirmation) et affiche un message de succès.
-                        onClicked: {
-                            settingsManager.reset()
-                            settingsStatus.text = "Settings reset."
+                            Repeater {
+                                model: [qsTr("Unreal Engine"),
+                                        qsTr("Build"),
+                                        qsTr("Logs")]
+
+                                delegate: Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.leftMargin: 8
+                                    Layout.rightMargin: 8
+                                    implicitHeight: 38
+                                    radius: 8
+                                    color: settingsDialog.page === index
+                                             ? main.accentSoft
+                                             : (catHov.hovered ? main.panelHi
+                                                               : "transparent")
+
+                                    // Un liseré sur la rubrique active : la
+                                    // seule teinte de fond ne se distingue pas
+                                    // assez du panneau voisin.
+                                    Rectangle {
+                                        anchors.left: parent.left
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: 3
+                                        height: 18
+                                        radius: 2
+                                        color: main.accent
+                                        visible: settingsDialog.page === index
+                                    }
+
+                                    Label {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.left: parent.left
+                                        anchors.leftMargin: 16
+                                        text: modelData
+                                        font.pixelSize: 13
+                                        color: settingsDialog.page === index
+                                                 ? main.txt : main.txtSoft
+                                    }
+
+                                    HoverHandler { id: catHov }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: settingsDialog.page = index
+                                    }
+                                }
+                            }
+
+                            Item { Layout.fillHeight: true }
                         }
                     }
-                }
 
-                Label {
-                    id: settingsStatus
-                    // EN: Inline feedback for the reset action (green by
-                    //     default, empty until used).
-                    // FR: Retour inline de l'action de réinitialisation (vert
-                    //     par défaut, vide tant qu'inutilisé).
-                    text: ""
-                    font.pixelSize: 11
-                    color: main.green
-                }
+                    Rectangle {
+                        Layout.preferredWidth: 1
+                        Layout.fillHeight: true
+                        color: main.line
+                    }
 
-                Item { Layout.fillHeight: true }
+                    // ── Page affichée ─────────────────────────────────
+                    StackLayout {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        currentIndex: settingsDialog.page
 
-                Label {
-                    // EN: Footer-ish version string built from the Qt
-                    //     application version.
-                    // FR: Chaîne de version en bas du contenu, construite depuis
-                    //     la version de l'application Qt.
-                    text: "Plugin Builder Next Gen — version " + Qt.application.version
-                    font.pixelSize: 11
-                    color: main.txtDim
+                        // -- Unreal Engine --------------------------------
+                        ScrollView {
+                            id: unrealPage
+                            clip: true
+
+                            ColumnLayout {
+                                // Surtout pas `parent.width` : le ScrollView
+                                // deduit sa taille de contenu de cette colonne,
+                                // qui la deduirait du contenu du ScrollView. La
+                                // largeur retombait bien en deca du viewport et
+                                // les chemins etaient ecrases contre la gauche.
+                                width: unrealPage.availableWidth
+                                spacing: 0
+
+                                Label {
+                                    text: qsTr("INSTALLATIONS")
+                                    font.pixelSize: 11
+                                    font.bold: true
+                                    color: main.txtDim
+                                    font.letterSpacing: 0.9
+                                    Layout.leftMargin: 20
+                                    Layout.topMargin: 20
+                                    Layout.bottomMargin: 8
+                                }
+
+                                // Liste dynamique : autant de lignes que
+                                // d engines reellement installes.
+                                Repeater {
+                                    model: unrealInstalls
+
+                                    delegate: SettingsUbtRow {
+                                        label:    model.displayName
+                                        pathText: model.enginePath
+                                        removable: true
+                                        warning:  !model.usable
+                                        Layout.fillWidth: true
+                                        Layout.bottomMargin: 8
+
+                                        onBrowseClicked: settingsManager.browseUbtPath(model.version)
+                                        onRemoveClicked: settingsManager.removeUnrealInstall(model.version)
+                                    }
+                                }
+
+                                // Etat vide : sans cela l utilisateur voit une
+                                // zone nue et ne sait pas quoi faire.
+                                Label {
+                                    visible: unrealInstalls.count === 0
+                                    text: qsTr("No Unreal Engine installation found.")
+                                          + "\n" + qsTr("Use Detect or Add below.")
+                                    font.pixelSize: 12
+                                    color: main.txtDim
+                                    Layout.leftMargin: 20
+                                    Layout.topMargin: 4
+                                    Layout.bottomMargin: 8
+                                }
+
+                                RowLayout {
+                                    Layout.leftMargin: 20
+                                    Layout.rightMargin: 20
+                                    Layout.topMargin: 12
+                                    Layout.bottomMargin: 20
+                                    Layout.fillWidth: true
+                                    spacing: 10
+
+                                    SettingsActionButton {
+                                        label: settingsManager.detecting
+                                                 ? qsTr("Detecting...")
+                                                 : qsTr("Detect installed")
+                                        preferredWidth: 150
+                                        busy: settingsManager.detecting
+                                        onClicked: settingsManager.detectUnrealInstallsAsync()
+                                    }
+
+                                    SettingsActionButton {
+                                        label: qsTr("Add engine...")
+                                        preferredWidth: 130
+                                        onClicked: settingsManager.browseUnrealInstall()
+                                    }
+
+                                    Item { Layout.fillWidth: true }
+                                }
+                            }
+                        }
+
+                        // -- Build ----------------------------------------
+                        ScrollView {
+                            id: buildPage
+                            clip: true
+
+                            ColumnLayout {
+                                width: buildPage.availableWidth
+                                spacing: 0
+
+                                Label {
+                                    text: qsTr("CONCURRENCY")
+                                    font.pixelSize: 11
+                                    font.bold: true
+                                    color: main.txtDim
+                                    font.letterSpacing: 0.9
+                                    Layout.leftMargin: 20
+                                    Layout.topMargin: 20
+                                    Layout.bottomMargin: 8
+                                }
+
+                                RowLayout {
+                                    Layout.leftMargin: 20
+                                    Layout.rightMargin: 20
+                                    Layout.fillWidth: true
+                                    spacing: 12
+
+                                    Label {
+                                        text: qsTr("Parallel builds")
+                                        font.pixelSize: 13
+                                        color: main.txtDim
+                                        Layout.preferredWidth: 120
+                                    }
+
+                                    // Montre, mais verrouille. Le laisser
+                                    // actif reviendrait a proposer un reglage
+                                    // qui ne fait perdre que des builds.
+                                    SpinBox {
+                                        enabled: false
+                                        from: 1
+                                        to: 8
+                                        value: settingsManager.maxParallelJobs
+                                    }
+
+                                    Label {
+                                        text: qsTr("plugin at a time")
+                                        font.pixelSize: 12
+                                        color: main.txtDim
+                                    }
+
+                                    Item { Layout.fillWidth: true }
+                                }
+
+                                // L explication tient juste sous le reglage :
+                                // griser un champ sans dire pourquoi passe pour
+                                // un bug.
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.leftMargin: 20
+                                    Layout.rightMargin: 20
+                                    Layout.topMargin: 14
+                                    Layout.bottomMargin: 20
+                                    implicitHeight: whyColumn.implicitHeight + 36
+                                    radius: 10
+                                    color: main.bgSoft
+                                    border.color: main.line
+                                    border.width: 1
+
+                                    ColumnLayout {
+                                        id: whyColumn
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.top: parent.top
+                                        anchors.margins: 18
+                                        spacing: 8
+
+                                        Label {
+                                            text: qsTr("Locked to one plugin at a time")
+                                            font.pixelSize: 12
+                                            font.bold: true
+                                            color: main.amber
+                                        }
+
+                                        Label {
+                                            Layout.fillWidth: true
+                                            Layout.preferredWidth: 1
+                                            wrapMode: Text.WordWrap
+                                            font.pixelSize: 12
+                                            color: main.txtSoft
+                                            text: qsTr("Building two plugins at once was measured, and it "
+                                                     + "saves nothing:")
+                                        }
+
+                                        Label {
+                                            Layout.fillWidth: true
+                                            Layout.preferredWidth: 1
+                                            wrapMode: Text.WordWrap
+                                            font.pixelSize: 12
+                                            color: main.txtSoft
+                                            text: qsTr("On the same engine version, AutomationTool holds a "
+                                                     + "mutex and the second build simply waits — 2 min 15 s "
+                                                     + "of waiting in our measurement, for the same total "
+                                                     + "time as queueing it.")
+                                        }
+
+                                        Label {
+                                            Layout.fillWidth: true
+                                            Layout.preferredWidth: 1
+                                            wrapMode: Text.WordWrap
+                                            font.pixelSize: 12
+                                            color: main.txtSoft
+                                            text: qsTr("On different engine versions they do run together, and "
+                                                     + "they fight over one file Unreal shares between every "
+                                                     + "build on the account. Five builds died that way in a "
+                                                     + "single run.")
+                                        }
+
+                                        Label {
+                                            Layout.fillWidth: true
+                                            Layout.preferredWidth: 1
+                                            wrapMode: Text.WordWrap
+                                            font.pixelSize: 11
+                                            color: main.txtDim
+                                            text: qsTr("The limit will be reopened if a way to make it pay is "
+                                                     + "found. Until then it stays locked rather than costing "
+                                                     + "you builds.")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // -- Logs -----------------------------------------
+                        ScrollView {
+                            id: logsPage
+                            clip: true
+
+                            ColumnLayout {
+                                width: logsPage.availableWidth
+                                spacing: 0
+
+                                Label {
+                                    text: qsTr("BUILD LOGS")
+                                    font.pixelSize: 11
+                                    font.bold: true
+                                    color: main.txtDim
+                                    font.letterSpacing: 0.9
+                                    Layout.leftMargin: 20
+                                    Layout.topMargin: 20
+                                    Layout.bottomMargin: 8
+                                }
+
+                                Label {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.leftMargin: 20
+                                    Layout.rightMargin: 20
+                                    Layout.bottomMargin: 10
+                                    wrapMode: Text.WordWrap
+                                    font.pixelSize: 12
+                                    color: main.txtSoft
+                                    text: qsTr("One file per job is kept here, so a build can be read back "
+                                             + "long after its log was cleared from the panel.")
+                                }
+
+                                // Le chemin en toutes lettres : sans lui il faut
+                                // aller le deviner dans AppData.
+                                // Encadre plutot que texte nu : le chemin est
+                                // maintenant modifiable, il doit se lire comme
+                                // une valeur et non comme une note.
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.leftMargin: 20
+                                    Layout.rightMargin: 20
+                                    Layout.bottomMargin: 14
+                                    implicitHeight: logsPathLabel.implicitHeight + 20
+                                    radius: 10
+                                    color: main.bgSoft
+                                    border.color: main.lineSoft
+                                    border.width: 1
+
+                                    Label {
+                                        id: logsPathLabel
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.leftMargin: 12
+                                        anchors.rightMargin: 12
+                                        wrapMode: Text.WrapAnywhere
+                                        font.pixelSize: 11
+                                        font.family: "Courier New"
+                                        color: main.txtSoft
+                                        text: settingsDialog.logsFolderText
+                                    }
+                                }
+
+                                RowLayout {
+                                    Layout.leftMargin: 20
+                                    Layout.rightMargin: 20
+                                    Layout.fillWidth: true
+                                    spacing: 10
+
+                                    SettingsActionButton {
+                                        label: qsTr("Open folder")
+                                        preferredWidth: 120
+                                        onClicked: buildQueue.openLogsFolder()
+                                    }
+
+                                    SettingsActionButton {
+                                        label: qsTr("Change location...")
+                                        preferredWidth: 160
+                                        onClicked: settingsManager.browseLogsPath()
+                                    }
+
+                                    // N apparait que lorsqu il y a quelque chose
+                                    // a annuler : un bouton qui ne fait rien est
+                                    // pire qu absent.
+                                    SettingsActionButton {
+                                        visible: settingsManager.logsPath !== ""
+                                        label: qsTr("Reset")
+                                        preferredWidth: 80
+                                        onClicked: settingsManager.resetLogsPath()
+                                    }
+
+                                    // Deux temps plutot qu un dialogue imbrique :
+                                    // la confirmation reste sur place, et un clic
+                                    // ailleurs la retire.
+                                    SettingsActionButton {
+                                        id: deleteLogsButton
+                                        property bool armed: false
+
+                                        label: armed ? qsTr("Click again to confirm")
+                                                     : qsTr("Delete all logs")
+                                        preferredWidth: armed ? 190 : 150
+                                        danger: armed
+                                        onClicked: {
+                                            if (!armed) {
+                                                armed = true
+                                                return
+                                            }
+                                            armed = false
+                                            logsResult.removed = buildQueue.clearLogs()
+                                            logsResult.shown   = true
+                                        }
+                                    }
+
+                                    Item { Layout.fillWidth: true }
+                                }
+
+                                Label {
+                                    id: logsResult
+                                    property int  removed: 0
+                                    property bool shown:   false
+
+                                    visible: shown
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.leftMargin: 20
+                                    Layout.rightMargin: 20
+                                    Layout.topMargin: 12
+                                    Layout.bottomMargin: 20
+                                    wrapMode: Text.WordWrap
+                                    font.pixelSize: 12
+                                    color: main.green
+                                    text: removed === 0
+                                            ? qsTr("Nothing to delete.")
+                                            : qsTr("%n log file(s) deleted.", "", removed)
+                                }
+
+                                Label {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.leftMargin: 20
+                                    Layout.rightMargin: 20
+                                    Layout.topMargin: 12
+                                    Layout.bottomMargin: 20
+                                    wrapMode: Text.WordWrap
+                                    font.pixelSize: 11
+                                    color: main.txtDim
+                                    text: qsTr("A log a running build is still writing to is kept. "
+                                             + "Changing the location moves new logs only — the ones "
+                                             + "already written stay where they are.")
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
             footer: Rectangle {
                 height: 64
                 color: "transparent"
-                // EN: Top rule separating the content from the action row.
-                // FR: Filet supérieur séparant le contenu de la rangée
-                //     d'actions.
                 Rectangle {
                     anchors.top: parent.top
                     anchors.left: parent.left
@@ -1113,50 +944,32 @@ ApplicationWindow {
                     spacing: 12
                     Item { Layout.fillWidth: true }
                     Rectangle {
-                        /*
-                         * EN: "Cancel" discards live edits by reloading the
-                         *     persisted settings, then closes the dialog.
-                         * FR: « Cancel » annule les modifications en cours en
-                         *     rechargeant les réglages persistés, puis ferme le
-                         *     dialogue.
-                         */
-                        Layout.preferredWidth: 90
-                        Layout.preferredHeight: 36
+                        width: 90
+                        height: 36
                         radius: 10
                         color: main.panelHi
                         border.color: main.lineSoft
                         border.width: 1
                         Label {
                             anchors.centerIn: parent
-                            text: "Cancel"
+                            text: qsTr("Cancel")
                             font.pixelSize: 13
                             color: main.txtSoft
                         }
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                settingsManager.load()
-                                settingsDialog.close()
-                            }
+                            onClicked: settingsDialog.close()
                         }
                     }
                     Rectangle {
-                        /*
-                         * EN: "Save" persists the settings through the manager
-                         *     and closes the dialog. The button is custom-drawn
-                         *     (Rectangle + MouseArea) instead of a QQC Button.
-                         * FR: « Save » persiste les réglages via le manager et
-                         *     ferme le dialogue. Le bouton est dessiné à la main
-                         *     (Rectangle + MouseArea) au lieu d'un Button QQC.
-                         */
-                        Layout.preferredWidth: 90
-                        Layout.preferredHeight: 36
+                        width: 90
+                        height: 36
                         radius: 10
                         color: main.accent
                         Label {
                             anchors.centerIn: parent
-                            text: "Save"
+                            text: qsTr("Save")
                             font.pixelSize: 13
                             font.bold: true
                             color: "white"
@@ -1164,10 +977,8 @@ ApplicationWindow {
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                settingsManager.save()
-                                settingsDialog.close()
-                            }
+                            onClicked: settingsDialog.close()
+                            // sera relié à settingsManager.save() en C++
                         }
                     }
                 }
@@ -1175,236 +986,323 @@ ApplicationWindow {
         }
 
 
-    // ── EN: Export / Import dialogs ────────────────────────────────
-    // ── FR: Dialogues Export / Import ──────────────────────────────
-    /*
-     * EN: Export file picker. SaveFile mode + default "json" suffix; on accept
-     *     the selected URL is converted to a local path and handed to the
-     *     backend serializer.
-     * FR: Sélecteur d'export. Mode SaveFile + suffixe « json » par défaut ; à
-     *     l'acceptation, l'URL choisie est convertie en chemin local et passée
-     *     au sérialiseur backend.
-     */
+    // ── Dialogue de mise a jour ────────────────────────────────────
+    //
+    // Uniquement ouvert quand l utilisateur demande la verification depuis le
+    // menu. La verification au demarrage reste silencieuse : elle ne doit pas
+    // s interposer entre l utilisateur et ses builds.
+    // ── About us ──────────────────────────────────────────────────
+    Dialog {
+        id: aboutDialog
+
+        /*!
+         * Les liens publics, en un seul endroit.
+         *
+         * Une entree dont l url est vide n est pas affichee : mieux vaut ne
+         * rien montrer qu un lien mort. Renseigner une url la fait apparaitre,
+         * rien d autre n est a toucher.
+         */
+        readonly property var links: [
+            { label: qsTr("Website"),     url: "" },
+            { label: qsTr("Discord"),     url: "" },
+            { label: qsTr("YouTube"),     url: "" },
+            { label: qsTr("FAB"),         url: "" },
+            { label: qsTr("Source code"), url: "https://github.com/Mecanes-Org/PluginBuilder-nextgen" }
+        ]
+
+        // Voile modal sombre, comme les autres dialogues : le style Material
+        // en pose un clair qui delave la fenetre derriere.
+        Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.62) }
+
+        width: 460
+        height: implicitHeight
+        x: Math.round((parent.width  - width)  / 2)
+        y: Math.round((parent.height - height) / 2)
+        modal: true
+
+        leftPadding: 24
+        rightPadding: 24
+        bottomPadding: 8
+
+        background: Rectangle {
+            radius: 16
+            color: main.panel
+            border.color: main.line
+            border.width: 1
+        }
+
+        header: Rectangle {
+            implicitHeight: 56
+            color: "transparent"
+            Label {
+                anchors.left: parent.left
+                anchors.leftMargin: 24
+                anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("About us")
+                font.pixelSize: 16
+                font.bold: true
+                color: main.txt
+            }
+            Rectangle {
+                anchors.bottom: parent.bottom
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: 1
+                color: main.line
+            }
+        }
+
+        contentItem: ColumnLayout {
+            spacing: 6
+
+            Label {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                Layout.topMargin: 14
+                text: "Plugin Builder Next Gen"
+                font.pixelSize: 15
+                font.bold: true
+                color: main.txt
+            }
+
+            Label {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                Layout.bottomMargin: 10
+                wrapMode: Text.WordWrap
+                font.pixelSize: 12
+                color: main.txtSoft
+                text: qsTr("Build and package Unreal Engine plugins for FAB, "
+                         + "across every engine version, from one screen.")
+            }
+
+            Repeater {
+                model: aboutDialog.links
+
+                delegate: Rectangle {
+                    // Une url vide veut dire "pas encore publie" : on ne
+                    // montre pas une ligne sur laquelle cliquer ne ferait rien.
+                    visible: modelData.url !== ""
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    implicitHeight: visible ? 40 : 0
+                    radius: 8
+                    color: linkHov.hovered ? main.panelHi : "transparent"
+                    Behavior on color { ColorAnimation { duration: 90 } }
+
+                    Label {
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.left: parent.left
+                        anchors.leftMargin: 12
+                        text: modelData.label
+                        font.pixelSize: 13
+                        color: linkHov.hovered ? main.accent : main.txt
+                    }
+
+                    Label {
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.right: parent.right
+                        anchors.rightMargin: 12
+                        text: modelData.url.replace(/^https?:\/\//, "")
+                        font.pixelSize: 11
+                        color: main.txtDim
+                        elide: Text.ElideRight
+                        width: Math.min(implicitWidth, parent.width - 160)
+                    }
+
+                    HoverHandler { id: linkHov }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: Qt.openUrlExternally(modelData.url)
+                    }
+                }
+            }
+
+            Label {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                Layout.topMargin: 12
+                Layout.bottomMargin: 6
+                wrapMode: Text.WordWrap
+                font.pixelSize: 11
+                color: main.txtDim
+                text: qsTr("Links open in your browser.")
+            }
+        }
+
+        footer: Rectangle {
+            implicitHeight: 60
+            color: "transparent"
+            Button {
+                anchors.right: parent.right
+                anchors.rightMargin: 24
+                anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("Close")
+                onClicked: aboutDialog.close()
+            }
+        }
+    }
+
+    Dialog {
+        id: updateDialog
+
+        // Voile modal sombre. Le style Material en applique un clair par
+        // defaut, qui delavait toute la fenetre derriere le dialogue.
+        Overlay.modal: Rectangle {
+            color: Qt.rgba(0, 0, 0, 0.62)
+        }
+        width: 460
+        // Hauteur fixe : le message d erreur du serveur peut etre long, et une
+        // hauteur implicite laissait le texte deborder sur le pied de page.
+        height: 280
+        x: Math.round((parent.width  - width)  / 2)
+        y: Math.round((parent.height - height) / 2)
+        modal: true
+
+        background: Rectangle {
+            radius: 16
+            color: main.panel
+            border.color: main.line
+            border.width: 1
+        }
+
+        header: Rectangle {
+            height: 52
+            color: "transparent"
+            Label {
+                anchors.left: parent.left
+                anchors.leftMargin: 20
+                anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("Software update")
+                font.pixelSize: 15
+                font.bold: true
+                color: main.txt
+            }
+            Rectangle {
+                anchors.bottom: parent.bottom
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: 1
+                color: main.line
+            }
+        }
+
+        contentItem: Rectangle {
+            color: main.panel
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 20
+                spacing: 10
+
+                Label {
+                    text: updateChecker.checking
+                          ? qsTr("Checking for updates...")
+                          : (updateChecker.statusMessage !== ""
+                             ? updateChecker.statusMessage
+                             : qsTr("No check has run yet."))
+                    font.pixelSize: 13
+                    color: updateChecker.updateAvailable ? main.accent : main.txtSoft
+                    wrapMode: Text.WordWrap
+                    // Un message serveur verbeux est tronque plutot que de
+                    // pousser le reste du dialogue hors de l ecran.
+                    elide: Text.ElideRight
+                    maximumLineCount: 4
+                    Layout.fillWidth: true
+                    Layout.maximumHeight: 80
+                }
+
+                Label {
+                    text: qsTr("Installed version: %1").arg(updateChecker.currentVersion)
+                    font.pixelSize: 12
+                    color: main.txtDim
+                }
+
+                Item { Layout.fillHeight: true }
+            }
+        }
+
+        footer: Rectangle {
+            height: 60
+            color: "transparent"
+            Rectangle {
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: 1
+                color: main.line
+            }
+            RowLayout {
+                anchors.fill: parent
+                anchors.margins: 14
+                spacing: 10
+                Item { Layout.fillWidth: true }
+
+                Rectangle {
+                    width: 90
+                    height: 34
+                    radius: 10
+                    color: main.panelHi
+                    border.color: main.lineSoft
+                    border.width: 1
+                    Label {
+                        anchors.centerIn: parent
+                        text: qsTr("Close")
+                        font.pixelSize: 13
+                        color: main.txtSoft
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: updateDialog.close()
+                    }
+                }
+
+                // N apparait que s il y a reellement quelque chose a telecharger.
+                // Rien n est installe automatiquement : le lien s ouvre dans le
+                // navigateur et l utilisateur decide.
+                Rectangle {
+                    visible: updateChecker.updateAvailable
+                    width: 150
+                    height: 34
+                    radius: 10
+                    color: main.accent
+                    Label {
+                        anchors.centerIn: parent
+                        text: qsTr("Open release page")
+                        font.pixelSize: 13
+                        font.bold: true
+                        color: "white"
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            updateChecker.openReleasePage()
+                            updateDialog.close()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ── Dialogs Export / Import ────────────────────────────────────
     FileDialog {
         id: exportDialog
         fileMode: FileDialog.SaveFile
-        defaultSuffix: "json"
         nameFilters: ["JSON files (*.json)"]
-        onAccepted: buildQueue.exportJobs(buildQueue.urlToLocalFile(selectedFile))
+        onAccepted: buildQueue.exportJobs(
+            decodeURIComponent(selectedFile.toString().replace("file:///", "")))
     }
 
-    /*
-     * EN: Import file picker. Only stores the chosen URL and opens the
-     *     confirmation dialog; nothing is imported until the user confirms.
-     * FR: Sélecteur d'import. Stocke seulement l'URL choisie et ouvre le
-     *     dialogue de confirmation ; rien n'est importé avant validation.
-     */
     FileDialog {
         id: importDialog
         fileMode: FileDialog.OpenFile
         nameFilters: ["JSON files (*.json)"]
-        onAccepted: {
-            main.pendingImportUrl = selectedFile
-            importConfirmDialog.open()
-        }
-    }
-
-    // ── EN: Import confirmation (replaces the current queue) ──────
-    // ── FR: Confirmation d'import (remplace la file courante) ─────
-    /*
-     * EN: Safety confirmation shown after picking an import file, because
-     *     importing replaces the whole current queue.
-     * FR: Confirmation de sécurité affichée après le choix d'un fichier, car
-     *     l'import remplace toute la file courante.
-     */
-    Dialog {
-        id: importConfirmDialog
-        width: 440
-        height: 200
-        modal: true
-        x: Math.round((parent.width  - width)  / 2)
-        y: Math.round((parent.height - height) / 2)
-
-        Overlay.modal: Rectangle {
-            color: "#aa000000"
-        }
-
-        background: Rectangle {
-            radius: 16
-            color: main.panel
-            border.color: main.line
-            border.width: 1
-        }
-
-        contentItem: Label {
-            // EN: Warning copy explaining the destructive effect of importing.
-            // FR: Texte d'avertissement expliquant l'effet destructif de
-            //     l'import.
-            text: "Importing this file will replace the current queue. Continue?"
-            font.pixelSize: 13
-            color: main.txtSoft
-            wrapMode: Text.WordWrap
-            leftPadding: 24
-            rightPadding: 24
-            topPadding: 20
-        }
-
-        footer: Item {
-            implicitHeight: 64
-            RowLayout {
-                anchors.fill: parent
-                anchors.margins: 16
-                spacing: 12
-                Item { Layout.fillWidth: true }
-                Button {
-                    text: "Cancel"
-                    onClicked: importConfirmDialog.close()
-                }
-                Button {
-                    text: "Import"
-                    // EN: Converts the pending URL to a local path and asks the
-                    //     backend to replace the queue, then closes the dialog.
-                    // FR: Convertit l'URL en attente en chemin local, demande au
-                    //     backend de remplacer la file, puis ferme le dialogue.
-                    onClicked: {
-                        buildQueue.importJobs(buildQueue.urlToLocalFile(main.pendingImportUrl))
-                        importConfirmDialog.close()
-                    }
-                }
-            }
-        }
-    }
-
-    // ── EN: Queue reset confirmation ──────────────────────────────
-    // ── FR: Confirmation de réinitialisation de la file ───────────
-    /*
-     * EN: Destructive confirmation opened by Data → Reset; on accept it calls
-     *     buildQueue.clearAll() (same backend method as Queue → Clear).
-     * FR: Confirmation destructive ouverte par Data → Reset ; à l'acceptation
-     *     elle appelle buildQueue.clearAll() (même méthode que Queue → Clear).
-     */
-    Dialog {
-        id: resetDialog
-        width: 420
-        height: 190
-        modal: true
-        x: Math.round((parent.width  - width)  / 2)
-        y: Math.round((parent.height - height) / 2)
-        // EN: Native dialog title (not a custom header for this one).
-        // FR: Titre natif du dialogue (pas d'en-tête personnalisé ici).
-        title: "Reset queue"
-
-        Overlay.modal: Rectangle {
-            color: "#aa000000"
-        }
-
-        background: Rectangle {
-            radius: 16
-            color: main.panel
-            border.color: main.line
-            border.width: 1
-        }
-
-        contentItem: Label {
-            // EN: Irreversible-action warning.
-            // FR: Avertissement d'action irréversible.
-            text: "Remove all jobs from the queue? This cannot be undone."
-            font.pixelSize: 13
-            color: main.txtSoft
-            wrapMode: Text.WordWrap
-            leftPadding: 24
-            rightPadding: 24
-            topPadding: 20
-        }
-
-        footer: Item {
-            implicitHeight: 64
-            RowLayout {
-                anchors.fill: parent
-                anchors.margins: 16
-                spacing: 12
-                Item { Layout.fillWidth: true }
-                Button {
-                    text: "Cancel"
-                    onClicked: resetDialog.close()
-                }
-                Button {
-                    text: "Reset"
-                    // EN: Confirmed destructive action: clear the queue and
-                    //     dismiss the dialog.
-                    // FR: Action destructive confirmée : vide la file et ferme
-                    //     le dialogue.
-                    onClicked: {
-                        buildQueue.clearAll()
-                        resetDialog.close()
-                    }
-                }
-            }
-        }
-    }
-
-    // ── EN: About ─────────────────────────────────────────────────
-    // ── FR: À propos ──────────────────────────────────────────────
-    /*
-     * EN: Minimal About box: product name, application version and a one-line
-     *     description of what the tool automates.
-     * FR: Boîte À propos minimale : nom du produit, version de l'application et
-     *     description en une ligne de ce que l'outil automatise.
-     */
-    Dialog {
-        id: aboutDialog
-        width: 420
-        height: 220
-        modal: true
-        x: Math.round((parent.width  - width)  / 2)
-        y: Math.round((parent.height - height) / 2)
-
-        Overlay.modal: Rectangle {
-            color: "#aa000000"
-        }
-
-        background: Rectangle {
-            radius: 16
-            color: main.panel
-            border.color: main.line
-            border.width: 1
-        }
-
-        contentItem: ColumnLayout {
-            spacing: 8
-            anchors.margins: 24
-            Label {
-                text: "Plugin Builder Next Gen"
-                font.pixelSize: 18
-                font.bold: true
-                color: main.txt
-            }
-            Label {
-                text: "Version " + Qt.application.version
-                font.pixelSize: 12
-                color: main.txtDim
-            }
-            Label {
-                text: "Automates Unreal Engine plugin builds, queue management and artifact export."
-                font.pixelSize: 12
-                color: main.txtSoft
-                wrapMode: Text.WordWrap
-                Layout.fillWidth: true
-            }
-        }
-
-        footer: Item {
-            implicitHeight: 64
-            RowLayout {
-                anchors.fill: parent
-                anchors.margins: 16
-                Item { Layout.fillWidth: true }
-                Button {
-                    text: "Close"
-                    onClicked: aboutDialog.close()
-                }
-            }
-        }
+        onAccepted: buildQueue.importJobs(
+            decodeURIComponent(selectedFile.toString().replace("file:///", "")))
     }
 }
 

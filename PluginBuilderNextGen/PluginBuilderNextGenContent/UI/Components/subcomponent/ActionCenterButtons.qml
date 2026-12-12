@@ -166,7 +166,7 @@ RowLayout {
             Label { text: "▶"; font.pixelSize: 13; color: "white" }
             Label {
                 id: buildLbl
-                text:           "Build now"
+                text: qsTr("Build now")
                 font.pixelSize: 14
                 font.bold:      true
                 color:          "white"

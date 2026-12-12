@@ -1,57 +1,87 @@
-# EN: Test subdirectory, only entered from the root CMakeLists when
-# EN: BUILD_TESTING is ON (CTest default). It builds a standalone test executable;
-# EN: it is NOT linked against the application target, because that target owns
-# EN: main.cpp and the QML modules. Instead the core .cpp files are recompiled
-# EN: here, which keeps the tests independent from the GUI and from Studio files.
-# FR: Sous-dossier de tests, ajouté par le CMakeLists racine uniquement quand
-# FR: BUILD_TESTING est ON (défaut CTest). Il construit un exécutable de test
-# FR: autonome ; il n'est PAS lié à la cible application, car celle-ci possède
-# FR: main.cpp et les modules QML. Les .cpp du cœur sont recompilés ici, ce qui
-# FR: garde les tests indépendants de la GUI et des fichiers Studio.
+# ── Unit tests ────────────────────────────────────────────────────────────
+#
+# One executable per unit, so a failure names the area it came from and a
+# crash in one suite cannot hide the others.
+#
+# Every suite links PbCore only: no Quick, no Widgets, no QML engine. The
+# scheduler tests drive FakeTaskRunner rather than a real UAT process, which
+# is what makes concurrency and cancellation verifiable in milliseconds.
 
-# EN: QtTest provides QTest, QCOMPARE/QVERIFY, QSignalSpy and QTEST_GUILESS_MAIN.
-# FR: QtTest fournit QTest, QCOMPARE/QVERIFY, QSignalSpy et QTEST_GUILESS_MAIN.
-find_package(Qt6 REQUIRED COMPONENTS Test)
+find_package(Qt6 REQUIRED COMPONENTS Test Gui)
 
-# EN: pbng_tests = the test main (tst_core.cpp, which contains its own main via
-# EN: QTEST_GUILESS_MAIN) + every core translation unit under test. The settings
-# EN: and storage classes are exercised through their real implementations here.
-# FR: pbng_tests = le main de test (tst_core.cpp, qui contient son propre main via
-# FR: QTEST_GUILESS_MAIN) + chaque unité de compilation du cœur testée. Les
-# FR: classes de réglages et de stockage sont exercées via leur vraie implémentation.
-add_executable(pbng_tests
-    tst_core.cpp
-    ${CMAKE_SOURCE_DIR}/App/buildjob.cpp
-    ${CMAKE_SOURCE_DIR}/App/buildjobmodel.cpp
-    ${CMAKE_SOURCE_DIR}/App/buildqueue.cpp
-    ${CMAKE_SOURCE_DIR}/App/buildrunner.cpp
-    ${CMAKE_SOURCE_DIR}/App/jobstorage.cpp
-    ${CMAKE_SOURCE_DIR}/App/logmodel.cpp
-    ${CMAKE_SOURCE_DIR}/App/settingsmanager.cpp
-    ${CMAKE_SOURCE_DIR}/App/ziphelper.cpp
+set(PB_TESTS
+    tst_uatcommandbuilder
+    tst_outputparser
+    tst_jobexecution
+    tst_taskscheduler
+    tst_archiver
+    tst_unrealregistry
+    tst_logmodel
+    tst_updatechecker
+    tst_joblogwriter
+    tst_diagnosticmodel
+    tst_platformsupport
 )
 
-# EN: The test file includes headers as "App/xxx.h"; adding the repository root
-# EN: makes that prefix resolve exactly like in main.cpp and the app sources.
-# FR: Le fichier de test inclut les en-têtes en "App/xxx.h" ; ajouter la racine du
-# FR: dépôt fait résoudre ce préfixe comme dans main.cpp et les sources de l'app.
-target_include_directories(pbng_tests PRIVATE ${CMAKE_SOURCE_DIR})
+# Certaines suites exercent des classes qui vivent dans l executable plutot
+# que dans PbCore (les modeles exposes au QML). On les compile directement
+# dans la suite concernee : les tirer dans PbCore imposerait a la lib de
+# dependre de QML, ce qu on veut precisement eviter.
+set(tst_logmodel_EXTRA_SOURCES
+    ${CMAKE_CURRENT_SOURCE_DIR}/../App/logmodel.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/../App/logmodel.cpp
+)
+# QClipboard, utilise pour copier le journal, vit dans QtGui.
+set(tst_logmodel_EXTRA_LIBS Qt${QT_VERSION_MAJOR}::Gui)
 
-# EN: Qt${QT_VERSION_MAJOR} is the major version detected by find_package (6).
-# EN: Gui/Widgets are linked because SettingsManager uses QFileDialog and other
-# EN: GUI-side helpers; Core for QObject/QProcess/QSettings; Test for the framework.
-# FR: Qt${QT_VERSION_MAJOR} est la version majeure détectée par find_package (6).
-# FR: Gui/Widgets sont liés car SettingsManager utilise QFileDialog et d'autres
-# FR: aides GUI ; Core pour QObject/QProcess/QSettings ; Test pour le framework.
-target_link_libraries(pbng_tests PRIVATE
-    Qt${QT_VERSION_MAJOR}::Core
-    Qt${QT_VERSION_MAJOR}::Gui
-    Qt${QT_VERSION_MAJOR}::Widgets
-    Qt${QT_VERSION_MAJOR}::Test
+set(tst_diagnosticmodel_EXTRA_SOURCES
+    ${CMAKE_CURRENT_SOURCE_DIR}/../App/diagnosticmodel.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/../App/diagnosticmodel.cpp
+)
+# QDesktopServices, utilise pour reveler le fichier fautif, vit dans QtGui.
+set(tst_diagnosticmodel_EXTRA_LIBS Qt${QT_VERSION_MAJOR}::Gui)
+
+set(tst_updatechecker_EXTRA_SOURCES
+    ${CMAKE_CURRENT_SOURCE_DIR}/../App/updatechecker.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/../App/updatechecker.cpp
+)
+# Seule cette suite a besoin de QApi ; les autres restent sans reseau.
+# Qt Gui vient avec : UpdateChecker ouvre la page de release via
+# QDesktopServices, qui appartient a QtGui et non a QtCore.
+set(tst_updatechecker_EXTRA_LIBS QApi Qt${QT_VERSION_MAJOR}::Gui)
+
+# FakeTaskRunner.h declares a Q_OBJECT, so it must be listed as a source for
+# AUTOMOC to generate its meta-object; a header that is merely #included by a
+# suite is not scanned.
+set(PB_TEST_HEADERS
+    FakeTaskRunner.h
+    TestFormatting.h
 )
 
-# EN: Register the executable with CTest under the name "pbng_core", so both
-# EN: `ctest` and the Qt Creator test runner execute it after a build.
-# FR: Enregistre l'exécutable auprès de CTest sous le nom "pbng_core", pour que
-# FR: `ctest` et le runner de tests de Qt Creator l'exécutent après un build.
-add_test(NAME pbng_core COMMAND pbng_tests)
+foreach(test_name IN LISTS PB_TESTS)
+    qt_add_executable(${test_name}
+        ${test_name}.cpp
+        ${PB_TEST_HEADERS}
+        ${${test_name}_EXTRA_SOURCES}
+    )
+
+    target_link_libraries(${test_name} PRIVATE
+        PbCore
+        Qt${QT_VERSION_MAJOR}::Test
+        ${${test_name}_EXTRA_LIBS}
+    )
+
+    # FakeTaskRunner.h lives next to the suites.
+    target_include_directories(${test_name} PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR}/..   # pour "App/<x>.h"
+    )
+
+    add_test(NAME ${test_name} COMMAND ${test_name})
+
+    # Tests are developer tools, never part of an install image.
+    set_target_properties(${test_name} PROPERTIES
+        WIN32_EXECUTABLE FALSE
+        MACOSX_BUNDLE    FALSE
+    )
+endforeach()
