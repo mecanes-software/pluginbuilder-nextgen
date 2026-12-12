@@ -27,8 +27,11 @@ class tst_OutputParser : public QObject
     Q_OBJECT
 
 private slots:
-    // -- Progress ----------------------------------------------------------
+    // EN: -- Progress ----------------------------------------------------------
+    // FR: -- Progression ---------------------------------------------------------
 
+    // EN: [21/42] yields 50%: the counter is the progress source.
+    // FR: [21/42] donne 50 % : le compteur est la source de progression.
     void extractsPercentFromCompilationCounter()
     {
         const auto p = OutputParser::parseProgress(
@@ -37,6 +40,8 @@ private slots:
         QCOMPARE(*p, 50);
     }
 
+    // EN: A counter above its total is clamped to 100%, never 235%.
+    // FR: Un compteur superieur au total est borne a 100 %, jamais 235 %.
     void progressIsClampedToOneHundred()
     {
         const auto p = OutputParser::parseProgress(QStringLiteral("[99/42] odd"));
@@ -44,6 +49,8 @@ private slots:
         QCOMPARE(*p, 100);
     }
 
+    // EN: Spaces inside the brackets are tolerated: [ 3 / 4 ] yields 75%.
+    // FR: Les espaces dans les crochets sont toleres : [ 3 / 4 ] donne 75 %.
     void toleratesSpacesInsideTheCounter()
     {
         const auto p = OutputParser::parseProgress(QStringLiteral("[ 3 / 4 ] Linking"));
@@ -51,20 +58,27 @@ private slots:
         QCOMPARE(*p, 75);
     }
 
+    // EN: A line without a counter returns no progress instead of a made-up value.
+    // FR: Une ligne sans compteur ne renvoie aucune progression au lieu d une valeur inventee.
     void lineWithoutCounterHasNoProgress()
     {
         QVERIFY(!OutputParser::parseProgress(
             QStringLiteral("Running AutomationTool...")).has_value());
     }
 
+    // EN: A zero total is rejected rather than dividing by zero.
+    // FR: Un total nul est rejete plutot que de diviser par zero.
     void zeroTotalIsRejected()
     {
         // Would divide by zero.
         QVERIFY(!OutputParser::parseProgress(QStringLiteral("[3/0] broken")).has_value());
     }
 
-    // -- Severity ----------------------------------------------------------
+    // EN: -- Severity ----------------------------------------------------------
+    // FR: -- Severite -----------------------------------------------------------
 
+    // EN: MSVC error Cxxxx is classified as Error.
+    // FR: Un error Cxxxx MSVC est classe Error.
     void detectsMsvcErrorCode()
     {
         QCOMPARE(OutputParser::parseLevel(
@@ -72,6 +86,8 @@ private slots:
                  LogLevel::Error);
     }
 
+    // EN: MSVC warning Cxxxx is classified as Warning.
+    // FR: Un warning Cxxxx MSVC est classe Warning.
     void detectsMsvcWarningCode()
     {
         QCOMPARE(OutputParser::parseLevel(
@@ -79,12 +95,16 @@ private slots:
                  LogLevel::Warning);
     }
 
+    // EN: A plain ERROR: prefix is classified as Error.
+    // FR: Un prefixe ERROR: simple est classe Error.
     void detectsPlainErrorPrefix()
     {
         QCOMPARE(OutputParser::parseLevel(QStringLiteral("ERROR: Missing dependency")),
                  LogLevel::Error);
     }
 
+    // EN: BUILD SUCCESSFUL and ExitCode=0 are success markers, not errors.
+    // FR: BUILD SUCCESSFUL et ExitCode=0 sont des marqueurs de succes, pas des erreurs.
     void detectsSuccessMarker()
     {
         QCOMPARE(OutputParser::parseLevel(QStringLiteral("BUILD SUCCESSFUL")),
@@ -93,12 +113,16 @@ private slots:
             QStringLiteral("AutomationTool exiting with ExitCode=0 (Success)")));
     }
 
+    // EN: An ordinary build line is Info.
+    // FR: Une ligne de build ordinaire est Info.
     void ordinaryLineIsInfo()
     {
         QCOMPARE(OutputParser::parseLevel(QStringLiteral("Parsing headers for EOSAuth")),
                  LogLevel::Info);
     }
 
+    // EN: A warning stays a warning; legacy code failed the whole build here.
+    // FR: Un avertissement reste un avertissement ; le code legacy faisait echouer tout le build ici.
     void aWarningIsNeverPromotedToAnError()
     {
         // Legacy behaviour flagged the whole build as failed here.
@@ -107,6 +131,8 @@ private slots:
                  LogLevel::Warning);
     }
 
+    // EN: An ExitCode=1 summary is classified as Error.
+    // FR: Un resume ExitCode=1 est classe Error.
     void nonZeroExitSummaryIsAnError()
     {
         QCOMPARE(OutputParser::parseLevel(
@@ -114,8 +140,11 @@ private slots:
                  LogLevel::Error);
     }
 
-    // -- Structured diagnostics --------------------------------------------
+    // EN: -- Structured diagnostics --------------------------------------------
+    // FR: -- Diagnostics structures ---------------------------------------------
 
+    // EN: An MSVC diagnostic exposes file, line, level and message.
+    // FR: Un diagnostic MSVC expose fichier, ligne, niveau et message.
     void parsesMsvcDiagnostic()
     {
         const auto d = OutputParser::parseDiagnostic(
@@ -127,6 +156,8 @@ private slots:
         QVERIFY(d->message.contains(QLatin1String("undeclared")));
     }
 
+    // EN: The MSVC (line,column) form is parsed with its column.
+    // FR: La forme MSVC (ligne,colonne) est analysee avec sa colonne.
     void parsesMsvcDiagnosticWithColumn()
     {
         const auto d = OutputParser::parseDiagnostic(
@@ -137,6 +168,8 @@ private slots:
         QCOMPARE(d->level, LogLevel::Warning);
     }
 
+    // EN: A Clang file:line:col diagnostic is parsed with its column.
+    // FR: Un diagnostic Clang fichier:ligne:col est analyse avec sa colonne.
     void parsesClangDiagnostic()
     {
         const auto d = OutputParser::parseDiagnostic(
@@ -147,14 +180,19 @@ private slots:
         QCOMPARE(d->level, LogLevel::Error);
     }
 
+    // EN: A normal build line is not turned into a diagnostic.
+    // FR: Une ligne de build normale n est pas transformee en diagnostic.
     void ordinaryLineIsNotADiagnostic()
     {
         QVERIFY(!OutputParser::parseDiagnostic(
             QStringLiteral("Building 42 actions with 16 processes")).has_value());
     }
 
-    // -- Lost races over UnrealBuildTool's shared rules files ---------------
+    // EN: -- Lost races over UnrealBuildTool's shared rules files ---------------
+    // FR: -- Courses perdues sur les fichiers de regles partages d'UBT ----------
 
+    // EN: A real BuildRules contention trace is flagged retryable.
+    // FR: Une vraie trace de contention BuildRules est marquee rejouable.
     void recognisesTheSharedBuildRulesLock()
     {
         // Copied from a real run: three of five engine versions of one plugin
@@ -167,6 +205,8 @@ private slots:
         QVERIFY(OutputParser::isRetryableContention(line));
     }
 
+    // EN: Ordinary output and an empty line are not contention reports.
+    // FR: Une sortie ordinaire et une ligne vide ne sont pas des rapports de contention.
     void ordinaryOutputIsNotAContentionReport()
     {
         QVERIFY(!OutputParser::isRetryableContention(
@@ -174,6 +214,8 @@ private slots:
         QVERIFY(!OutputParser::isRetryableContention(QString()));
     }
 
+    // EN: Only the shared rules directory is retryable; a locked output DLL is a real error.
+    // FR: Seul le dossier de regles partage est rejouable ; une DLL de sortie verrouillee est une vraie erreur.
     void aLockedFileElsewhereIsNotRetried()
     {
         // A locked output binary is a real problem -- the editor is open, or a

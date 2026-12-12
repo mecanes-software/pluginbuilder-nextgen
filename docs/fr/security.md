@@ -2,128 +2,164 @@
 
 ## 1. Modèle de menace
 
-Plugin Builder Next Gen est une application desktop locale mono-utilisateur. Elle
-n'expose aucun service réseau. Les frontières de confiance pertinentes sont :
+Plugin Builder Next Gen est une application de bureau locale, mono-utilisateur.
+Elle n'expose aucun service réseau. Les frontières de confiance pertinentes
+sont :
 
 | Frontière | Niveau de confiance | Exemples |
 |---|---|---|
-| QML → invokables C++ | UI fiable, valeurs non fiables | chemins, listes de cibles, noms |
+| QML → invokables C++ | interface fiable, valeurs non fiables | chemins, listes de cibles, noms |
 | Fichier de file importé | **non fiable** | `queue.json` reçu d'une autre machine |
-| `jobs.json` sur disque | non fiable après édition externe | fichier modifié/corrompu |
-| Réglages (`QSettings`) | utilisateur local / autres apps | chemins des moteurs, défauts |
-| Installation Unreal | toolchain locale fiable | `RunUBT.bat`, `UnrealBuildTool.exe` |
-| Source du plugin | fiable pour le développeur, mais son `Build.cs` s'exécute | logique C# arbitraire |
+| `jobs.json` sur disque | non fiable après édition externe | fichier édité à la main ou corrompu |
+| Réglages (`QSettings`) | utilisateur local / autres applications | chemins Engine, défauts |
+| Installation Unreal Engine | chaîne d'outils locale fiable | `RunUAT.bat`, `AutomationTool` |
+| Source du plugin | fiable par le développeur, mais son `Build.cs` s'exécute au build | logique C# arbitraire |
 
-## 2. Injection de ligne de commande
+## 2. Gestion de la ligne de commande
 
-UBT est lancé soit avec :
+UAT est lancé ainsi :
 
-- `RunUBT.bat`, exécuté par Windows via `cmd.exe` ; soit
-- `UnrealBuildTool.exe` directement.
+```text
+<engine>/Engine/Build/BatchFiles/RunUAT.bat
+  BuildPlugin -Plugin=<chemin> -Package=<dossier> -TargetPlatforms=...
+  [-Rocket] -VS2022 -Progress -WaitForUATMutex
+```
 
-Un `.bat` ajoute une couche shell : les valeurs ne doivent pas pouvoir sortir de
-l'argument. `BuildRunner` applique :
+`UatCommandBuilder` est pur et statique, et `ProcessTaskRunner` passe le
+programme et la liste d'arguments à `QProcess::setProgram()` /
+`setArguments()`. Il n'y a :
 
-- version UE : `^\d{1,2}\.\d{1,2}$` ;
-- plateforme : `^[A-Za-z][A-Za-z0-9_]{0,31}$` ;
-- chemins plugin/sortie : non vides, sans `& | < > ^ % ! "` ni CR/LF ;
-- `.uplugin` existant et bonne extension ;
-- chemin UBT existant.
+- aucun appel à `system()` ;
+- aucune concaténation shell ;
+- aucun guillemet manuel. `QProcess` effectue lui-même le quoting Win32 ;
+  entourer une valeur de guillemets littéraux transmettrait ces caractères et
+  casserait le chemin.
 
-Les arguments sont passés en `QStringList` à `QProcess::setArguments()` ; aucun
-`system()` ni concaténation shell manuelle. Le nom du dossier de package contient
-le nom de base du plugin, la version UE, la plateforme et un id court de job, et
-est créé sous le dossier de sortie validé.
+Le dossier de travail est celui de `BatchFiles`, et le dossier de staging est
+créé par l'application. Les noms de plateformes sont des valeurs de type jeton
+jointes avec `+` ; les doublons et entrées vides sont retirés.
 
-> Si vous ajoutez un champ de ligne de commande, étendez
-> `isSafeCommandValue()` et le validateur de tâche avant de l'utiliser.
+### Validation préalable
+
+`BuildQueue::validationProblems()` et
+`PostBuildPipeline::validatePluginDescriptor()` attrapent les erreurs
+actionnables avant de lancer UAT :
+
+- le `.uplugin` existe, a la bonne extension, se parse en JSON et porte
+  `FileVersion` ;
+- un dossier de sortie est défini (ou un défaut est configuré) ;
+- au moins une version d'Engine est sélectionnée et possède un engine
+  configuré ;
+- au moins une plateforme est sélectionnée et n'est pas manifestement
+  indisponible sur cet hôte (`PlatformSupport`).
+
+`PlatformSupport` est volontairement prudent : il rejette les plateformes Apple
+sur un hôte non macOS et une cible Android dont `NDKROOT` est invalide, mais
+laisse les plateformes inconnues à UAT. Être permissif ne fait que retrouver
+l'ancien comportement ; être strict bloquerait des builds qui auraient réussi.
 
 ## 3. JSON non fiable
 
-`JobStorage::importFromFile()` et `load()` :
+`JobStorage::importFromFile()` et `load()` parsent le document et construisent
+les objets `BuildJob` via `BuildJob::fromJson()`, qui fournit des défauts pour
+les clés absentes et n'accepte que les champs qu'il connaît. Un document
+malformé est signalé via `loadError()` et donne une liste vide.
 
-- limitent le fichier à 16 Mio ;
-- parsent dans une liste temporaire ;
-- valident la racine objet/tableau et le tableau `jobs` ;
-- bornent le nombre de jobs à 5 000 ;
-- normalisent les UUID (régénération des invalides/dupliqués) ;
-- bornent la progression 0–100 ;
-- normalisent les statuts inconnus en `queued` ;
-- assainissent les listes (dédoublonnage, vides, max 32) ;
-- ne remplacent jamais le modèle courant sur une erreur de parsing ;
-- déplacent les fichiers corrompus en `jobs.corrupt-<timestamp>` au lieu de les
-  supprimer.
+`importFromFile()` ne remplace le modèle que si au moins un job a été parsé. Un
+fichier corrompu, vide ou illisible n'efface donc jamais la file actuelle.
 
-La file est écrite avec `QSaveFile` (fichier temporaire + commit atomique) et
-conserve une copie `.bak`.
+Limites et non-objectifs actuels :
+
+- il n'y a pas de plafond explicite de taille de fichier ou de nombre de jobs
+  dans le lecteur ; les imports sont des fichiers locaux déclenchés par
+  l'utilisateur. Une passe de durcissement future devrait ajouter les deux ;
+- les identifiants manquants ou dupliqués ne sont pas régénérés par le lecteur ;
+  l'id vient du fichier ;
+- la file est écrite avec `QSaveFile` (fichier temporaire + commit atomique) et
+  `cancelWriting()` en cas d'écriture partielle, pour qu'un crash ne laisse pas
+  un `jobs.json` tronqué.
 
 ## 4. Gestion des ZIP
 
-L'application **crée** des archives ZIP ; elle n'en extrait pas, donc Zip Slip
-n'est pas applicable au code actuel. La création est durcie :
+L'application **crée** des archives ZIP ; elle ne les extrait jamais, donc Zip
+Slip ne s'applique pas au code actuel. La création reste défensive :
 
-- le dossier source doit exister ;
-- la destination doit être hors du dossier source ;
-- la destination est écrite en `<output>.tmp.zip` puis renommée après
-  vérification ;
-- l'archive doit exister, être non vide et commencer par la signature `PK` ;
-- l'outil est choisi parmi `zipper.exe`, `tar` Windows ou `zip` Unix ;
-- les outils sont cherchés dans le dossier de l'application et le `PATH` ;
-  installer l'application dans un dossier inscriptible par l'utilisateur reste
-  un risque local d'exécution de code, commun aux applications desktop.
+- le dossier source doit exister et être un dossier ;
+- un package vide est refusé avant compression ;
+- les entrées de premier niveau sont listées explicitement au lieu de passer
+  `.`, pour que l'Explorateur Windows affiche correctement le contenu ;
+- sous Windows, l'archiveur est `%SystemRoot%/System32/tar.exe`, résolu depuis le
+  dossier système plutôt que depuis `PATH` (un `tar` Git/MSYS peut ne pas écrire
+  de ZIP) ;
+- sur les autres plateformes, `bsdtar` est requis ;
+- une compression ratée ou annulée supprime l'archive partielle ;
+- le dossier de staging n'est supprimé qu'après la réussite d'une archive.
 
-Si une extraction est ajoutée plus tard, elle devra valider chaque entrée :
+Si l'extraction est ajoutée un jour, elle devra valider chaque entrée :
 
-- rejeter les chemins absolus, lettres de lecteur, `..`, ADS (`:`), noms
-  réservés Windows ;
-- canonicaliser la cible et exiger qu'elle reste sous la racine d'extraction ;
-- rejeter les symlinks/jonctions sauf support explicite ;
+- rejeter les chemins absolus, les lettres de lecteur, `..`, les ADS (`:`) et
+  les noms réservés Windows ;
+- canoniser la cible et exiger qu'elle reste sous la racine d'extraction ;
+- rejeter les liens symboliques/jonctions sauf prise en charge explicite ;
 - imposer des limites de taille et de nombre d'entrées.
 
 ## 5. Contrôle des processus
 
-- `QProcess` est asynchrone ; l'UI n'attend jamais UBT.
-- Sous Windows, l'annulation utilise `taskkill /PID <pid> /T /F` pour tuer
-  l'arbre, puis `QProcess::kill()`.
-- Un watchdog de 2 heures évite un build bloqué indéfiniment.
-- L'entrée standard est redirigée vers le périphérique nul pour qu'un outil ne
-  puisse pas attendre le clavier.
-- `stdout`/`stderr` sont fusionnés pour ne pas perdre les erreurs et éviter un
-  buffer stderr non borné.
+- `QProcess` s'exécute de façon asynchrone ; l'interface n'est jamais bloquée
+  en attente d'UAT.
+- L'annulation appelle d'abord `terminate()`, puis `kill()` après un délai de
+  grâce de 5 secondes, pour qu'UAT nettoie ses propres compilateurs enfants.
+- Un processus annulé est rapporté comme `Cancelled`, pas `Failed`, même si un
+  processus tué sort avec un code non nul.
+- `stdout` et `stderr` sont fusionnés pour qu'aucun flux ne soit perdu ni
+  bufferisé sans limite. La sévérité est basée sur le contenu ; un
+  avertissement sur stderr n'est pas un échec.
+- `-WaitForUATMutex` fait attendre UAT derrière une autre instance
+  d'AutomationTool au lieu de mourir sur le mutex nommé.
+- Il n'y a pas de watchdog dans la version actuelle. Un UAT bloqué peut être
+  annulé depuis l'interface.
 
 ## 6. Données locales
 
-- L'instance unique est garantie par un `QLockFile` dans AppData (stale 30 s).
-- Les logs contiennent les chemins des plugins, des moteurs et la sortie de
-  build ; les traiter comme des données développeur lors d'un partage de bug.
-- `QSettings` peut contenir des chemins locaux ; aucun secret ni token.
-- L'application ne collecte pas de télémétrie.
+- Les logs contiennent des chemins de plugins, des chemins d'Engine et la sortie
+  de build ; les traiter comme des données développeur avant de les partager.
+- `QSettings` peut contenir des chemins locaux ; il ne contient aucun secret ni
+  jeton.
+- La vérification de mise à jour est l'unique requête réseau : un GET non
+  authentifié sur l'API publique des releases GitHub, sans paramètre de requête
+  ni identifiant. Aucune télémétrie n'est collectée.
+- Les journaux sont élagués après 30 jours ; la file et les réglages sont
+  conservés jusqu'à réinitialisation par l'utilisateur.
 
 ## 7. Non-objectifs
 
-- **Pas un sandbox.** Builder un plugin Unreal exécute son `Build.cs` ; un plugin
-  malveillant peut exécuter du code avec les privilèges de l'utilisateur. Ne
-  builder que des plugins de confiance.
-- **Pas un service multi-utilisateur.** Aucune authentification, autorisation ou
-  API distante.
-- **Pas un gestionnaire de paquets général.** Il orchestre UBT et un export ZIP
-  optionnel.
+- **Pas un bac à sable.** Builder un plugin Unreal exécute son `Build.cs` ; un
+  plugin malveillant peut exécuter du code arbitraire avec les privilèges de
+  l'utilisateur. Ne builder que des plugins de confiance.
+- **Pas un service multi-utilisateur.** Il n'y a ni authentification, ni
+  autorisation, ni API distante.
+- **Pas un gestionnaire de paquets généraliste.** Il orchestre UAT et un export
+  ZIP facultatif.
 
 ## 8. Signaler une vulnérabilité
 
 Merci de ne pas ouvrir d'issue publique pour un problème de sécurité. Contacter
-les mainteneurs en privé (profil du dépôt) avec :
+les mainteneurs en privé (voir le profil du dépôt) avec :
 
-- version/commit affecté ;
-- étapes de reproduction ;
-- évaluation de l'impact ;
-- correction suggérée si possible.
+- la version/le commit affecté ;
+- les étapes de reproduction ;
+- l'évaluation de l'impact ;
+- une correction suggérée si disponible.
 
 ## 9. Checklist contributeur
 
-- [ ] Toute nouvelle valeur externe est validée avant usage en ligne de commande.
+- [ ] Toute nouvelle valeur externe est validée avant usage dans une ligne de
+      commande.
 - [ ] Aucun `system()` / concaténation shell.
-- [ ] Les changements JSON restent compatibles ou incrémentent `schemaVersion`.
-- [ ] La persistance utilise toujours `QSaveFile` et conserve backup/quarantaine.
-- [ ] Les nouvelles opérations fichiers vérifient les erreurs et les chemins.
-- [ ] Les tests couvrent le chemin d'échec, pas seulement le succès.
+- [ ] Les changements JSON restent compatibles avec les files existantes.
+- [ ] La persistance utilise toujours `QSaveFile` et signale les échecs
+      d'écriture.
+- [ ] Les nouvelles opérations fichiers vérifient erreurs et chemins.
+- [ ] Une annulation supprime la sortie partielle au lieu de laisser une archive
+      corrompue.
+- [ ] Les tests couvrent le chemin d'échec, pas seulement le cas nominal.

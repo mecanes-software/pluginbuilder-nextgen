@@ -3,60 +3,75 @@
 ## Where is the queue stored?
 
 `%APPDATA%\Mecanes\PluginBuilderNextGen\jobs.json` on Windows, or the equivalent
-`QStandardPaths::AppDataLocation` on other platforms. A `.bak` copy and
-`jobs.corrupt-*` quarantine files can live next to it.
+`QStandardPaths::AppDataLocation` on other platforms. Writes are atomic; a job
+left in `building` by a crash is reset to `queued` on the next start.
 
 ## Where are the logs?
 
-`<AppData>/logs/<JobName>_<jobId8>.log`. Each job has its own file; all tasks of
-that job append to it. The live panel follows the selected job.
+`<AppData>/logs/<JobName>_<yyyyMMdd-HHmmss>_<jobId8>.log`. Each run of a job
+gets its own file; every task of that job appends to it. The live panel follows
+the selected job. Settings → Logs can open the folder, move it, or clear old
+files.
 
-## Auto complete finds no engine
+## Auto detection finds no engine
 
 Check that:
 
-1. the engine is installed and contains either
-   `Engine/Build/BatchFiles/RunUBT.bat` or
-   `Engine/Binaries/DotNET/UnrealBuildTool/UnrealBuildTool.exe`;
-2. the Epic registry keys or launcher manifests exist;
-3. the installation is under one of the scanned common folders (or use Browse).
+1. the engine is installed and contains
+   `Engine/Build/BatchFiles/RunUAT.bat`;
+2. the Epic Launcher manifest exists at
+   `%ProgramData%\Epic\UnrealEngineLauncher\LauncherInstalled.dat`, or the
+   installation registered itself under
+   `HKLM\SOFTWARE\EpicGames\Unreal Engine`;
+3. the engine path is readable.
 
-A custom installation outside the scanned locations must be added manually.
+A custom installation outside these sources must be added manually with
+**Browse** on Settings → Unreal Engine.
 
-## `UBT not configured for UE x.y`
+## `No engine configured for UE x.y`
 
-The job references a version whose path is empty or no longer exists. Open
-Tools → Unreal Engine, run Auto complete or Browse the correct launcher, then
-Save.
+The job references a version that is not present in the registry. Open
+**Tools → Unreal Engine**, add or detect the installation, then save and run the
+job again.
 
-## Why is `UnrealBuildTool.exe` used instead of `RunUBT.bat`?
+## Why is UAT used instead of UBT?
 
-Some engine installations do not ship `RunUBT.bat`. Detection falls back to the
-UBT executable, which accepts the same `BuildPlugin -Plugin=… -Package=…`
-arguments. Both are valid launch strategies.
-
-## A job stays queued/building
-
-- Read its log: validation, missing UBT path and process errors are reported
-  there.
-- Check that the plugin file and output folder exist.
-- A build can take a long time; the watchdog is 2 hours.
-- Cancel the job to return it to `queued`.
+`BuildPlugin` is an AutomationTool command and lives in
+`Engine/Build/BatchFiles/RunUAT.bat`. Pointing at `RunUBT.bat` produces an
+unknown-command failure. `UatCommandBuilder` is unit-tested to keep this
+invariant.
 
 ## Can several builds run in parallel?
 
-No. The runner is intentionally sequential. Running several UBT processes would
-compete for CPU and intermediate files. Parallelism is a future extension point.
+The backend supports up to 8 concurrent **plugins** (`general/maxParallelJobs`),
+and the scheduler never runs two Engine versions of the same plugin at once.
+The current UI locks the setting to 1 with an explanation: measured builds on a
+single Windows account gained nothing from concurrency. AutomationTool
+serialises same-engine builds on a mutex, and different-engine builds compete
+for UnrealBuildTool's shared rules file. The limit is kept for future hardware
+and can be raised through the setting.
 
 ## Is “Prepare for FAB” a real Fab export?
 
-No. It is a shortcut that enables:
+It is a shortcut that ticks:
 
 - Generate ZIP export;
 - Delete Intermediate folder;
 - Delete Binaries folder.
 
-It does not create a Fab marketplace structure yet.
+Each of the three remains individually editable afterwards, and the packaging
+pipeline reads the flags as-is. It does not create a Fab marketplace listing or
+upload anything.
+
+## A job stays queued or building
+
+- Read its log: validation, missing engine, platform and process errors are
+  reported there.
+- Check that the plugin file and output folder exist.
+- Check that the selected Engine versions are configured.
+- A build can take a long time; there is no watchdog, so use **Cancel** if UAT
+  is stuck.
+- Cancelling reports the job as `cancelled`, not `failed`.
 
 ## Why did my project stop building after I moved it?
 
@@ -71,14 +86,31 @@ The MinGW `bin` directory is missing from `PATH`. Add
 
 ## How do I reset settings without losing my jobs?
 
-Settings → Reset settings clears QSettings only. Queue → Reset clears the queue.
-The two actions are separate.
+Settings → Save/Reset clears QSettings and re-runs engine detection; it does not
+touch `jobs.json`. The Reset queue action clears the queue separately. Logs can
+be cleared from Settings → Logs without affecting the queue.
 
 ## How do I add a target platform?
 
-Add it to the QML chip model and make sure `BuildRunner::isSafePlatform()` and
-the validation rules accept it. Platform names are token-like values, not
-arbitrary strings.
+Add it to the QML chip model and make sure `PlatformSupport` does not reject it
+on the host. Unknown platform names are passed to UAT. Platform names are
+token-like values, not arbitrary strings.
+
+## How does the update check work?
+
+At startup, when enabled, `UpdateChecker` performs an unauthenticated GET on the
+public GitHub releases API and compares the latest tag with the running version
+(`PB_APP_VERSION`). It never downloads or installs anything; **Check Update**
+only reveals a link. Offline or rate-limited failures are silent.
+
+## How do I run the tests?
+
+```powershell
+cmake --build .\PluginBuilderNextGenApp-Debug --target all --parallel
+ctest --test-dir .\PluginBuilderNextGenApp-Debug --output-on-failure
+```
+
+There are 11 suites; `-R <suite>` runs one of them.
 
 ## How do I contribute?
 

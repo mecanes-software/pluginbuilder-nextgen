@@ -7,14 +7,16 @@
 using namespace pb;
 
 // ══════════════════════════════════════════════════════════════════════════
-//  DiagnosticEntryModel — stockage
+//  EN: DiagnosticEntryModel — storage / FR: DiagnosticEntryModel — stockage
 // ══════════════════════════════════════════════════════════════════════════
 
+/// @brief EN: Creates an empty diagnostic storage. / FR: Crée un stockage de diagnostics vide.
 DiagnosticEntryModel::DiagnosticEntryModel(QObject *parent)
     : QAbstractListModel{parent}
 {
 }
 
+/// @brief EN: Returns the number of stored diagnostics. / FR: Retourne le nombre de diagnostics stockés.
 int DiagnosticEntryModel::rowCount(const QModelIndex &parent) const
 {
     if (parent.isValid())
@@ -22,6 +24,13 @@ int DiagnosticEntryModel::rowCount(const QModelIndex &parent) const
     return int(m_entries.size());
 }
 
+/**
+ * @brief EN: Returns one role of one stored diagnostic.
+ *        FR: Retourne un rôle d'un diagnostic stocké.
+ * @param index EN: Row of the diagnostic. / FR: Ligne du diagnostic.
+ * @param role EN: Role constant from Roles. / FR: Constante de rôle issue de Roles.
+ * @return EN: The requested value, or an invalid QVariant. / FR: La valeur demandée, ou un QVariant invalide.
+ */
 QVariant DiagnosticEntryModel::data(const QModelIndex &index, int role) const
 {
     if (!index.isValid() || index.row() < 0 || index.row() >= m_entries.size())
@@ -38,13 +47,15 @@ QVariant DiagnosticEntryModel::data(const QModelIndex &index, int role) const
     case LevelRole:    return e.level;
     case MessageRole:  return e.message;
     case LocationRole:
-        // The compact form the panel shows: "Auth.cpp:120".
+        // EN: The compact form the panel shows: "Auth.cpp:120".
+        // FR: La forme compacte affichee par le panneau : "Auth.cpp:120".
         return e.line > 0 ? (e.fileName + QLatin1Char(':') + QString::number(e.line))
                           : e.fileName;
     default: return {};
     }
 }
 
+/// @brief EN: Maps the role enum to the names used by QML. / FR: Associe l'enum des rôles aux noms utilisés par le QML.
 QHash<int, QByteArray> DiagnosticEntryModel::roleNames() const
 {
     return {
@@ -59,6 +70,12 @@ QHash<int, QByteArray> DiagnosticEntryModel::roleNames() const
     };
 }
 
+/**
+ * @brief EN: Appends a parsed diagnostic after making room for it.
+ *        FR: Ajoute un diagnostic analysé après lui avoir fait de la place.
+ * @param jobId EN: UUID of the owning job. / FR: UUID du job propriétaire.
+ * @param d EN: Parsed diagnostic from OutputParser. / FR: Diagnostic analysé par OutputParser.
+ */
 void DiagnosticEntryModel::append(const QString &jobId, const OutputParser::Diagnostic &d)
 {
     trimToCap();
@@ -81,6 +98,7 @@ void DiagnosticEntryModel::append(const QString &jobId, const OutputParser::Diag
     endInsertRows();
 }
 
+/// @brief EN: Drops the oldest rows until one more entry fits under the cap. / FR: Abandonne les lignes les plus anciennes jusqu'à ce qu'une entrée de plus tienne sous le plafond.
 void DiagnosticEntryModel::trimToCap()
 {
     if (m_maxEntries <= 0 || m_entries.size() < m_maxEntries)
@@ -91,6 +109,7 @@ void DiagnosticEntryModel::trimToCap()
     endRemoveRows();
 }
 
+/// @brief EN: Removes every stored diagnostic in a single reset. / FR: Retire tous les diagnostics stockés en une seule réinitialisation.
 void DiagnosticEntryModel::clearAll()
 {
     if (m_entries.isEmpty())
@@ -100,10 +119,17 @@ void DiagnosticEntryModel::clearAll()
     endResetModel();
 }
 
+/**
+ * @brief EN: Removes every diagnostic of one job, contiguous run by contiguous run.
+ *        FR: Retire tous les diagnostics d'un job, bloc contigu par bloc contigu.
+ * @param jobId EN: UUID of the job to purge. / FR: UUID du job à purger.
+ */
 void DiagnosticEntryModel::clearForJob(const QString &jobId)
 {
-    // Same contiguous-run removal as the log model: the view learns exactly
-    // which rows went away instead of being reset wholesale.
+    // EN: Same contiguous-run removal as the log model: the view learns exactly
+    //     which rows went away instead of being reset wholesale.
+    // FR: Meme retrait par blocs contigus que le modele de journal : la vue sait
+    //     exactement quelles lignes ont disparu au lieu d un reset global.
     int end = int(m_entries.size()) - 1;
     while (end >= 0) {
         if (m_entries.at(end).jobId != jobId) {
@@ -122,6 +148,7 @@ void DiagnosticEntryModel::clearForJob(const QString &jobId)
     }
 }
 
+/// @brief EN: Changes the cap and trims immediately when the new cap is smaller. / FR: Change le plafond et élague immédiatement si le nouveau est plus petit.
 void DiagnosticEntryModel::setMaxEntries(int max)
 {
     m_maxEntries = qMax(1, max);
@@ -134,9 +161,14 @@ void DiagnosticEntryModel::setMaxEntries(int max)
 }
 
 // ══════════════════════════════════════════════════════════════════════════
-//  DiagnosticModel — vue filtree
+//  EN: DiagnosticModel — filtered view / FR: DiagnosticModel — vue filtree
 // ══════════════════════════════════════════════════════════════════════════
 
+/**
+ * @brief EN: Creates the proxy, installs its source and mirrors row changes to countChanged().
+ *        FR: Crée le proxy, installe sa source et recopie les changements de lignes vers countChanged().
+ * @param parent EN: Optional Qt parent. / FR: Parent Qt optionnel.
+ */
 DiagnosticModel::DiagnosticModel(QObject *parent)
     : QSortFilterProxyModel{parent}
     , m_source(new DiagnosticEntryModel(this))
@@ -148,11 +180,17 @@ DiagnosticModel::DiagnosticModel(QObject *parent)
     connect(this, &QAbstractItemModel::modelReset,   this, &DiagnosticModel::countChanged);
 }
 
+/// @brief EN: Returns the number of diagnostics accepted by the current filter. / FR: Retourne le nombre de diagnostics acceptés par le filtre courant.
 int DiagnosticModel::rowCount(const QModelIndex &parent) const
 {
     return QSortFilterProxyModel::rowCount(parent);
 }
 
+/**
+ * @brief EN: Counts the visible rows whose level is exactly "ERROR".
+ *        FR: Compte les lignes visibles dont le niveau est exactement "ERROR".
+ * @return EN: Number of visible errors. / FR: Nombre d'erreurs visibles.
+ */
 int DiagnosticModel::errorCount() const
 {
     int n = 0;
@@ -164,6 +202,19 @@ int DiagnosticModel::errorCount() const
     return n;
 }
 
+/**
+ * @brief EN: Tries to parse a raw line into a diagnostic and stores it on success.
+ *        FR: Tente d'analyser une ligne brute en diagnostic et le stocke en cas de succès.
+ *
+ * EN: This is the bridge from the raw UAT output to the "Errors" panel: only lines that look
+ *     like compiler diagnostics make it through, which is what removes the noise.
+ * FR: C'est le pont entre la sortie brute d'UAT et le panneau "Errors" : seules les lignes
+ *     qui ressemblent à des diagnostics compilateur passent, ce qui élimine le bruit.
+ *
+ * @param jobId EN: UUID of the owning job. / FR: UUID du job propriétaire.
+ * @param message EN: Raw log line. / FR: Ligne de journal brute.
+ * @return EN: true when a diagnostic was recognised and stored. / FR: true lorsqu'un diagnostic a été reconnu et stocké.
+ */
 bool DiagnosticModel::ingest(const QString &jobId, const QString &message)
 {
     const auto diagnostic = OutputParser::parseDiagnostic(message);
@@ -173,16 +224,23 @@ bool DiagnosticModel::ingest(const QString &jobId, const QString &message)
     return true;
 }
 
+/// @brief EN: Removes every diagnostic. / FR: Retire tous les diagnostics.
 void DiagnosticModel::clear()
 {
     m_source->clearAll();
 }
 
+/// @brief EN: Removes the diagnostics of one job from the storage. / FR: Retire du stockage les diagnostics d'un job.
 void DiagnosticModel::clearForJob(const QString &jobId)
 {
     m_source->clearForJob(jobId);
 }
 
+/**
+ * @brief EN: Narrows the view to one job; an empty id shows everything.
+ *        FR: Restreint la vue à un job ; un id vide affiche tout.
+ * @param jobId EN: UUID to filter on. / FR: UUID sur lequel filtrer.
+ */
 void DiagnosticModel::setFilter(const QString &jobId)
 {
     if (m_jobFilter == jobId)
@@ -192,11 +250,21 @@ void DiagnosticModel::setFilter(const QString &jobId)
     emit countChanged();
 }
 
+/// @brief EN: Clears the job filter. / FR: Efface le filtre de job.
 void DiagnosticModel::clearFilter()
 {
     setFilter(QString());
 }
 
+/**
+ * @brief EN: Opens the folder containing the source file of one visible diagnostic.
+ *        FR: Ouvre le dossier contenant le fichier source d'un diagnostic visible.
+ *
+ * EN: A path that does not exist locally (another machine) is silently ignored.
+ * FR: Un chemin inexistant localement (autre machine) est ignoré silencieusement.
+ *
+ * @param row EN: Zero-based row in the filtered view. / FR: Ligne indexée à partir de zéro dans la vue filtrée.
+ */
 void DiagnosticModel::revealFile(int row) const
 {
     if (row < 0 || row >= rowCount())
@@ -207,11 +275,18 @@ void DiagnosticModel::revealFile(int row) const
 
     const QFileInfo info(path);
     if (!info.exists())
-        return;   // The compiler may report a path from another machine.
+        return;   // EN: The compiler may report a path from another machine. / FR: Le compilateur peut rapporter un chemin d'une autre machine.
 
     QDesktopServices::openUrl(QUrl::fromLocalFile(info.absolutePath()));
 }
 
+/**
+ * @brief EN: Implements the job filter over the storage model.
+ *        FR: Implémente le filtre de job sur le modèle de stockage.
+ * @param sourceRow EN: Row in the storage model. / FR: Ligne dans le modèle de stockage.
+ * @param sourceParent EN: Parent index in the storage model. / FR: Index parent dans le modèle de stockage.
+ * @return EN: true when the row must be visible. / FR: true lorsque la ligne doit être visible.
+ */
 bool DiagnosticModel::filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const
 {
     if (m_jobFilter.isEmpty())

@@ -6,14 +6,14 @@ code is organised, and **why** the main technical decisions were made.
 ## Who is this for?
 
 - contributors who want to fix a bug or add a feature;
-- maintainers who need to understand the queue/runner state machine;
+- maintainers who need to understand the scheduling and packaging pipeline;
 - reviewers who need to check security and persistence behaviour;
 - advanced users who want to script or troubleshoot builds.
 
 ## Reading order
 
-1. [Architecture](architecture.md) — components, job/task model, data flow.
-2. [Backend](backend.md) — C++ classes, signals, persistence, process runner.
+1. [Architecture](architecture.md) — layers, job/task model, scheduling, data flow.
+2. [Backend](backend.md) — PbCore classes, QML adapters, persistence, logs.
 3. [QML UI](ui.md) — screens, components, theme, bindings and dialogs.
 4. [Build & test](build-and-test.md) — toolchain, CMake, tests, deployment.
 5. [Configuration](configuration.md) — QSettings keys, UE detection, JSON schema.
@@ -30,46 +30,55 @@ code is organised, and **why** the main technical decisions were made.
 | Build | CMake 3.21.1+, MinGW 13.1 reference kit |
 | Reference Qt | 6.11.1 MinGW 64-bit |
 | Persistence | JSON (`jobs.json`) + `QSettings` |
-| Tests | Qt Test / CTest (15 tests) |
+| Tests | Qt Test / CTest — 11 suites |
 | License | MIT |
 
 ## The 30-second version
 
-`BuildQueue` is the orchestrator exposed to QML. It owns a `BuildJobModel`
-(list of jobs), a `JobStorage` (atomic JSON persistence), a `BuildRunner`
-(QProcess driver) and a `LogModel`.
+The codebase has **two layers**.
 
-A **job** describes one plugin and its targets. `BuildQueue` expands a job into
-one **task** per `(UE version, platform)` pair. `BuildRunner` executes the tasks
-sequentially with `RunUBT.bat` or `UnrealBuildTool.exe`, streams the output to
-`BuildQueue`, which updates the job status, the live log and the per-job log
-file. On success, optional cleanup and ZIP export complete the task before the
-next one starts.
+**PbCore** (`App/core/`) is plain Qt Core business logic. It knows nothing about
+QML: it defines a `BuildTask`, aggregates tasks into a `JobExecution`, schedules
+them with a `TaskScheduler`, runs UAT through a `ProcessTaskRunner`, builds the
+command line in `UatCommandBuilder`, and packages the output with
+`PostBuildPipeline`.
 
-`SettingsManager` owns engine paths and general preferences. Its
-`autoCompleteUbtPaths()` method detects Epic installations from the registry,
-launcher manifests and common install folders.
+**Adapters** (`App/*.h/.cpp`) expose that logic to QML. `BuildQueue` is the
+single facade the interface talks to; `BuildJob` and `BuildJobModel` hold the
+queue, `JobStorage` persists it, `SettingsManager` owns preferences and the
+Unreal Engine registry, `LogModel`/`DiagnosticModel` hold the live output, and
+`UpdateChecker` performs the optional GitHub release check.
+
+A **job** describes one plugin and its targets. It expands into one **task per
+Unreal Engine version**; every selected platform is passed to a single UAT call
+per version. `TaskScheduler` runs up to `maxParallelJobs` plugins at once, but
+never two versions of the same plugin simultaneously. A job is only marked
+`done` once all of its tasks succeeded.
 
 ## Source tree
 
-```
+```text
 PluginBuilderNextGen/
-├─ App/                          C++ backend
-│  ├─ buildjob.*                 job data model + JSON + FAB preset
-│  ├─ buildjobmodel.*            QAbstractListModel exposed to QML
-│  ├─ buildqueue.*               orchestrator / public QML API
-│  ├─ buildrunner.*              QProcess lifecycle + UBT/ZIP/cleanup
-│  ├─ jobstorage.*               atomic JSON persistence
-│  ├─ logmodel.*                 filtered live log model
-│  ├─ settingsmanager.*          QSettings + UE detection
-│  ├─ ziphelper.*                ZIP creation with tool fallbacks
-│  └─ main.cpp                   object graph + single instance
-├─ PluginBuilderNextGen/         QML singleton module
+├─ App/
+│  ├─ core/                  PbCore — business logic, Qt Core only
+│  │  ├─ model/              job and task types, status aggregation
+│  │  ├─ exec/               scheduler, process runner, UAT command, parser
+│  │  ├─ config/             Unreal Engine registry and detection
+│  │  ├─ io/                 per-job log writer
+│  │  └─ post/               packaging pipeline and archiving
+│  ├─ *.cpp                  QML-facing adapters (models, controllers)
+│  └─ main.cpp               object graph and QML context properties
+├─ PluginBuilderNextGen/     QML singleton module
 ├─ PluginBuilderNextGenContent/  QML screens and components
-├─ Dependencies/                 generated Qt Quick Studio components
-├─ tests/                        Qt Test suite
-└─ cmake/                        deployment helpers
+├─ Dependencies/             generated Qt Quick Studio components
+├─ tests/                    Qt Test suites
+└─ i18n/                     translations
+libs/QApi/                   HTTP library (submodule), used by the update check
 ```
+
+`PbCore` deliberately depends on Qt Core alone — no Quick, no Widgets, no QML.
+That is what lets the tests link it directly and exercise the scheduler without
+ever starting a GUI.
 
 ## Documentation mirrors
 

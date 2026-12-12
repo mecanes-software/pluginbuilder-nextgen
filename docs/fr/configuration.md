@@ -1,6 +1,6 @@
 # Configuration
 
-## 1. Emplacement des réglages
+## 1. Où sont stockés les réglages
 
 L'application utilise `QSettings` avec l'organisation `Mecanes` et l'application
 `PluginBuilderNextGen`.
@@ -19,128 +19,132 @@ La file est stockée séparément :
 | Linux | `~/.local/share/Mecanes/PluginBuilderNextGen/jobs.json` |
 | macOS | `~/Library/Application Support/Mecanes/PluginBuilderNextGen/jobs.json` |
 
-## 2. Chemins Unreal Engine
+## 2. Clés
 
-### Format actuel
+| Clé | Type | Défaut | Signification |
+|---|---|---|---|
+| `general/defaultDistPath` | string | vide | dossier de sortie pré-rempli pour les nouveaux jobs |
+| `general/logsPath` | string | vide | dossier de logs personnalisé ; vide = défaut |
+| `general/maxParallelJobs` | int | 1 | nombre de plugins pouvant builder à la fois (borné 1–8) |
+| `general/parallelIsPerPlugin` | bool | — | marqueur de migration du sens de `maxParallelJobs` |
+| `general/checkUpdatesOnStartup` | bool | true | vérifier les releases GitHub au démarrage |
+| `unreal/installs` | string (JSON) | vide | registre des installations Engine |
 
-```text
-ubt/path51 = C:/.../Engine/Build/BatchFiles/RunUBT.bat
-ubt/path53 = C:/.../Engine/Binaries/DotNET/UnrealBuildTool/UnrealBuildTool.exe
-ubt/path58 = ...
-```
+### Registre Engine
 
-- Les chiffres après `path` sont la version sans le point : `path53` → `5.3`,
-  `path510` → `5.10`.
-- `configuredVersions` ne retourne que les entrées avec une valeur non vide.
-- L'UI (Tools → Unreal Engine) n'affiche que les versions configurées.
-
-### Ancien format
-
-Les anciens builds stockaient un tableau JSON :
+`unreal/installs` est un document JSON compact :
 
 ```json
 {
-  "unrealInstalls": [
+  "installs": [
     {
-      "version": "5.8",
-      "displayName": "UE 5.8",
-      "enginePath": "C:/Program Files/Epic Games/UE_5.8",
-      "autoDetected": true,
-      "obsolete": false
+      "version": "5.4",
+      "displayName": "UE 5.4",
+      "enginePath": "C:/Program Files/Epic Games/UE_5.4",
+      "obsolete": false,
+      "autoDetected": true
     }
   ]
 }
 ```
 
-`SettingsManager::load()` lit cette clé et dérive le chemin UBT depuis
-`enginePath` :
+- `version` est l'identité : ajouter la même version deux fois met à jour
+  l'entrée.
+- `enginePath` est la racine de l'Engine — le dossier contenant `Engine/`.
+- `obsolete` garde les anciennes installations disponibles pour les anciens
+  jobs, mais les masque des nouveaux builds.
+- `autoDetected` indique si l'entrée vient de la découverte ou d'une saisie.
 
-1. `Engine/Build/BatchFiles/RunUBT.bat`
-2. `Engine/Binaries/DotNET/UnrealBuildTool/UnrealBuildTool.exe`
-3. `Engine/Binaries/DotNET/AutomationTool/UnrealBuildTool.exe`
+Les chemins peuvent aussi pointer directement sur `RunUAT.bat` ou sur le dossier
+`BatchFiles` ; `UatCommandBuilder::runUatPath()` normalise les trois formes.
 
-La sauvegarde fusionne les valeurs courantes dans ce JSON legacy pour que les
-anciens builds voient encore les moteurs. La suppression d'une version la retire
-des deux formats.
+### Migration depuis l'ancien format
 
-## 3. Détection des moteurs
+D'anciens builds stockaient un réglage par version codée en dur :
 
-`detectedEngines()` collecte les candidats depuis :
+```text
+ubt/path51 = C:/.../Engine/Build/BatchFiles/RunUAT.bat
+ubt/path53 = ...
+```
 
-1. **Registre**
-   - `HKLM\SOFTWARE\EpicGames\Unreal Engine`
-   - `HKLM\SOFTWARE\WOW6432Node\EpicGames\Unreal Engine`
-   - `HKCU\SOFTWARE\EpicGames\Unreal Engine`
-   - `HKCU\SOFTWARE\Epic Games\Unreal Engine`
-2. **Manifests du launcher Epic**
-   - `C:/ProgramData/Epic/EpicGamesLauncher/Data/Manifests/*.item`
-   - version depuis `AppName` (`UE_5.8`) ou `DisplayName`.
-3. **Dossiers courants**
-   - `C:/Program Files/Epic Games/UE_*`
-   - `C:/Program Files (x86)/Epic Games/UE_*`
-   - `C:/Epic Games/UE_*`
-   - `D:/Epic Games/UE_*`, `D:/Program Files/Epic Games/UE_*`
-   - `E:/Epic Games/UE_*`
+Quand `unreal/installs` est absent, `SettingsManager::load()` lit ces clés,
+dérive la racine Engine du chemin stocké et remplit le registre. L'utilisateur
+n'a pas à ressaisir ses engines. Les propriétés `ubtPath51`…`ubtPath55`
+subsistent comme shims dépréciés pour l'ancien QML.
 
-Un candidat n'est accepté que si un lanceur UBT existe. Les doublons de version
-gardent le premier candidat valide.
+### Migration du parallélisme
 
-### Sémantique de l'auto-complete
+`general/parallelIsPerPlugin` existe parce que `maxParallelJobs` comptait
+auparavant des *tâches* concurrentes (plugin × version d'Engine) et compte
+désormais des *plugins* concurrents. Une valeur stockée avait été choisie pour
+un autre sens : elle est ramenée à 1 une seule fois, au premier chargement de la
+nouvelle version. L'augmenter ensuite est respecté.
 
-`autoCompleteUbtPaths()` :
+## 3. Détection des engines
 
-- remplit les chemins vides ou pointant vers un fichier absent ;
-- conserve un chemin valide existant ;
-- retourne le nombre de chemins **nouvellement configurés** ;
-- émet `revisionChanged` pour rafraîchir le QML.
+`UnrealDetector::detectAll()` consulte deux sources sous Windows :
 
-## 4. Réglages généraux
+1. **Manifeste Epic Launcher**
+   `%ProgramData%/Epic/UnrealEngineLauncher/LauncherInstalled.dat` — entrées de
+   `InstallationList` dont `AppName` ou `InstallLocation` porte une version.
+2. **Registre Epic**
+   `HKLM\SOFTWARE\EpicGames\Unreal Engine\<version>\InstalledDirectory` — où les
+   builds source et les installations hors Launcher s'enregistrent.
 
-| Clé | Type | Défaut | Rôle |
-|---|---|---|---|
-| `general/defaultDistPath` | string | vide | dossier de sortie prérempli |
-| `general/checkUpdatesOnStartup` | bool | true | réservé ; aucun updater implémenté |
+Un candidat n'est accepté que si `RunUAT.bat` existe réellement sous son
+`enginePath`. Les versions en double gardent le premier candidat valide.
 
-## 5. Fichier de file (`jobs.json`)
+`SettingsManager::mergeDetected()` n'écrase jamais un chemin saisi à la main : la
+détection ne remplit que les versions manquantes.
+
+### Détection asynchrone
+
+`detectUnrealInstallsAsync()` lève `detecting`, laisse l'interface se peindre,
+effectue la détection, puis maintient brièvement l'état occupé pour qu'une
+détection de cinq millisecondes ne clignote pas et ne passe pas pour un raté. La
+version synchrone `detectUnrealInstalls()` reste disponible pour les tests et
+les appelants hors interface.
+
+## 4. Fichier de file (`jobs.json`)
 
 ### Schéma racine
 
 ```json
 {
-  "schemaVersion": 1,
   "jobs": []
 }
 ```
 
-Un tableau racine (ancien format) est aussi accepté en lecture.
+Il n'y a pas de champ de version de schéma dans le format actuel. Les lecteurs
+fournissent des valeurs par défaut pour les clés absentes.
 
 ### Objet job
 
-| Champ | Type | Remarques |
-|---|---|---|
-| `id` | string | UUID ; régénéré si invalide/dupliqué |
-| `name` | string | trim, défaut `Untitled` |
-| `version` | string | défaut `1.0` |
-| `pluginPath` | string | chemin absolu/nettoyé du `.uplugin` |
-| `distPath` | string | dossier de sortie |
-| `ueVersions` | string[] | dédoublonné, max 32 |
-| `platforms` | string[] | dédoublonné, max 32 |
-| `buildProfile` | string | `Production` ou `Debug` |
-| `priority` | string | `Normal`, `High`, `Urgent` |
-| `optFAB` | bool | preset : force les trois options suivantes |
-| `optZIP` | bool | crée `<package>.zip` |
-| `optCleanInter` | bool | supprime `<plugin>/Intermediate` après build |
-| `optCleanBin` | bool | supprime `<plugin>/Binaries` après build |
-| `optValidation` | bool | valide le JSON `.uplugin` + `FileVersion` |
-| `status` | string | queued/building/done/failed/partial/cancelled |
-| `progress` | int | 0–100 |
-| `message` | string | texte de statut court |
+| Champ | Type | Défaut | Notes |
+|---|---|---|---|
+| `id` | string | UUID généré | identité |
+| `name` | string | vide | nom du plugin |
+| `version` | string | `1.0` | version du plugin |
+| `pluginPath` | string | vide | chemin du `.uplugin` |
+| `distPath` | string | vide | dossier de sortie |
+| `ueVersions` | string[] | vide | une tâche par entrée |
+| `platforms` | string[] | vide | un appel UAT par tâche |
+| `buildProfile` | string | `Production` | `Production` ou `Debug` |
+| `priority` | string | `Normal` | `Normal`, `High`, `Urgent` |
+| `optFAB` | bool | true | preset UI : coche ZIP + clean Intermediate/Binaries |
+| `optZIP` | bool | true | archiver le package |
+| `optCleanInter` | bool | true | supprimer `Intermediate/` |
+| `optCleanBin` | bool | false | supprimer `Binaries/` |
+| `optValidation` | bool | true | valider le `.uplugin` avant UAT |
+| `status` | string | `queued` | queued/building/done/failed/partial/cancelled |
+| `progress` | int | 0 | 0–100 |
+| `message` | string | `Waiting for worker` | texte de statut court |
+| `lastOutputPath` | string | vide | dossier ou archive du dernier succès |
 
 ### Exemple
 
 ```json
 {
-  "schemaVersion": 1,
   "jobs": [
     {
       "id": "5b4b8e2b-2e16-4b1a-a5ee-5e5c9f3c9a9e",
@@ -159,40 +163,53 @@ Un tableau racine (ancien format) est aussi accepté en lecture.
       "optValidation": true,
       "status": "queued",
       "progress": 0,
-      "message": "Waiting for worker"
+      "message": "Waiting for worker",
+      "lastOutputPath": ""
     }
   ]
 }
 ```
 
-### Fichiers de récupération
+### Écritures et récupération
 
-| Fichier | Rôle |
-|---|---|
-| `jobs.json` | file courante |
-| `jobs.json.bak` | écriture réussie précédente |
-| `jobs.json.corrupt-YYYYMMDD-HHMMSS` | fichier illisible/trop gros mis de côté |
+- Les écritures sont regroupées sur 300 ms et utilisent `QSaveFile` (fichier
+  temporaire + commit atomique). Un crash en cours d'écriture laisse le fichier
+  précédent intact.
+- Au chargement, un job resté en `building` est remis à `queued` avec
+  `Interrupted, ready to build again`.
+- L'import ne remplace la file que si au moins un job a été parsé ; un fichier
+  vide ou corrompu laisse la file actuelle intacte.
 
-Limites : 16 Mio, 5 000 jobs.
+## 5. Logs
 
-## 6. Logs
-
-```text
-<AppData>/logs/<nomJobAssaini>_<jobId8>.log
-<AppData>/logs/global.log
-```
-
-Format d'une ligne :
+Emplacement par défaut :
 
 ```text
-[YYYY-MM-DD hh:mm:ss] [LEVEL] message
+<AppData>/logs/
 ```
 
-`LEVEL` vaut `INFO`, `WARN`, `ERROR` ou `SUCCESS`. Le filtre du panneau live est
-indépendant des fichiers.
+Emplacement personnalisé : `general/logsPath`.
+`SettingsManager::effectiveLogsPath()` résout le défaut quand la clé est vide.
+Garder la clé vide plutôt qu'un chemin absolu permet au défaut de suivre la
+plateforme.
 
-## 7. Reset
+Nom de fichier :
 
-`SettingsManager::reset()` vide l'arbre QSettings, les chemins des moteurs et les
-préférences générales. Il ne supprime **pas** `jobs.json` ni les logs. L'action
-Reset queue de l'UI vide la file séparément.
+```text
+<nomJobAssaini>_<yyyyMMdd-HHmmss>_<jobId8>.log
+```
+
+- chaque exécution démarre un nouveau fichier ;
+- la première ligne est un en-tête avec le nom du job et l'heure de début ;
+- chaque ligne est `[hh:mm:ss] [LEVEL] message` ;
+- `LEVEL` vaut `INFO`, `WARN`, `ERROR` ou `SUCCESS` ;
+- les fichiers de plus de 30 jours sont élagués au démarrage ;
+- `clearLogs()` supprime les fichiers mais garde celui qu'un build en cours tient
+  ouvert.
+
+## 6. Réinitialisation
+
+`SettingsManager::reset()` efface l'arbre QSettings, le registre Engine, les
+préférences générales et relance la détection. Il ne supprime **pas**
+`jobs.json` ni les fichiers de logs. L'action Reset queue de l'interface vide la
+file séparément.

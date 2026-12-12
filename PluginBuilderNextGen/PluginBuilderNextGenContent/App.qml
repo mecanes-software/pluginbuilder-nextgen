@@ -15,9 +15,16 @@ ApplicationWindow {
     visible: true
     title: qsTr("Plugin Builder Next Gen")
 
+    // EN: Material dark theme; the palette below overrides most surfaces.
+    // FR: Thème Material sombre ; la palette ci-dessous remplace la plupart des surfaces.
     Material.theme: Material.Dark
 
-    // ── Palette (identique au MainScreenForm_ui.qml Fusion) ───────
+    // EN: Roles: bg/bgSoft window, panel* surfaces, line* borders, accent*
+    //     highlights, txt* text, red/amber/green statuses.
+    // FR: Rôles : bg/bgSoft fenêtre, panel* surfaces, line* bordures, accent*
+    //     accents, txt* textes, red/amber/green statuts.
+    // ── EN: Palette — same values as MainScreenForm_ui.qml (Fusion) ─
+    // ── FR: Palette (identique au MainScreenForm_ui.qml Fusion) ─────
     readonly property color bg:         "#0d1017"
     readonly property color bgSoft:     "#131820"
     readonly property color panel:      "#181f2b"
@@ -32,15 +39,18 @@ ApplicationWindow {
     readonly property color txtDim:     "#7f8aa1"
     readonly property color red:        "#ff6d7a"
     readonly property color redSoft:    "#421921"
-    // Memes valeurs que MainScreenForm.ui.qml : la palette y est
-    // dupliquee, et deux teintes y manquaient ici.
+    // EN: Same values as MainScreenForm.ui.qml: the palette is duplicated
+    //     there, and two shades were missing here.
+    // FR: Memes valeurs que MainScreenForm.ui.qml : la palette y est
+    //     dupliquee, et deux teintes y manquaient ici.
     readonly property color amber:      "#ffbe55"
     readonly property color green:      "#39d08f"
 
     // ── MenuBar ───────────────────────────────────────────────────
     menuBar: MenuBar {
 
-        // Fond de la barre entière
+        // EN: Background of the whole bar.
+        // FR: Fond de la barre entière
         background: Rectangle {
             color: main.bgSoft
             Rectangle {
@@ -52,7 +62,8 @@ ApplicationWindow {
             }
         }
 
-        // Style du bouton de chaque menu dans la barre
+        // EN: Style of each menu button in the bar.
+        // FR: Style du bouton de chaque menu dans la barre
         delegate: MenuBarItem {
             id: mbi
 
@@ -78,7 +89,8 @@ ApplicationWindow {
 
                 Behavior on color { ColorAnimation { duration: 120 } }
 
-                // Underline accent quand le menu est ouvert
+                // EN: Accent underline while the menu is open.
+                // FR: Underline accent quand le menu est ouvert
                 Rectangle {
                     anchors.bottom: parent.bottom
                     anchors.left:   parent.left
@@ -93,7 +105,8 @@ ApplicationWindow {
                 }
             }
 
-            // Padding interne du bouton
+            // EN: Internal padding of the button.
+            // FR: Padding interne du bouton
             leftPadding:  14
             rightPadding: 14
         }
@@ -132,7 +145,8 @@ ApplicationWindow {
                 }
             }
 
-            // Séparateur visuel avant Clear
+            // EN: Visual separator before Clear.
+            // FR: Séparateur visuel avant Clear
             MenuSeparator {
                 contentItem: Rectangle {
                     implicitHeight: 1
@@ -229,7 +243,8 @@ ApplicationWindow {
                 background: Rectangle { implicitHeight: 40; radius: 6; color: parent.highlighted ? main.redSoft : "transparent"; Behavior on color { ColorAnimation { duration: 80 } } }
             }
 
-            // Séparateur visuel avant Clear
+            // EN: Visual separator before Clear.
+            // FR: Séparateur visuel avant Clear
             MenuSeparator {
                 contentItem: Rectangle {
                     implicitHeight: 1
@@ -318,6 +333,8 @@ ApplicationWindow {
                 background: Rectangle { implicitHeight: 40; radius: 6; color: parent.highlighted ? main.panelHi : "transparent"; Behavior on color { ColorAnimation { duration: 80 } } }
             }
 
+            // EN: Settings, opened directly on the Unreal Engine page (index 0).
+            // FR: Ouvre Settings directement sur la page Unreal Engine (index 0).
             MenuItem {
                 text: qsTr("Unreal Engine")
                 icon.name: "applications-games"
@@ -368,6 +385,8 @@ ApplicationWindow {
                 contentItem: Rectangle { implicitHeight: 1; color: main.line }
             }
 
+            // EN: Runs an update check and opens the update dialog.
+            // FR: Lance une verification de mise a jour et ouvre le dialogue.
             MenuItem {
                 text: updateChecker.checking ? qsTr("Checking...") : qsTr("Check Update")
                 enabled: !updateChecker.checking
@@ -390,7 +409,8 @@ ApplicationWindow {
         }
     }
 
-    // ── Fond de la fenêtre ────────────────────────────────────────
+    // ── EN: Window background ──────────────────────────────────────
+    // ── FR: Fond de la fenêtre ─────────────────────────────────────
     Rectangle {
         anchors.fill: parent
         color: main.bg
@@ -405,13 +425,18 @@ ApplicationWindow {
     Dialog {
             id: settingsDialog
 
-            //! Rubrique affichee : index dans la barre laterale.
+            //! EN: Active section: index in the sidebar.
+            //! FR: Rubrique affichee : index dans la barre laterale.
             property int page: 0
 
-            //! Chemin des journaux, relu quand le reglage change.
+            //! EN: Logs folder, re-read when the setting changes.
+            //!
+            // EN: logsFolder() is a method, not a property: a binding on it
+            //     would never re-evaluate. It is re-read on the signal instead.
+            //! FR: Chemin des journaux, relu quand le reglage change.
             //
-            // logsFolder() est une methode, pas une propriete : une liaison
-            // dessus ne se reevaluerait jamais. On la relit sur le signal.
+            // FR: logsFolder() est une methode, pas une propriete : une liaison
+            //     dessus ne se reevaluerait jamais. On la relit sur le signal.
             property string logsFolderText: ""
 
             Connections {
@@ -421,20 +446,26 @@ ApplicationWindow {
                 }
             }
 
-            // Rouvrir sur la derniere rubrique consultee laisserait
-            // croire que le dialogue a change de contenu.
+            // EN: Reopening on the last section consulted would suggest the
+            //     dialog changed content.
+            // FR: Rouvrir sur la derniere rubrique consultee laisserait
+            //     croire que le dialogue a change de contenu.
             onOpened: {
                 page = 0
                 logsFolderText = buildQueue.logsFolder()
             }
 
-            // Voile modal sombre. Le style Material en applique un clair par
-            // defaut, qui delavait toute la fenetre derriere le dialogue.
+            // EN: Dark modal scrim. The Material style applies a light one by
+            //     default, which washes out the whole window behind the dialog.
+            // FR: Voile modal sombre. Le style Material en applique un clair par
+            //     defaut, qui delavait toute la fenetre derriere le dialogue.
             Overlay.modal: Rectangle {
                 color: Qt.rgba(0, 0, 0, 0.62)
             }
-            // Elargi avec la barre laterale : a 620 les chemins d engine
-            // etaient tronques a "C:/Pr...E_5.4", ce qui ne dit plus rien.
+            // EN: Widened along with the sidebar: at 620 the engine paths were
+            //     truncated to "C:/Pr...E_5.4", which no longer says anything.
+            // FR: Elargi avec la barre laterale : a 620 les chemins d engine
+            //     etaient tronques a "C:/Pr...E_5.4", ce qui ne dit plus rien.
             width: 780
             height: 620
             x: Math.round((parent.width  - width)  / 2)
@@ -470,16 +501,20 @@ ApplicationWindow {
             }
 
             contentItem: Rectangle {
-                // Fond sombre explicite : sans lui, le style Material applique
-                // une surcouche d elevation claire sur la zone de contenu, qui
-                // tranchait avec l en-tete et le pied restes sombres.
+                // EN: Explicit dark background: without it, the Material style
+                //     applies a light elevation overlay on the content area,
+                //     which clashed with the header and footer left dark.
+                // FR: Fond sombre explicite : sans lui, le style Material applique
+                //     une surcouche d elevation claire sur la zone de contenu, qui
+                //     tranchait avec l en-tete et le pied restes sombres.
                 color: main.panel
 
                 RowLayout {
                     anchors.fill: parent
                     spacing: 0
 
-                    // ── Rubriques ─────────────────────────────────────
+                    // ── EN: Sections ─────────────────────────────────
+                    // ── FR: Rubriques ────────────────────────────────
                     Rectangle {
                         Layout.preferredWidth: 172
                         Layout.fillHeight: true
@@ -506,9 +541,12 @@ ApplicationWindow {
                                              : (catHov.hovered ? main.panelHi
                                                                : "transparent")
 
-                                    // Un liseré sur la rubrique active : la
-                                    // seule teinte de fond ne se distingue pas
-                                    // assez du panneau voisin.
+                                    // EN: A thin bar on the active section: the
+                                    //     background tint alone is not distinct
+                                    //     enough from the neighbouring panel.
+                                    // FR: Un liseré sur la rubrique active : la
+                                    //     seule teinte de fond ne se distingue pas
+                                    //     assez du panneau voisin.
                                     Rectangle {
                                         anchors.left: parent.left
                                         anchors.verticalCenter: parent.verticalCenter
@@ -548,23 +586,32 @@ ApplicationWindow {
                         color: main.line
                     }
 
-                    // ── Page affichée ─────────────────────────────────
+                    // ── EN: Displayed page ────────────────────────────
+                    // ── FR: Page affichée ─────────────────────────────
                     StackLayout {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         currentIndex: settingsDialog.page
 
+                        // EN: Page 1: engine installations, one row each, plus Detect / Add.
+                        // FR: Page 1 : installations des moteurs, une ligne chacune, plus Detect / Add.
                         // -- Unreal Engine --------------------------------
                         ScrollView {
                             id: unrealPage
                             clip: true
 
                             ColumnLayout {
-                                // Surtout pas `parent.width` : le ScrollView
-                                // deduit sa taille de contenu de cette colonne,
-                                // qui la deduirait du contenu du ScrollView. La
-                                // largeur retombait bien en deca du viewport et
-                                // les chemins etaient ecrases contre la gauche.
+                                // EN: Definitely not `parent.width`: the
+                                //     ScrollView derives its content size from
+                                //     this column, which would derive it from
+                                //     the ScrollView content. The width fell
+                                //     short of the viewport and the paths were
+                                //     squeezed against the left.
+                                // FR: Surtout pas `parent.width` : le ScrollView
+                                //     deduit sa taille de contenu de cette colonne,
+                                //     qui la deduirait du contenu du ScrollView. La
+                                //     largeur retombait bien en deca du viewport et
+                                //     les chemins etaient ecrases contre la gauche.
                                 width: unrealPage.availableWidth
                                 spacing: 0
 
@@ -579,8 +626,10 @@ ApplicationWindow {
                                     Layout.bottomMargin: 8
                                 }
 
-                                // Liste dynamique : autant de lignes que
-                                // d engines reellement installes.
+                                // EN: Dynamic list: one row per engine that is
+                                //     actually installed.
+                                // FR: Liste dynamique : autant de lignes que
+                                //     d engines reellement installes.
                                 Repeater {
                                     model: unrealInstalls
 
@@ -597,8 +646,10 @@ ApplicationWindow {
                                     }
                                 }
 
-                                // Etat vide : sans cela l utilisateur voit une
-                                // zone nue et ne sait pas quoi faire.
+                                // EN: Empty state: without it the user sees a
+                                //     bare area and does not know what to do.
+                                // FR: Etat vide : sans cela l utilisateur voit une
+                                //     zone nue et ne sait pas quoi faire.
                                 Label {
                                     visible: unrealInstalls.count === 0
                                     text: qsTr("No Unreal Engine installation found.")
@@ -638,6 +689,8 @@ ApplicationWindow {
                             }
                         }
 
+                        // EN: Page 2: build concurrency (locked to one plugin, with the reason).
+                        // FR: Page 2 : concurrence des builds (verrouillée à un plugin, avec la raison).
                         // -- Build ----------------------------------------
                         ScrollView {
                             id: buildPage
@@ -671,9 +724,12 @@ ApplicationWindow {
                                         Layout.preferredWidth: 120
                                     }
 
-                                    // Montre, mais verrouille. Le laisser
-                                    // actif reviendrait a proposer un reglage
-                                    // qui ne fait perdre que des builds.
+                                    // EN: Shown, but locked. Leaving it enabled
+                                    //     would offer a setting that only wastes
+                                    //     builds.
+                                    // FR: Montre, mais verrouille. Le laisser
+                                    //     actif reviendrait a proposer un reglage
+                                    //     qui ne fait perdre que des builds.
                                     SpinBox {
                                         enabled: false
                                         from: 1
@@ -690,9 +746,12 @@ ApplicationWindow {
                                     Item { Layout.fillWidth: true }
                                 }
 
-                                // L explication tient juste sous le reglage :
-                                // griser un champ sans dire pourquoi passe pour
-                                // un bug.
+                                // EN: The explanation sits right under the
+                                //     setting: greying a field out without
+                                //     saying why looks like a bug.
+                                // FR: L explication tient juste sous le reglage :
+                                //     griser un champ sans dire pourquoi passe pour
+                                //     un bug.
                                 Rectangle {
                                     Layout.fillWidth: true
                                     Layout.preferredWidth: 1
@@ -770,6 +829,8 @@ ApplicationWindow {
                             }
                         }
 
+                        // EN: Page 3: log folder, open / change / reset / delete.
+                        // FR: Page 3 : dossier des logs, ouvrir / changer / réinitialiser / supprimer.
                         // -- Logs -----------------------------------------
                         ScrollView {
                             id: logsPage
@@ -803,11 +864,16 @@ ApplicationWindow {
                                              + "long after its log was cleared from the panel.")
                                 }
 
-                                // Le chemin en toutes lettres : sans lui il faut
-                                // aller le deviner dans AppData.
-                                // Encadre plutot que texte nu : le chemin est
-                                // maintenant modifiable, il doit se lire comme
-                                // une valeur et non comme une note.
+                                // EN: The path spelled out: without it you have
+                                //     to go and guess it in AppData.
+                                //     Boxed rather than bare text: the path is
+                                //     now editable, so it must read as a value
+                                //     and not as a note.
+                                // FR: Le chemin en toutes lettres : sans lui il faut
+                                //     aller le deviner dans AppData.
+                                //     Encadre plutot que texte nu : le chemin est
+                                //     maintenant modifiable, il doit se lire comme
+                                //     une valeur et non comme une note.
                                 Rectangle {
                                     Layout.fillWidth: true
                                     Layout.preferredWidth: 1
@@ -853,9 +919,12 @@ ApplicationWindow {
                                         onClicked: settingsManager.browseLogsPath()
                                     }
 
-                                    // N apparait que lorsqu il y a quelque chose
-                                    // a annuler : un bouton qui ne fait rien est
-                                    // pire qu absent.
+                                    // EN: Only appears when there is something
+                                    //     to undo: a button that does nothing is
+                                    //     worse than no button.
+                                    // FR: N apparait que lorsqu il y a quelque chose
+                                    //     a annuler : un bouton qui ne fait rien est
+                                    //     pire qu absent.
                                     SettingsActionButton {
                                         visible: settingsManager.logsPath !== ""
                                         label: qsTr("Reset")
@@ -863,9 +932,12 @@ ApplicationWindow {
                                         onClicked: settingsManager.resetLogsPath()
                                     }
 
-                                    // Deux temps plutot qu un dialogue imbrique :
-                                    // la confirmation reste sur place, et un clic
-                                    // ailleurs la retire.
+                                    // EN: Two steps rather than a nested dialog:
+                                    //     the confirmation stays in place, and a
+                                    //     click elsewhere dismisses it.
+                                    // FR: Deux temps plutot qu un dialogue imbrique :
+                                    //     la confirmation reste sur place, et un clic
+                                    //     ailleurs la retire.
                                     SettingsActionButton {
                                         id: deleteLogsButton
                                         property bool armed: false
@@ -978,7 +1050,8 @@ ApplicationWindow {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
                             onClicked: settingsDialog.close()
-                            // sera relié à settingsManager.save() en C++
+                            // EN: Will be wired to settingsManager.save() in C++.
+                            // FR: sera relié à settingsManager.save() en C++.
                         }
                     }
                 }
@@ -986,17 +1059,27 @@ ApplicationWindow {
         }
 
 
-    // ── Dialogue de mise a jour ────────────────────────────────────
+    // ── EN: Update dialog ──────────────────────────────────────────
+    // ── FR: Dialogue de mise a jour ────────────────────────────────
     //
-    // Uniquement ouvert quand l utilisateur demande la verification depuis le
-    // menu. La verification au demarrage reste silencieuse : elle ne doit pas
-    // s interposer entre l utilisateur et ses builds.
+    // EN: Only opened when the user asks for the check from the menu. The
+    //     check at startup stays silent: it must not come between the user
+    //     and their builds.
+    // FR: Uniquement ouvert quand l utilisateur demande la verification depuis le
+    //     menu. La verification au demarrage reste silencieuse : elle ne doit pas
+    //     s interposer entre l utilisateur et ses builds.
     // ── About us ──────────────────────────────────────────────────
     Dialog {
         id: aboutDialog
 
         /*!
-         * Les liens publics, en un seul endroit.
+         * EN: Public links, all in one place.
+         *
+         *     An entry whose url is empty is not shown: better to show
+         *     nothing than a dead link. Filling in a url makes it appear,
+         *     nothing else needs touching.
+         *
+         * FR: Les liens publics, en un seul endroit.
          *
          * Une entree dont l url est vide n est pas affichee : mieux vaut ne
          * rien montrer qu un lien mort. Renseigner une url la fait apparaitre,
@@ -1010,8 +1093,10 @@ ApplicationWindow {
             { label: qsTr("Source code"), url: "https://github.com/Mecanes-Org/PluginBuilder-nextgen" }
         ]
 
-        // Voile modal sombre, comme les autres dialogues : le style Material
-        // en pose un clair qui delave la fenetre derriere.
+        // EN: Dark modal scrim, like the other dialogs: the Material style
+        //     lays a light one that washes out the window behind.
+        // FR: Voile modal sombre, comme les autres dialogues : le style Material
+        //     en pose un clair qui delave la fenetre derriere.
         Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.62) }
 
         width: 460
@@ -1080,8 +1165,10 @@ ApplicationWindow {
                 model: aboutDialog.links
 
                 delegate: Rectangle {
-                    // Une url vide veut dire "pas encore publie" : on ne
-                    // montre pas une ligne sur laquelle cliquer ne ferait rien.
+                    // EN: An empty url means "not published yet": no line is
+                    //     shown that would do nothing when clicked.
+                    // FR: Une url vide veut dire "pas encore publie" : on ne
+                    //     montre pas une ligne sur laquelle cliquer ne ferait rien.
                     visible: modelData.url !== ""
                     Layout.fillWidth: true
                     Layout.preferredWidth: 1
@@ -1147,14 +1234,18 @@ ApplicationWindow {
     Dialog {
         id: updateDialog
 
-        // Voile modal sombre. Le style Material en applique un clair par
-        // defaut, qui delavait toute la fenetre derriere le dialogue.
+            // EN: Dark modal scrim. The Material style applies a light one by
+            //     default, which washes out the whole window behind the dialog.
+            // FR: Voile modal sombre. Le style Material en applique un clair par
+            //     defaut, qui delavait toute la fenetre derriere le dialogue.
         Overlay.modal: Rectangle {
             color: Qt.rgba(0, 0, 0, 0.62)
         }
         width: 460
-        // Hauteur fixe : le message d erreur du serveur peut etre long, et une
-        // hauteur implicite laissait le texte deborder sur le pied de page.
+        // EN: Fixed height: the server error message can be long, and an
+        //     implicit height let the text overflow onto the footer.
+        // FR: Hauteur fixe : le message d erreur du serveur peut etre long, et une
+        //     hauteur implicite laissait le texte deborder sur le pied de page.
         height: 280
         x: Math.round((parent.width  - width)  / 2)
         y: Math.round((parent.height - height) / 2)
@@ -1205,8 +1296,10 @@ ApplicationWindow {
                     font.pixelSize: 13
                     color: updateChecker.updateAvailable ? main.accent : main.txtSoft
                     wrapMode: Text.WordWrap
-                    // Un message serveur verbeux est tronque plutot que de
-                    // pousser le reste du dialogue hors de l ecran.
+                    // EN: A verbose server message is truncated rather than
+                    //     pushing the rest of the dialog off screen.
+                    // FR: Un message serveur verbeux est tronque plutot que de
+                    //     pousser le reste du dialogue hors de l ecran.
                     elide: Text.ElideRight
                     maximumLineCount: 4
                     Layout.fillWidth: true
@@ -1259,9 +1352,12 @@ ApplicationWindow {
                     }
                 }
 
-                // N apparait que s il y a reellement quelque chose a telecharger.
-                // Rien n est installe automatiquement : le lien s ouvre dans le
-                // navigateur et l utilisateur decide.
+                // EN: Only appears when there is really something to download.
+                //     Nothing is installed automatically: the link opens in the
+                //     browser and the user decides.
+                // FR: N apparait que s il y a reellement quelque chose a telecharger.
+                //     Rien n est installe automatiquement : le lien s ouvre dans le
+                //     navigateur et l utilisateur decide.
                 Rectangle {
                     visible: updateChecker.updateAvailable
                     width: 150
@@ -1289,6 +1385,8 @@ ApplicationWindow {
     }
 
     // ── Dialogs Export / Import ────────────────────────────────────
+    // EN: Export the queue to a JSON file chosen by the user.
+    // FR: Exporte la file vers un fichier JSON choisi par l utilisateur.
     FileDialog {
         id: exportDialog
         fileMode: FileDialog.SaveFile
@@ -1297,6 +1395,8 @@ ApplicationWindow {
             decodeURIComponent(selectedFile.toString().replace("file:///", "")))
     }
 
+    // EN: Import a queue from a JSON file chosen by the user.
+    // FR: Importe une file depuis un fichier JSON choisi par l utilisateur.
     FileDialog {
         id: importDialog
         fileMode: FileDialog.OpenFile

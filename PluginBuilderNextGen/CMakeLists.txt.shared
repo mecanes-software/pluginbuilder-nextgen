@@ -23,14 +23,31 @@
    </valuelist>
   </valuemap>
 </data>
+<!--
+  EN: Version of the "updater" data that Qt Creator reads before opening the
+  EN: project; 22 is the format this file was written for.
+  FR: Version des données « updater » que Qt Creator lit avant d'ouvrir le
+  FR: projet ; 22 est le format utilisé par ce fichier.
+-->
 <data>
   <variable>ProjectExplorer.Project.Updater.FileVersion</variable>
   <value type="int">22</value>
 </data>
+<!--
+  EN: Project file format version, kept in step with the updater version above.
+  FR: Version du format de fichier de projet, alignée sur la version de
+  FR: l'updater ci-dessus.
+-->
 <data>
   <variable>Version</variable>
   <value type="int">22</value>
 </data>
+<!--
+  EN: Integer id of the CMake generator Qt Creator selects for a new build
+  EN: configuration on this project.
+  FR: Identifiant entier du générateur CMake que Qt Creator sélectionne pour
+  FR: une nouvelle configuration de build de ce projet.
+-->
 <data>
   <variable>CMake Generator</variable>
   <value type="int">2</value>

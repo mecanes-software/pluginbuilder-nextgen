@@ -26,20 +26,27 @@ class tst_DiagnosticModel : public QObject
     Q_OBJECT
 
 private:
+    // EN: Attach the model-contract checker to a model for the test's lifetime.
+    // FR: Attache le verificateur de contrat du modele pour la duree du test.
     static QAbstractItemModelTester *attachTester(DiagnosticModel *model)
     {
         return new QAbstractItemModelTester(
             model, QAbstractItemModelTester::FailureReportingMode::QtTest, model);
     }
 
+    // EN: Read one role as text, the way the QML panel does.
+    // FR: Lit un role sous forme de texte, comme le fait le panneau QML.
     static QString valueAt(DiagnosticModel *model, int row, int role)
     {
         return model->data(model->index(row, 0), role).toString();
     }
 
 private slots:
-    // -- Ingestion ---------------------------------------------------------
+    // EN: -- Ingestion ---------------------------------------------------------
+    // FR: -- Ingestion ----------------------------------------------------------
 
+    // EN: Only lines the parser recognises as diagnostics enter the model; build chatter is ignored.
+    // FR: Seules les lignes reconnues comme diagnostics entrent dans le modele ; le bavardage de build est ignore.
     void keepsOnlyLinesThatAreDiagnostics()
     {
         DiagnosticModel model;
@@ -56,6 +63,8 @@ private slots:
         QCOMPARE(model.rowCount(), 1);
     }
 
+    // EN: The model exposes file name, line, level and message for the error panel.
+    // FR: Le modele expose nom de fichier, ligne, niveau et message pour le panneau d erreurs.
     void exposesFileLineAndMessage()
     {
         DiagnosticModel model;
@@ -71,6 +80,8 @@ private slots:
                     .contains(QLatin1String("undeclared")));
     }
 
+    // EN: LocationRole renders file:line, the compact form shown in the UI.
+    // FR: LocationRole rend fichier:ligne, la forme compacte affichee dans l interface.
     void buildsACompactLocationForDisplay()
     {
         DiagnosticModel model;
@@ -80,6 +91,8 @@ private slots:
                  QStringLiteral("Auth.cpp:88"));
     }
 
+    // EN: Clang-style file:line:col diagnostics are parsed, including the column.
+    // FR: Les diagnostics de style Clang fichier:ligne:col sont analyses, colonne comprise.
     void recognisesClangDiagnostics()
     {
         DiagnosticModel model;
@@ -89,6 +102,8 @@ private slots:
         QCOMPARE(model.data(model.index(0, 0), DiagnosticEntryModel::ColumnRole).toInt(), 5);
     }
 
+    // EN: errorCount() counts errors only, so the badge does not inflate on warnings.
+    // FR: errorCount() ne compte que les erreurs, pour que le badge ne gonfle pas avec les avertissements.
     void countsErrorsSeparatelyFromWarnings()
     {
         DiagnosticModel model;
@@ -101,8 +116,11 @@ private slots:
         QCOMPARE(model.errorCount(), 2);
     }
 
-    // -- Filtering ---------------------------------------------------------
+    // EN: -- Filtering ---------------------------------------------------------
+    // FR: -- Filtrage ----------------------------------------------------------
 
+    // EN: setFilter() restricts rows to one job and clearFilter() restores all of them.
+    // FR: setFilter() limite les lignes a un job et clearFilter() les retablit toutes.
     void filtersByJob()
     {
         DiagnosticModel model;
@@ -119,6 +137,8 @@ private slots:
         QCOMPARE(model.rowCount(), 2);
     }
 
+    // EN: clearForJob() drops one job s diagnostics and keeps the others.
+    // FR: clearForJob() supprime les diagnostics d un job et conserve les autres.
     void clearForJobLeavesOtherJobsAlone()
     {
         DiagnosticModel model;
@@ -132,6 +152,8 @@ private slots:
         QCOMPARE(valueAt(&model, 0, DiagnosticEntryModel::JobIdRole), QStringLiteral("job2"));
     }
 
+    // EN: clear() removes every diagnostic regardless of job.
+    // FR: clear() retire tous les diagnostics, quel que soit le job.
     void clearEmptiesEverything()
     {
         DiagnosticModel model;
@@ -141,8 +163,11 @@ private slots:
         QCOMPARE(model.rowCount(), 0);
     }
 
-    // -- Capping -----------------------------------------------------------
+    // EN: -- Capping -----------------------------------------------------------
+    // FR: -- Plafonnement ------------------------------------------------------
 
+    // EN: The model caps stored diagnostics at 500, because hundreds of errors hide the real one.
+    // FR: Le modele plafonne les diagnostics a 500, car des centaines d erreurs cachent la vraie.
     void capsTheNumberOfKeptDiagnostics()
     {
         // A build with hundreds of distinct errors has one real problem;
@@ -157,6 +182,8 @@ private slots:
         QVERIFY(model.rowCount() > 0);
     }
 
+    // EN: revealFile() with -1 or an out-of-range row must not crash or mutate the model.
+    // FR: revealFile() avec -1 ou une ligne hors bornes ne doit ni planter ni modifier le modele.
     void revealingAnOutOfRangeRowIsHarmless()
     {
         DiagnosticModel model;

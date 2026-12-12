@@ -24,6 +24,8 @@ class tst_UpdateChecker : public QObject
     Q_OBJECT
 
 private slots:
+    // EN: Ordinary dotted versions compare in the expected direction and are equal to themselves.
+    // FR: Des versions pointees ordinaires se comparent dans le bon sens et sont egales a elles-memes.
     void comparesOrdinaryVersions()
     {
         QVERIFY(UpdateChecker::compareVersions(QStringLiteral("0.2.1"),
@@ -34,6 +36,8 @@ private slots:
                                                 QStringLiteral("1.0.0")), 0);
     }
 
+    // EN: 0.10.0 is newer than 0.9.0: comparison is numeric, not textual.
+    // FR: 0.10.0 est plus recente que 0.9.0 : la comparaison est numerique, pas textuelle.
     void comparesNumericallyNotAlphabetically()
     {
         // The classic trap: as text, "0.10.0" sorts before "0.9.0".
@@ -43,6 +47,8 @@ private slots:
                                                QStringLiteral("1.2.10")) < 0);
     }
 
+    // EN: A leading v or V from a GitHub tag is ignored.
+    // FR: Un v ou V initial d un tag GitHub est ignore.
     void toleratesTheGitTagPrefix()
     {
         // GitHub returns tag_name like "v0.3.0".
@@ -52,6 +58,8 @@ private slots:
                                                QStringLiteral("V0.3.0")) < 0);
     }
 
+    // EN: Missing components count as zero: 1.2 equals 1.2.0.
+    // FR: Les composants absents valent zero : 1.2 egale 1.2.0.
     void missingComponentsCountAsZero()
     {
         QCOMPARE(UpdateChecker::compareVersions(QStringLiteral("1.2"),
@@ -60,6 +68,8 @@ private slots:
                                                QStringLiteral("1.2.1")) < 0);
     }
 
+    // EN: A pre-release suffix is ignored, so 1.2.0-beta.1 compares as 1.2.0.
+    // FR: Un suffixe de prerelease est ignore : 1.2.0-beta.1 se compare comme 1.2.0.
     void preReleaseSuffixesCompareAsTheirBaseVersion()
     {
         QCOMPARE(UpdateChecker::compareVersions(QStringLiteral("1.2.0-beta.1"),
@@ -68,6 +78,8 @@ private slots:
                                                QStringLiteral("1.3.0")) < 0);
     }
 
+    // EN: Four-component legacy tags such as 0.2.0.2 are ordered correctly.
+    // FR: Les tags legacy a quatre composants comme 0.2.0.2 sont ordonnes correctement.
     void handlesFourComponentVersions()
     {
         // The legacy project used tags like 0.2.0.2.
@@ -75,6 +87,8 @@ private slots:
                                                QStringLiteral("0.2.0.2")) < 0);
     }
 
+    // EN: An unparseable tag is never announced as newer than a valid version.
+    // FR: Un tag illisible n est jamais annonce comme plus recent qu une version valide.
     void garbageIsNeverNewerThanAValidVersion()
     {
         // An unparseable tag must not be announced as an update.
@@ -84,17 +98,23 @@ private slots:
                                                QString()) > 0);
     }
 
+    // EN: Two empty versions are equivalent.
+    // FR: Deux versions vides sont equivalentes.
     void emptyVersionsAreEquivalent()
     {
         QCOMPARE(UpdateChecker::compareVersions(QString(), QString()), 0);
     }
 
+    // EN: Surrounding whitespace does not affect comparison.
+    // FR: Les espaces autour n affectent pas la comparaison.
     void whitespaceIsIgnored()
     {
         QCOMPARE(UpdateChecker::compareVersions(QStringLiteral("  1.2.3 "),
                                                 QStringLiteral("1.2.3")), 0);
     }
 
+    // EN: A fresh checker reports no update, is not checking, and exposes its current version.
+    // FR: Un verificateur neuf ne signale aucune mise a jour, ne verifie pas et expose sa version courante.
     void freshCheckerReportsNoUpdate()
     {
         // Before any check has run, nothing may claim an update exists.

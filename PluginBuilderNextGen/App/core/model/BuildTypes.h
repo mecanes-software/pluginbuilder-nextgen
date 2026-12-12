@@ -22,61 +22,75 @@
 namespace pb {
 
 /*!
- * \brief Lifecycle state of a whole build job.
+ * \brief EN: Lifecycle state of a whole build job.
+ *        FR: Etat du cycle de vie d'un job de build complet.
  *
- * A job owns N tasks (one per Unreal Engine version). Its status is derived
- * from its tasks by JobExecution, never set directly by a task callback.
- * That distinction is what prevents a multi-target job from being reported
- * "done" as soon as its first target completes.
+ * EN: A job owns N tasks (one per Unreal Engine version). Its status is
+ *     derived from its tasks by JobExecution, never set directly by a task
+ *     callback. That distinction is what prevents a multi-target job from
+ *     being reported "done" as soon as its first target completes.
+ *
+ * FR: Un job possede N taches (une par version d'Unreal Engine). Son statut
+ *     est derive de ses taches par JobExecution, jamais ecrit directement par
+ *     le callback d'une tache. C'est cette distinction qui empeche un job
+ *     multi-cibles d'etre annonce "done" des que sa premiere cible finit.
  */
 enum class JobStatus {
-    Queued,          //!< Waiting in the queue, no task started yet.
-    Running,         //!< At least one task is currently executing.
-    Succeeded,       //!< Every task completed successfully.
-    Failed,          //!< Every task failed.
-    Cancelled,       //!< Cancelled by the user before completion.
-    PartiallyFailed  //!< Mixed outcome: some targets built, others did not.
+    Queued,          ///< EN: Waiting in the queue, no task started yet. / FR: En attente dans la file, aucune tache demarree.
+    Running,         ///< EN: At least one task is currently executing. / FR: Au moins une tache s'execute actuellement.
+    Succeeded,       ///< EN: Every task completed successfully. / FR: Toutes les taches ont reussi.
+    Failed,          ///< EN: Every task failed. / FR: Toutes les taches ont echoue.
+    Cancelled,       ///< EN: Cancelled by the user before completion. / FR: Annule par l'utilisateur avant la fin.
+    PartiallyFailed  ///< EN: Mixed outcome: some targets built, others did not. / FR: Resultat mixte : certaines cibles construites, d'autres non.
 };
 
 /*!
- * \brief Lifecycle state of a single build task (one job x one UE version).
+ * \brief EN: Lifecycle state of a single build task (one job x one UE version).
+ *        FR: Etat du cycle de vie d'une tache de build (un job x une version UE).
  */
 enum class TaskStatus {
-    Pending,    //!< Queued in the scheduler, not started.
-    Running,    //!< UAT process is alive.
-    Succeeded,  //!< Exit code 0 and post-build pipeline succeeded.
-    Failed,     //!< Non-zero exit code, or the process could not start.
-    Cancelled   //!< Cancellation was requested before the task finished.
+    Pending,    ///< EN: Queued in the scheduler, not started. / FR: En file dans l'ordonnanceur, pas demarree.
+    Running,    ///< EN: UAT process is alive. / FR: Le processus UAT est vivant.
+    Succeeded,  ///< EN: Exit code 0 and post-build pipeline succeeded. / FR: Code de sortie 0 et pipeline post-build reussi.
+    Failed,     ///< EN: Non-zero exit code, or the process could not start. / FR: Code de sortie non nul, ou processus impossible a demarrer.
+    Cancelled   ///< EN: Cancellation was requested before the task finished. / FR: Une annulation a ete demandee avant la fin de la tache.
 };
 
 /*!
- * \brief Scheduling priority. Higher values are dequeued first.
+ * \brief EN: Scheduling priority. Higher values are dequeued first.
+ *        FR: Priorite d'ordonnancement. Les valeurs hautes sortent en premier.
  *
- * Ordering is a *stable* sort, so two jobs with the same priority keep their
- * insertion order (FIFO). Priority never preempts a running task.
+ * EN: Ordering is a *stable* sort, so two jobs with the same priority keep
+ *     their insertion order (FIFO). Priority never preempts a running task.
+ *
+ * FR: Le tri est *stable*, donc deux jobs de meme priorite conservent leur
+ *     ordre d'insertion (FIFO). La priorite ne preempte jamais une tache en
+ *     cours.
  */
 enum class Priority {
-    Normal = 0,
-    High   = 1,
-    Urgent = 2
+    Normal = 0,  ///< EN: Default priority. / FR: Priorite par defaut.
+    High   = 1,  ///< EN: Ahead of Normal tasks, behind Urgent ones. / FR: Avant les taches Normal, derriere les Urgent.
+    Urgent = 2   ///< EN: Highest priority; dequeued before every other task. / FR: Priorite la plus haute ; sortie avant toute autre tache.
 };
 
 /*!
- * \brief Build configuration passed through to UAT.
+ * \brief EN: Build configuration passed through to UAT.
+ *        FR: Configuration de build transmise a UAT.
  */
 enum class BuildProfile {
-    Production, //!< Packaged for distribution (adds -Rocket).
-    Debug       //!< Local iteration build (omits -Rocket).
+    Production, ///< EN: Packaged for distribution (adds -Rocket). / FR: Package pour la distribution (ajoute -Rocket).
+    Debug       ///< EN: Local iteration build (omits -Rocket). / FR: Build d'iteration locale (omet -Rocket).
 };
 
 /*!
- * \brief Severity of a parsed UAT output line.
+ * \brief EN: Severity of a parsed UAT output line.
+ *        FR: Severite d'une ligne de sortie UAT analysee.
  */
 enum class LogLevel {
-    Info,
-    Warning,
-    Error,
-    Success
+    Info,     ///< EN: Informational line, no action needed. / FR: Ligne informative, aucune action requise.
+    Warning,  ///< EN: Something suspicious, but the build can continue. / FR: Quelque chose de suspect, mais le build peut continuer.
+    Error,    ///< EN: The line reports a failure. / FR: La ligne signale un echec.
+    Success   ///< EN: The line reports a successful completion. / FR: La ligne signale une reussite.
 };
 
 // ── Enum <-> QString ──────────────────────────────────────────────────────
@@ -95,12 +109,46 @@ enum class LogLevel {
 //     "Key" est aussi le terme juste : ce sont les chaines stables ecrites
 //     dans jobs.json et lues par les modeles QML.
 
+/*!
+ * \brief EN: Canonical, stable string key for an enum value.
+ *        FR: Cle de chaine canonique et stable pour une valeur d'enum.
+ *
+ * EN: One overload per enum. The returned key is exactly what jobs.json
+ *     stores and what the QML models compare against, so these strings are a
+ *     persistence contract: do not rename them without a migration.
+ *
+ * FR: Une surcharge par enum. La cle renvoyee est exactement ce que jobs.json
+ *     stocke et ce que les modeles QML comparent : ces chaines sont un contrat
+ *     de persistance, ne pas les renommer sans migration.
+ *
+ * \param v EN: Value to convert. / FR: Valeur a convertir.
+ * \return EN: The stable key; an empty-free default when \a v is out of range.
+ *         FR: La cle stable ; une valeur par defaut quand \a v est hors plage.
+ */
 QString    toKey(JobStatus v);
 QString    toKey(TaskStatus v);
 QString    toKey(Priority v);
 QString    toKey(BuildProfile v);
 QString    toKey(LogLevel v);
 
+/*!
+ * \brief EN: Parse a string key back into its enum value.
+ *        FR: Reconvertit une cle de chaine en valeur d'enum.
+ *
+ * EN: Parsing is total: an unknown or misspelled key yields \a fallback
+ *     instead of an undefined state, so corrupted or older jobs.json data
+ *     can never put the UI into an impossible state.
+ *
+ * FR: L'analyse est totale : une cle inconnue ou mal orthographiee renvoie
+ *     \a fallback au lieu d'un etat indefini, de sorte que des donnees
+ *     jobs.json anciennes ou corrompues ne peuvent jamais placer l'UI dans un
+ *     etat impossible.
+ *
+ * \param v EN: Key read from jobs.json or QML. / FR: Cle lue depuis jobs.json ou QML.
+ * \param fallback EN: Value returned when the key is not recognised.
+ *                 FR: Valeur renvoyee quand la cle n'est pas reconnue.
+ * \return EN: The matching enum value, or \a fallback. / FR: La valeur d'enum correspondante, ou \a fallback.
+ */
 JobStatus    jobStatusFromKey   (const QString &v, JobStatus    fallback = JobStatus::Queued);
 TaskStatus   taskStatusFromKey  (const QString &v, TaskStatus   fallback = TaskStatus::Pending);
 Priority     priorityFromKey    (const QString &v, Priority     fallback = Priority::Normal);
@@ -108,7 +156,8 @@ BuildProfile buildProfileFromKey(const QString &v, BuildProfile fallback = Build
 LogLevel     logLevelFromKey    (const QString &v, LogLevel     fallback = LogLevel::Info);
 
 /*!
- * \brief Post-build packaging options.
+ * \brief EN: Post-build packaging options.
+ *        FR: Options de packaging apres build.
  *
  * EN: `fabPreset` mirrors the single "Prepare build for Fab distribution"
  *     checkbox of the legacy application, whose code path was:
@@ -141,19 +190,28 @@ LogLevel     logLevelFromKey    (const QString &v, LogLevel     fallback = LogLe
  */
 struct PackagingOptions
 {
-    bool fabPreset         { true };   //!< Force the three FAB steps below.
-    bool zip               { true };   //!< Archive the package, then drop the folder.
-    bool cleanIntermediate { true };   //!< Delete Intermediate/ from the package.
-    bool cleanBinaries     { false };  //!< Delete Binaries/ from the package.
-    bool validate          { true };   //!< Validate the .uplugin before building.
+    bool fabPreset         { true };   ///< EN: UI convenience preset; selects the three steps below. / FR: Preset d'interface ; selectionne les trois etapes ci-dessous.
+    bool zip               { true };   ///< EN: Archive the package, then drop the folder. / FR: Archive le package, puis supprime le dossier.
+    bool cleanIntermediate { true };   ///< EN: Delete Intermediate/ from the package. / FR: Supprime Intermediate/ du package.
+    bool cleanBinaries     { false };  ///< EN: Delete Binaries/ from the package. / FR: Supprime Binaries/ du package.
+    bool validate          { true };   ///< EN: Validate the .uplugin before building. / FR: Valide le .uplugin avant de construire.
 
-    //! Intermediate/ is removed when the box is ticked, and only then.
+    /// EN: Intermediate/ is removed when the box is ticked, and only then.
+    /// FR: Intermediate/ est supprime quand la case est cochee, et seulement alors.
     bool effectiveCleanIntermediate() const { return cleanIntermediate; }
-    //! Binaries/ is removed when the box is ticked, and only then.
+    /// EN: Binaries/ is removed when the box is ticked, and only then.
+    /// FR: Binaries/ est supprime quand la case est cochee, et seulement alors.
     bool effectiveCleanBinaries()     const { return cleanBinaries; }
-    //! The package is archived when the box is ticked, and only then.
+    /// EN: The package is archived when the box is ticked, and only then.
+    /// FR: Le package est archive quand la case est cochee, et seulement alors.
     bool effectiveZip()               const { return zip; }
 
+    /*!
+     * \brief EN: Field-wise equality, used to detect unsaved changes.
+     *        FR: Egalite champ par champ, utilisee pour detecter les modifications non enregistrees.
+     * \param o EN: Other options to compare with. / FR: Autres options a comparer.
+     * \return EN: True when every flag is equal. / FR: Vrai si tous les drapeaux sont egaux.
+     */
     bool operator==(const PackagingOptions &o) const
     {
         return fabPreset         == o.fabPreset
@@ -162,6 +220,7 @@ struct PackagingOptions
             && cleanBinaries     == o.cleanBinaries
             && validate          == o.validate;
     }
+    /// EN: Negation of operator==. / FR: Negation de operator==.
     bool operator!=(const PackagingOptions &o) const { return !(*this == o); }
 };
 

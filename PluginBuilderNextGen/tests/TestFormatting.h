@@ -23,6 +23,10 @@
 
 namespace QTest {
 
+// EN: Specializations for the five enums printed by QCOMPARE: job and task
+// EN: status, priority, build profile and log level.
+// FR: Specialisations pour les cinq enumerees affiches par QCOMPARE : statut de
+// FR: job et de tache, priorite, profil de build et niveau de journal.
 template <> inline char *toString(const pb::JobStatus &v)
 { return qstrdup(pb::toKey(v).toUtf8().constData()); }
 

@@ -1,4 +1,9 @@
 // BuildJobCard.qml
+// EN: One queue card: status dot, name, UE versions, platforms, status pill,
+//     progress bar and message. Left click selects, right click deletes.
+// FR: Une carte de la file : pastille de statut, nom, versions UE, plateformes,
+//     pastille d état, barre de progression et message. Clic gauche sélectionne,
+//     clic droit supprime.
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
@@ -7,34 +12,45 @@ import QtQuick.Controls.Material
 Rectangle {
     id: root
 
+    // EN: Emitted on left click (select this job) / on "Delete" in the menu.
+    // FR: Émis au clic gauche (sélectionne ce job) / sur « Delete » dans le menu.
     signal clicked
     signal deleteRequested()
 
-    // ── Properties ──────────────────────────────────────────────
+    // ── EN: Properties ───────────────────────────────────────────
+    // ── FR: Propriétés ───────────────────────────────────────────
+    // EN: Filled from the queue model (name, status, progress, targets).
+    // FR: Remplies depuis le modèle de file (nom, statut, progression, cibles).
     property string jobName
     property string jobMeta
 
-    // ex: "building" | "queued" | "failed" | "done"
+    // EN: e.g. "building" | "queued" | "failed" | "done"
+    // FR: ex : "building" | "queued" | "failed" | "done"
     property string jobStatus
 
-    // ex: 0–100
+    // EN: e.g. 0-100
+    // FR: ex : 0-100
     property int jobProgress
     property string jobMessage
 
-    // ex: 1.0
+    // EN: e.g. 1.0
+    // FR: ex : 1.0
     property string jobVersion
 
-    // [ 'production', 'Debug']
+    // EN: e.g. [ 'Production', 'Debug' ]
+    // FR: ex : [ 'Production', 'Debug' ]
     property string jobBuildProfile
 
-    // ["Normal", "High", "Urgent"]
+    // EN: e.g. ["Normal", "High", "Urgent"]
+    // FR: ex : ["Normal", "High", "Urgent"]
     property string jobPriority
 
     property string jobUEVersions   // ex: "5.3,5.4"
     property string jobPlatforms    // ex: "Win64,Linux"
 
 
-    // ── Couleurs (à binder sur celles du parent/theme) ──────────
+    // ── EN: Colours (bind them to the parent/theme ones) ──────────
+    // ── FR: Couleurs (à binder sur celles du parent/theme) ──────────
     property color colorAccent: "#4d7cfe"
     property color colorAccentSoft: Qt.rgba(0.302, 0.486, 0.996, 0.12)
     property color colorGreen: "#34d399"
@@ -49,7 +65,11 @@ Rectangle {
     property color colorRed:    "#ff6d7a"
     property color colorRedSoft:"#421921"
 
-    // ── Computed helpers ─────────────────────────────────────────
+    // ── EN: Computed helpers ─────────────────────────────────────
+    // ── FR: Aides calculées ──────────────────────────────────────
+    // EN: Status colour/label, soft tint and progress colour derive from jobStatus.
+    // FR: Couleur/libellé de statut, teinte douce et couleur de progression dérivent
+    //     de jobStatus.
     readonly property color statusColor: jobStatus === "building" ? colorAccent : jobStatus === "done" ? colorGreen : jobStatus === "failed" ? colorRed : colorTxtDim
 
     readonly property color statusColorSoft: jobStatus === "building" ? colorAccentSoft : jobStatus === "done" ? colorGreenSoft : jobStatus === "failed" ? colorRedSoft : Qt.rgba(1, 1, 1, 0.05)
@@ -58,7 +78,8 @@ Rectangle {
 
     readonly property color progressBarColor: jobStatus === "failed" ? colorRed : jobStatus === "done" ? colorGreen : colorAccent
 
-    // ── Geometry & style ─────────────────────────────────────────
+    // ── EN: Geometry and style ───────────────────────────────────
+    // ── FR: Géométrie et style ───────────────────────────────────
     height: jInner.implicitHeight + 26
     radius: 14
     color: jHov.hovered ? colorPanelHi : colorPanel
@@ -77,14 +98,16 @@ Rectangle {
         }
     }
 
-    // ── Content ──────────────────────────────────────────────────
+    // ── EN: Content ──────────────────────────────────────────────
+    // ── FR: Contenu ──────────────────────────────────────────────
     ColumnLayout {
         id: jInner
         anchors.fill: parent
         anchors.margins: 13
         spacing: 6
 
-        // Row : dot · name/meta · status pill
+        // EN: Row: dot · name/meta · status pill.
+        // FR: Rangée : pastille · nom/méta · pastille de statut.
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
@@ -106,7 +129,8 @@ Rectangle {
                     color: root.colorTxt
                 }
 
-                // UE versions
+                // EN: UE versions.
+                // FR: Versions UE.
                 RowLayout {
                     spacing: 4
                     Label {
@@ -124,7 +148,8 @@ Rectangle {
                     }
                 }
 
-                // Platforms
+                // EN: Platforms.
+                // FR: Plateformes.
                 RowLayout {
                     spacing: 4
                     Label {
@@ -163,7 +188,8 @@ Rectangle {
             }
         }
 
-        // Progress bar
+        // EN: Progress bar.
+        // FR: Barre de progression.
         Rectangle {
             Layout.fillWidth: true
             height: 7
@@ -186,7 +212,8 @@ Rectangle {
             }
         }
 
-        // Row : message · pourcentage
+        // EN: Row: message · percentage.
+        // FR: Rangée : message · pourcentage.
         RowLayout {
             Layout.fillWidth: true
             Label {
@@ -205,7 +232,8 @@ Rectangle {
         }
     }
 
-    // ── Interactions ─────────────────────────────────────────────
+    // ── EN: Interactions ─────────────────────────────────────────
+    // ── FR: Interactions ─────────────────────────────────────────
     HoverHandler {
         id: jHov
     }
@@ -222,6 +250,8 @@ Rectangle {
     }
 
 
+    // EN: Right-click menu: the job name (not clickable) plus Delete.
+    // FR: Menu clic droit : le nom du job (non cliquable) plus Delete.
     Menu {
         id: contextMenu
 
@@ -233,7 +263,8 @@ Rectangle {
             border.width:  1
         }
 
-        // ── Info (non-cliquable) ────────────────────────────────
+        // ── EN: Info (not clickable) ─────────────────────────────────
+        // ── FR: Info (non-cliquable) ─────────────────────────────────
         MenuItem {
             enabled: false
             contentItem: Label {
@@ -247,7 +278,8 @@ Rectangle {
             background: Item { implicitHeight: 36 }
         }
 
-        // ── Séparateur ──────────────────────────────────────────
+        // ── EN: Separator ────────────────────────────────────────────
+        // ── FR: Séparateur ───────────────────────────────────────────
         MenuSeparator {
             contentItem: Rectangle {
                 implicitHeight: 1
@@ -255,7 +287,8 @@ Rectangle {
             }
         }
 
-        // ── Supprimer ───────────────────────────────────────────
+        // ── EN: Delete ───────────────────────────────────────────────
+        // ── FR: Supprimer ────────────────────────────────────────────
         MenuItem {
             onTriggered: root.deleteRequested()
 

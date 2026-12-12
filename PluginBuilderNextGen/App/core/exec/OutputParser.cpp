@@ -7,15 +7,18 @@
 namespace pb {
 namespace {
 
-// "[12/42]" as emitted by UBT while compiling modules.
+// EN: "[12/42]" as emitted by UBT while compiling modules.
+// FR: "[12/42]" tel qu'emis par UBT pendant la compilation des modules.
 const QRegularExpression &progressRe()
 {
     static const QRegularExpression re(QStringLiteral(R"(\[\s*(\d+)\s*/\s*(\d+)\s*\])"));
     return re;
 }
 
-// MSVC:  C:\path\file.cpp(120): error C2065: 'x': undeclared identifier
-// MSVC:  C:\path\file.cpp(120,5): warning C4100: unreferenced parameter
+// EN: MSVC: C:\path\file.cpp(120): error C2065: 'x': undeclared identifier
+//     MSVC: C:\path\file.cpp(120,5): warning C4100: unreferenced parameter
+// FR: MSVC : C:\path\file.cpp(120) : error C2065: 'x': undeclared identifier
+//     MSVC : C:\path\file.cpp(120,5) : warning C4100: unreferenced parameter
 const QRegularExpression &msvcDiagRe()
 {
     static const QRegularExpression re(
@@ -24,7 +27,8 @@ const QRegularExpression &msvcDiagRe()
     return re;
 }
 
-// Clang/GCC:  /path/file.cpp:120:5: error: message
+// EN: Clang/GCC: /path/file.cpp:120:5: error: message
+// FR: Clang/GCC : /path/file.cpp:120:5: error: message
 const QRegularExpression &clangDiagRe()
 {
     static const QRegularExpression re(
@@ -35,6 +39,22 @@ const QRegularExpression &clangDiagRe()
 
 } // namespace
 
+/*!
+ * \brief EN: Parses UBT's `[current/total]` compilation counter.
+ *        FR: Analyse le compteur de compilation `[current/total]` d'UBT.
+ *
+ * EN: Integer arithmetic in 64 bits avoids overflow on huge verdict counts
+ *     before the final clamp. Anything malformed is rejected, so a log line
+ *     containing brackets for another reason cannot move the bar.
+ *
+ * FR: L'arithmetique entiere en 64 bits evite tout debordement sur de gros
+ *     compteurs avant le bornage final. Tout ce qui est malforme est rejete,
+ *     pour qu'une ligne contenant des crochets pour une autre raison ne puisse
+ *     pas deplacer la barre.
+ *
+ * \param line EN: Raw output line. / FR: Ligne de sortie brute.
+ * \return EN: Percentage 0-100, or nullopt. / FR: Pourcentage 0-100, ou nullopt.
+ */
 std::optional<int> OutputParser::parseProgress(const QString &line)
 {
     const auto m = progressRe().match(line);
@@ -51,6 +71,24 @@ std::optional<int> OutputParser::parseProgress(const QString &line)
     return qBound(0, static_cast<int>(qint64(current) * 100 / total), 100);
 }
 
+/*!
+ * \brief EN: Classifies a line by what it says, not by the stream it came on.
+ *        FR: Classe une ligne d'apres son contenu, pas d'apres le flux d'ou elle vient.
+ *
+ * EN: Success is checked first because a summary line can contain both
+ *     "Build successful" and other words. Then MSVC/Clang codes, then UAT's
+ *     own summary. The AutomationTool line gets a dedicated check because
+ *     "exitcode=0" appears in both success and failure summaries.
+ *
+ * FR: Le succes est teste en premier car une ligne de resume peut contenir a
+ *     la fois "Build successful" et d'autres mots. Viennent ensuite les codes
+ *     MSVC/Clang, puis le resume propre a UAT. La ligne AutomationTool a un
+ *     test dedie car "exitcode=0" apparait dans les resumes de succes comme
+ *     d'echec.
+ *
+ * \param line EN: Raw output line. / FR: Ligne de sortie brute.
+ * \return EN: Classified severity. / FR: Severite classee.
+ */
 LogLevel OutputParser::parseLevel(const QString &line)
 {
     if (isSuccessMarker(line))
@@ -58,7 +96,8 @@ LogLevel OutputParser::parseLevel(const QString &line)
 
     const QString lower = line.toLower();
 
-    // Compiler diagnostics: "error C2065:", "error:", "ERROR:"
+    // EN: Compiler diagnostics: "error C2065:", "error:", "ERROR:"
+    // FR: Diagnostics compilateur : "error C2065:", "error:", "ERROR:"
     if (lower.contains(QLatin1String("error:")) ||
         lower.contains(QRegularExpression(QStringLiteral(R"(\berror\s+[a-z]+\d+\b)"))))
         return LogLevel::Error;
@@ -67,7 +106,8 @@ LogLevel OutputParser::parseLevel(const QString &line)
         lower.contains(QRegularExpression(QStringLiteral(R"(\bwarning\s+[a-z]+\d+\b)"))))
         return LogLevel::Warning;
 
-    // UAT's own failure summary lines.
+    // EN: UAT's own failure summary lines.
+    // FR: Les lignes de resume d'echec propres a UAT.
     if (lower.contains(QLatin1String("automationtool exiting with exitcode=")) &&
         !lower.contains(QLatin1String("exitcode=0")))
         return LogLevel::Error;
@@ -78,6 +118,24 @@ LogLevel OutputParser::parseLevel(const QString &line)
     return LogLevel::Info;
 }
 
+/*!
+ * \brief EN: Extracts file, line, column, severity and message from a diagnostic.
+ *        FR: Extrait fichier, ligne, colonne, severite et message d'un diagnostic.
+ *
+ * EN: Clang is tried before MSVC because the MSVC pattern is greedier about
+ *     the path and would otherwise swallow `file.cpp:120:5` lines. The shared
+ *     lambda indexes captures consistently: group 4 is the severity, group 5
+ *     the message, in both patterns.
+ *
+ * FR: Clang est teste avant MSVC car le motif MSVC est plus gourmand sur le
+ *     chemin et avalerait sinon les lignes `file.cpp:120:5`. La lambda commune
+ *     indexe les captures de facon identique : le groupe 4 est la severite, le
+ *     groupe 5 le message, dans les deux motifs.
+ *
+ * \param line EN: Raw compiler output line. / FR: Ligne de sortie compilateur brute.
+ * \return EN: Parsed diagnostic, or nullopt for a non-diagnostic line.
+ *         FR: Diagnostic analyse, ou nullopt pour une ligne non diagnostique.
+ */
 std::optional<OutputParser::Diagnostic> OutputParser::parseDiagnostic(const QString &line)
 {
     auto fromMatch = [](const QRegularExpressionMatch &m, bool hasColumnGroup)
@@ -102,16 +160,53 @@ std::optional<OutputParser::Diagnostic> OutputParser::parseDiagnostic(const QStr
     return std::nullopt;
 }
 
+/*!
+ * \brief EN: Recognises the one contention that is worth retrying.
+ *        FR: Reconnait la seule contention qui merite un retry.
+ *
+ * EN: Deliberately narrow: only a lock on the shared BuildRules directory.
+ *     Widening this to any "used by another process" would silently retry a
+ *     genuine problem -- an antivirus holding a DLL, or the user's own editor
+ *     keeping the plugin open -- and turn a clear failure into a slow one.
+ *
+ * FR: Volontairement etroit : uniquement un verrou sur le dossier BuildRules
+ *     partage. Elargir a tout "used by another process" rejouerait
+ *     silencieusement un vrai probleme -- un antivirus tenant une DLL, ou
+ *     l'editeur de l'utilisateur gardant le plugin ouvert -- et transformerait
+ *     un echec clair en echec lent.
+ *
+ * \param line EN: Raw output line. / FR: Ligne de sortie brute.
+ * \return EN: True when both the folder and the lock phrase are present.
+ *         FR: Vrai quand le dossier et la phrase de verrou sont tous deux presents.
+ */
 bool OutputParser::isRetryableContention(const QString &line)
 {
-    // Deliberately narrow: only a lock on the shared BuildRules directory.
-    // Widening this to any "used by another process" would silently retry a
-    // genuine problem -- an antivirus holding a DLL, or the user's own editor
-    // keeping the plugin open -- and turn a clear failure into a slow one.
+    // EN: Deliberately narrow: only a lock on the shared BuildRules directory.
+    //     Widening this to any "used by another process" would silently retry a
+    //     genuine problem -- an antivirus holding a DLL, or the user's own editor
+    //     keeping the plugin open -- and turn a clear failure into a slow one.
+    // FR: Volontairement etroit : uniquement un verrou sur le dossier BuildRules
+    //     partage. Elargir a tout "used by another process" rejouerait
+    //     silencieusement un vrai probleme -- un antivirus tenant une DLL, ou
+    //     l'editeur de l'utilisateur gardant le plugin ouvert -- et
+    //     transformerait un echec clair en echec lent.
     return line.contains(QLatin1String("BuildRules"))
         && line.contains(QLatin1String("being used by another process"));
 }
 
+/*!
+ * \brief EN: Detects a success summary in a line.
+ *        FR: Detecte un resume de succes dans une ligne.
+ *
+ * EN: Only used for severity/colouring; the authoritative success signal is
+ *     still the process exit code.
+ *
+ * FR: Sert uniquement a la severite et a la coloration ; le signal de succes
+ *     qui fait foi reste le code de sortie du processus.
+ *
+ * \param line EN: Raw output line. / FR: Ligne de sortie brute.
+ * \return EN: True for a recognised success phrase. / FR: Vrai pour une phrase de succes reconnue.
+ */
 bool OutputParser::isSuccessMarker(const QString &line)
 {
     const QString lower = line.toLower();
