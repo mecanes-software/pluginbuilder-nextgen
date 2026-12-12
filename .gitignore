@@ -1,12 +1,20 @@
-# Qt / CMake build
+# ── CMake build trees ─────────────────────────────────────────────────
 build/
 *-Debug/
 *-Release/
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+build.ninja
+.ninja_deps
+.ninja_log
 
-# C++ objects and libs
+# ── C++ / Qt compilation outputs ──────────────────────────────────────
+*.o
+*.obj
 *.slo
 *.lo
-*.o
 *.a
 *.la
 *.lai
@@ -14,8 +22,16 @@ build/
 *.so.*
 *.dll
 *.dylib
-
-# Qt-es
+*.exe
+moc_*.cpp
+moc_*.h
+qrc_*.cpp
+ui_*.h
+*.moc
+*.qmlc
+*.jsc
+*.qm
+*.prl
 object_script.*.Release
 object_script.*.Debug
 *_plugin_import.cpp
@@ -25,45 +41,29 @@ object_script.*.Debug
 *.pro.user.*
 *.qbs.user
 *.qbs.user.*
-*.moc
-moc_*.cpp
-moc_*.h
-qrc_*.cpp
-ui_*.h
-*.qmlc
-*.jsc
-Makefile*
-*build-*
-*.qm
-*.prl
 
-# Qt unit tests
-target_wrapper.*
-
-# QtCreator
+# ── Qt Creator / Qt Design Studio local state ─────────────────────────
 *.autosave
-
-# QtCreator Qml
 *.qmlproject.user
 *.qmlproject.user.*
-
-# QtCreator CMake
 CMakeLists.txt.user*
-
-# QtCreator 4.8< compilation database
-compile_commands.json
-
-# QtCreator local machine specific files for imported projects
+.qtc_clangd/
 *creator.user*
+PluginBuilderNextGen/*.qtds
+PluginBuilderNextGen/*.qtds.*
 
-*_qmlcache.qrc
+# ── Qt Design Studio generated files ──────────────────────────────────
+PluginBuilderNextGen/.qt/
+PluginBuilderNextGen/.rcc/
+PluginBuilderNextGen/CMakeFiles/
+PluginBuilderNextGen/meta_types/
+PluginBuilderNextGen/qmltypes/
+PluginBuilderNextGen/cmake_install.cmake
+PluginBuilderNextGen/qds.cmake
+PluginBuilderNextGen/PluginBuilderNextGen.qrc
+PluginBuilderNextGen/PluginBuilderNextGenplugin_*.cpp
+PluginBuilderNextGen/Generated/*
+!PluginBuilderNextGen/Generated/Generated.txt
 
-# Build outputs
-*.exe
-*-Debug/
-*-Release/
-build/
-
-P l u g i n B u i l d e r N e x t G e n A p p - D e b u g / 
- 
- 
+# ── Code model ────────────────────────────────────────────────────────
+compile_commands.json

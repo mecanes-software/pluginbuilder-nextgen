@@ -1,8 +1,0 @@
-<RCC>
-  <qresource prefix="/qt/qml/PluginBuilderNextGen/">
-    <file alias="Constants.qml">C:/Users/MEC/Project/Personnel/Qt/pluginBuilder-ng-source/PluginBuilderNextGen/PluginBuilderNextGen/Constants.qml</file>
-    <file alias="EventListModel.qml">C:/Users/MEC/Project/Personnel/Qt/pluginBuilder-ng-source/PluginBuilderNextGen/PluginBuilderNextGen/EventListModel.qml</file>
-    <file alias="EventListSimulator.qml">C:/Users/MEC/Project/Personnel/Qt/pluginBuilder-ng-source/PluginBuilderNextGen/PluginBuilderNextGen/EventListSimulator.qml</file>
-  </qresource>
-</RCC>
-
