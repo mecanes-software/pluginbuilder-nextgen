@@ -217,3 +217,14 @@ qt_generate_deploy_qml_app_script(
 )
 install(SCRIPT ${deploy_script})
 
+# EN: CTest integration: BUILD_TESTING is ON by default (CTest module) and adds
+# EN: the tests/ subdirectory that builds the pbng_tests executable and registers
+# EN: it as test "pbng_core" (run with ctest or Qt Creator's test runner).
+# FR: Intégration CTest : BUILD_TESTING est ON par défaut (module CTest) et ajoute
+# FR: le sous-dossier tests/ qui construit l'exécutable pbng_tests et l'enregistre
+# FR: comme test "pbng_core" (lancer avec ctest ou le runner de Qt Creator).
+include(CTest)
+if (BUILD_TESTING)
+    add_subdirectory(tests)
+endif()
+
