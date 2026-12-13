@@ -146,14 +146,43 @@ cmake --build build
 
 ---
 
+## Construire une release Windows portable
+
+Pour obtenir un dossier autonome qui fonctionne sans Qt installé :
+
+```powershell
+.\scripts\build-release.ps1
+```
+
+Le script configure un build Release avec MinGW, compile l'application, déploie
+le runtime Qt et les modules QML avec `windeployqt`, copie la licence et les
+README, vérifie que l'exécutable déployé démarre, puis produit :
+
+- `dist\bin\PluginBuilderNextGenApp.exe` avec ses DLL et modules QML ;
+- `release\PluginBuilderNextGen-<version>-win64.zip`.
+
+Surchargez les chemins du kit s'ils diffèrent :
+
+```powershell
+.\scripts\build-release.ps1 `
+  -QtDir C:\Qt\6.9.3\mingw_64 `
+  -MinGwDir C:\Qt\Tools\mingw1310_64
+```
+
+Le résultat est un dossier et un ZIP portables, pas un installateur signé. La
+procédure manuelle et les prérequis de déploiement sont documentés dans
+[docs/fr/build-and-test.md](docs/fr/build-and-test.md).
+
+---
+
 ## Lancer les tests
 
 ```bash
 ctest --test-dir build --output-on-failure
 ```
 
-Dix suites, environ 160 cas, à peu près deux secondes. Elles ne demandent ni
-réseau ni installation d'Unreal Engine : les tests de l'ordonnanceur pilotent
+Onze suites, 188 fonctions de test, environ quatre secondes. Elles ne demandent
+ni réseau ni installation d'Unreal Engine : les tests de l'ordonnanceur pilotent
 un runner factice qui se termine sur un timer au lieu de lancer UAT, ce qui est
 précisément ce qui rend le parallélisme et l'annulation vérifiables.
 
@@ -168,6 +197,7 @@ précisément ce qui rend le parallélisme et l'annulation vérifiables.
 | `tst_logmodel` | Contrat du modèle de journal, plafonnement et filtrage |
 | `tst_joblogwriter` | Journaux par job, plafonnement, sûreté des chemins |
 | `tst_diagnosticmodel` | Diagnostics compilateur, filtrage par job |
+| `tst_platformsupport` | Règles de plateforme hôte et rejet préalable |
 | `tst_updatechecker` | Ordre des versions |
 
 ---

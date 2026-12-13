@@ -146,6 +146,35 @@ cmake --build build
 
 ---
 
+## Building a portable Windows release
+
+For a self-contained folder that runs without Qt installed:
+
+```powershell
+.\scripts\build-release.ps1
+```
+
+The script configures a Release build with MinGW, compiles the application,
+deploys the Qt runtime and QML modules with `windeployqt`, copies the licence
+and README files, verifies that the deployed executable starts, and writes:
+
+- `dist\bin\PluginBuilderNextGenApp.exe` plus its DLLs and QML modules;
+- `release\PluginBuilderNextGen-<version>-win64.zip`.
+
+Override the kit paths when they differ:
+
+```powershell
+.\scripts\build-release.ps1 `
+  -QtDir C:\Qt\6.9.3\mingw_64 `
+  -MinGwDir C:\Qt\Tools\mingw1310_64
+```
+
+The result is a portable folder and ZIP, not a signed installer. The manual
+equivalent and the deployment prerequisites are documented in
+[docs/en/build-and-test.md](docs/en/build-and-test.md).
+
+---
+
 ## Running the tests
 
 ```bash

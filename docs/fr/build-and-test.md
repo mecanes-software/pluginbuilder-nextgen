@@ -141,19 +141,63 @@ ctest --test-dir .\PluginBuilderNextGenApp-Debug -R tst_taskscheduler --output-o
    chemins asynchrones.
 5. Couvrir les chemins d'échec et d'annulation, pas seulement le cas nominal.
 
-## 7. Installation et déploiement
+## 7. Installation, déploiement et paquet de release
+
+### 7.1 Release Windows portable (recommandé)
+
+Le dépôt fournit un script qui effectue tout le build de release :
 
 ```powershell
-cmake --install .\PluginBuilderNextGenApp-Debug --prefix .\dist
+.\scripts\build-release.ps1
 ```
 
-Cela installe l'exécutable. Les bibliothèques Qt, les plugins QML, les
-traductions et le runtime MinGW doivent encore être déployés autour, par exemple
-avec `windeployqt` :
+Il configure un build Release dans `build-release/`, compile
+`PluginBuilderNextGenApp`, l'installe dans `dist/`, déploie le runtime Qt et les
+modules QML avec `windeployqt`, copie la licence et les README, vérifie que
+l'exécutable déployé démarre, puis produit :
+
+```text
+dist\bin\PluginBuilderNextGenApp.exe   application portable et ses DLL
+release\PluginBuilderNextGen-<version>-win64.zip
+```
+
+Surcharger les chemins du kit s'ils diffèrent :
 
 ```powershell
-C:\Qt\6.11.1\mingw_64\bin\windeployqt.exe .\dist\bin\PluginBuilderNextGenApp.exe
+.\scripts\build-release.ps1 `
+  -QtDir C:\Qt\6.9.3\mingw_64 `
+  -MinGwDir C:\Qt\Tools\mingw1310_64
 ```
+
+Utiliser `-SkipZip` pour conserver le dossier déployé sans créer l'archive. Le
+résultat est un dossier et un ZIP portables, pas un installateur signé : la
+signature de code et la création d'un installateur ne font pas partie du script.
+
+### 7.2 Déploiement manuel
+
+Pour exécuter les étapes soi-même :
+
+```powershell
+cmake -S .\PluginBuilderNextGen -B .\build-release `
+      -G "MinGW Makefiles" `
+      -DCMAKE_BUILD_TYPE=Release `
+      -DCMAKE_PREFIX_PATH=C:/Qt/6.11.1/mingw_64 `
+      -DCMAKE_C_COMPILER=C:/Qt/Tools/mingw1310_64/bin/gcc.exe `
+      -DCMAKE_CXX_COMPILER=C:/Qt/Tools/mingw1310_64/bin/g++.exe `
+      -DBUILD_PB_TESTS=OFF
+
+cmake --build .\build-release --target PluginBuilderNextGenApp --parallel
+cmake --install .\build-release --prefix .\dist
+
+C:\Qt\6.11.1\mingw_64\bin\windeployqt.exe `
+  --release --compiler-runtime `
+  --qmldir .\PluginBuilderNextGen\PluginBuilderNextGenContent `
+  .\dist\bin\PluginBuilderNextGenApp.exe
+```
+
+`--qmldir` est indispensable : sans lui, `windeployqt` ne sait pas quels modules
+Qt Quick l'application importe et le build déployé échoue au démarrage.
+`--compiler-runtime` ajoute les DLL MinGW.
 
 Vérifier le résultat sans Qt dans `PATH` :
 
@@ -161,6 +205,9 @@ Vérifier le résultat sans Qt dans `PATH` :
 $env:PATH = "C:\Windows\System32;C:\Windows"
 .\dist\bin\PluginBuilderNextGenApp.exe
 ```
+
+Un paquet portable complet contient aussi `LICENSE`, `README.md` et
+`README_FR.md` ; le script de release les copie.
 
 ## 8. Dépannage
 

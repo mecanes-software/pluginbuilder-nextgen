@@ -5,6 +5,10 @@ build-*/
 *-Release/
 PluginBuilderNextGenApp-*/
 
+# Portable release output produced by scripts/build-release.ps1
+dist/
+release/
+
 # ─── CMake ─────────────────────────────────────────────────────────────────
 CMakeCache.txt
 CMakeFiles/
