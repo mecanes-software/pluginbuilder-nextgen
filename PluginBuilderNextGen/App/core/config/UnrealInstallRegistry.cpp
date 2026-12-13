@@ -13,6 +13,7 @@
 #include <QJsonObject>
 #include <QRegularExpression>
 #include <QSettings>
+#include <QStorageInfo>
 #include <algorithm>
 
 namespace pb {
@@ -448,6 +449,119 @@ QString UnrealDetector::defaultLauncherManifestPath()
 }
 
 /*!
+ * \brief EN: Scans one directory for Unreal Engine installations.
+ *        FR: Analyse un dossier pour y trouver des installations Unreal Engine.
+ *
+ * EN: Only the immediate subdirectories are considered. A folder is accepted
+ *     when its name carries an engine version and it contains a usable
+ *     RunUAT.bat; everything else is ignored silently. This is the fallback
+ *     for engines missing from Epic's registry or Launcher manifest.
+ * FR: Seuls les sous-dossiers immediats sont consideres. Un dossier est accepte
+ *     quand son nom porte une version d engine et qu il contient un RunUAT.bat
+ *     utilisable ; tout le reste est ignore silencieusement. C est le repli
+ *     pour les engines absents du registre Epic ou du manifeste du Launcher.
+ *
+ * \param root EN: Folder containing `UE_5.x` subdirectories.
+ *             FR: Dossier contenant les sous-dossiers `UE_5.x`.
+ * \return EN: Usable installations found directly under \a root.
+ *         FR: Installations utilisables trouvees directement sous \a root.
+ */
+QList<UnrealInstall> UnrealDetector::scanInstallRoot(const QString &root)
+{
+    QList<UnrealInstall> out;
+    if (root.isEmpty())
+        return out;
+
+    QDir dir(root);
+    if (!dir.exists())
+        return out;
+
+    const QStringList folders =
+        dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+    for (const QString &folder : folders) {
+        const QString version = versionFromPath(folder);
+        if (version.isEmpty())
+            continue;
+
+        UnrealInstall install;
+        install.version      = version;
+        install.displayName  = QStringLiteral("UE ") + version;
+        install.enginePath   = QDir::cleanPath(dir.absoluteFilePath(folder));
+        install.autoDetected = true;
+
+        // EN: A folder without RunUAT.bat is not an engine we can drive.
+        // FR: Un dossier sans RunUAT.bat n est pas un engine que nous pouvons piloter.
+        if (install.isUsable())
+            out.append(install);
+    }
+
+    return out;
+}
+
+/*!
+ * \brief EN: Conventional folders that may contain Engine installations.
+ *        FR: Dossiers conventionnels pouvant contenir des installations d Engine.
+ *
+ * EN: The Program Files locations cover standard Launcher installs. Every
+ *     ready, writable local volume is also probed at `<drive>/Epic Games` and
+ *     `<drive>/Program Files/Epic Games`, so an engine installed on D: or E:
+ *     is found without hard-coding drive letters. Network shares are skipped:
+ *     a disconnected mapping can block directory enumeration.
+ * FR: Les emplacements Program Files couvrent les installations Launcher
+ *     standard. Chaque volume local pret et inscriptible est aussi sonde a
+ *     `<lecteur>/Epic Games` et `<lecteur>/Program Files/Epic Games`, afin
+ *     qu un engine installe sur D: ou E: soit trouve sans coder les lettres de
+ *     lecteur en dur. Les partages reseau sont ignores : une connexion coupee
+ *     peut bloquer l enumeration des dossiers.
+ *
+ * \return EN: Normalised, de-duplicated candidate roots.
+ *         FR: Racines candidates normalisees et dedoublonnees.
+ */
+QStringList UnrealDetector::commonInstallRoots()
+{
+    QStringList roots;
+
+    auto add = [&roots](const QString &path) {
+        if (path.isEmpty())
+            return;
+        const QString clean = QDir::cleanPath(QDir::fromNativeSeparators(path));
+        if (clean.isEmpty() || clean == QLatin1String("."))
+            return;
+        if (!roots.contains(clean, Qt::CaseInsensitive))
+            roots << clean;
+    };
+
+#ifdef Q_OS_WIN
+    // EN: ProgramFiles, ProgramFiles(x86) and ProgramW6432 cover 64-bit and
+    //     32-bit Launcher installations.
+    // FR: ProgramFiles, ProgramFiles(x86) et ProgramW6432 couvrent les
+    //     installations Launcher 64 bits et 32 bits.
+    for (const char *variable : { "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432" }) {
+        const QString base = qEnvironmentVariable(variable);
+        if (!base.isEmpty())
+            add(base + QStringLiteral("/Epic Games"));
+    }
+#endif
+
+    for (const QStorageInfo &storage : QStorageInfo::mountedVolumes()) {
+        if (!storage.isValid() || !storage.isReady() || storage.isReadOnly())
+            continue;
+        const QString fsType = QString::fromUtf8(storage.fileSystemType());
+        if (fsType.compare(QStringLiteral("Network"), Qt::CaseInsensitive) == 0)
+            continue;
+
+        const QString root = storage.rootPath();
+        if (root.isEmpty())
+            continue;
+
+        add(root + QStringLiteral("/Epic Games"));
+        add(root + QStringLiteral("/Program Files/Epic Games"));
+    }
+
+    return roots;
+}
+
+/*!
  * \brief EN: Reads the Launcher manifest and keeps its engine entries.
  *        FR: Lit le manifeste du Launcher et en retient les entrees d engine.
  *
@@ -514,14 +628,21 @@ QList<UnrealInstall> UnrealDetector::parseLauncherManifest(const QString &datPat
  *
  * EN: The Launcher manifest is consulted first, then (on Windows) the Epic
  *     registry keys, which is where source builds and non-Launcher installs
- *     register themselves. The first source to report a version wins, so a
- *     Launcher path is preferred over a registry duplicate. Entries are only
- *     kept when RunUAT.bat actually exists.
+ *     register themselves. Finally the conventional install folders are
+ *     scanned, which is the fallback that finds an engine Epic's metadata no
+ *     longer lists -- UE 5.8 on a machine whose registry stops at 5.7, for
+ *     example. The first source to report a version wins, so a Launcher path is
+ *     preferred over a registry or folder duplicate. Entries are only kept when
+ *     RunUAT.bat actually exists.
  * FR: Le manifeste du Launcher est consulte d abord, puis (sous Windows) les
  *     cles de registre Epic, ou les builds depuis les sources et les
- *     installations hors Launcher s enregistrent. La premiere source a signaler
- *     une version l emporte, donc un chemin Launcher est prefere a un doublon du
- *     registre. Les entrees ne sont retenues que si RunUAT.bat existe vraiment.
+ *     installations hors Launcher s enregistrent. Enfin, les dossiers
+ *     d installation conventionnels sont balayes : c est le repli qui trouve un
+ *     engine que les metadonnees d Epic ne listent plus -- UE 5.8 sur une
+ *     machine dont le registre s arrete a 5.7, par exemple. La premiere source
+ *     a signaler une version l emporte, donc un chemin Launcher est prefere a un
+ *     doublon du registre ou d un dossier. Les entrees ne sont retenues que si
+ *     RunUAT.bat existe vraiment.
  *
  * \return EN: Every usable installation found, de-duplicated by version.
  *         FR: Toutes les installations utilisables trouvees, dedoublonnees par version.
@@ -567,6 +688,16 @@ QList<UnrealInstall> UnrealDetector::detectAll()
         append(install);
     }
 #endif
+
+    // EN: Last resort: scan the conventional folders. This is what finds an
+    //     engine the registry and the Launcher manifest no longer mention.
+    // FR: Dernier recours : balayer les dossiers conventionnels. C est ce qui
+    //     trouve un engine que le registre et le manifeste du Launcher ne
+    //     mentionnent plus.
+    for (const QString &root : commonInstallRoots()) {
+        for (const UnrealInstall &install : scanInstallRoot(root))
+            append(install);
+    }
 
     return out;
 }

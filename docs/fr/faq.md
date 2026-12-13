@@ -24,10 +24,14 @@ Vérifier que :
    `%ProgramData%\Epic\UnrealEngineLauncher\LauncherInstalled.dat`, ou
    l'installation s'est enregistrée sous
    `HKLM\SOFTWARE\EpicGames\Unreal Engine` ;
-3. le chemin de l'engine est lisible.
+3. l'engine se trouve sous un dossier conventionnel : `%ProgramFiles%\Epic Games`,
+   `%ProgramFiles(x86)%\Epic Games`, ou `<lecteur>/Epic Games` /
+   `<lecteur>/Program Files/Epic Games` sur un disque local.
 
-Une installation personnalisée hors de ces sources doit être ajoutée à la main
-avec **Browse** dans Settings → Unreal Engine.
+La détection balaie désormais ces dossiers en repli, ce qui trouve UE 5.8 quand
+le registre Epic s'arrête à 5.7 et que le manifeste du Launcher est absent. Une
+installation personnalisée hors de ces sources doit être ajoutée à la main avec
+**Browse** dans Settings → Unreal Engine.
 
 ## `No engine configured for UE x.y`
 

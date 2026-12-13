@@ -43,7 +43,7 @@ Qt Quick or QML.
 | `JobExecution` | core | Aggregates task statuses and progress into a job status | `core/model/JobExecution.*` |
 | `BuildTypes` | core | Enums and value types; stable string keys for JSON | `core/model/BuildTypes.*` |
 | `UnrealInstallRegistry` | core | Runtime list of Engine installations, JSON persistence | `core/config/UnrealInstallRegistry.*` |
-| `UnrealDetector` | core | Discovery from Epic Launcher manifest and registry | `core/config/UnrealInstallRegistry.*` |
+| `UnrealDetector` | core | Discovery from Launcher manifest, registry and common install folders | `core/config/UnrealInstallRegistry.*` |
 | `PlatformSupport` | core | Pre-flight check for obviously unavailable target platforms | `core/config/PlatformSupport.*` |
 | `JobLogWriter` | core | Full per-job log file, independent of the capped in-memory model | `core/io/JobLogWriter.*` |
 | `PostBuildPipeline` | core | Validate, clean, archive and deliver a UAT package | `core/post/PostBuildPipeline.*` |

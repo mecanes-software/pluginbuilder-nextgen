@@ -81,7 +81,7 @@ is respected.
 
 ## 3. Engine detection
 
-`UnrealDetector::detectAll()` consults two sources on Windows:
+`UnrealDetector::detectAll()` consults three sources on Windows:
 
 1. **Epic Launcher manifest**
    `%ProgramData%/Epic/UnrealEngineLauncher/LauncherInstalled.dat` — entries of
@@ -89,6 +89,12 @@ is respected.
 2. **Epic registry**
    `HKLM\SOFTWARE\EpicGames\Unreal Engine\<version>\InstalledDirectory` — where
    source builds and non-Launcher installs register themselves.
+3. **Conventional install folders**
+   `%ProgramFiles%/Epic Games`, `%ProgramFiles(x86)%/Epic Games`, and
+   `<drive>/Epic Games` / `<drive>/Program Files/Epic Games` on every ready,
+   writable local volume. This is the fallback that finds an engine Epic's
+   metadata no longer lists — for example UE 5.8 when the registry stops at 5.7
+   and `LauncherInstalled.dat` is absent.
 
 A candidate is accepted only when `RunUAT.bat` actually exists under its
 `enginePath`. Duplicate versions keep the first valid candidate.

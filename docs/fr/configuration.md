@@ -82,7 +82,7 @@ nouvelle version. L'augmenter ensuite est respecté.
 
 ## 3. Détection des engines
 
-`UnrealDetector::detectAll()` consulte deux sources sous Windows :
+`UnrealDetector::detectAll()` consulte trois sources sous Windows :
 
 1. **Manifeste Epic Launcher**
    `%ProgramData%/Epic/UnrealEngineLauncher/LauncherInstalled.dat` — entrées de
@@ -90,6 +90,12 @@ nouvelle version. L'augmenter ensuite est respecté.
 2. **Registre Epic**
    `HKLM\SOFTWARE\EpicGames\Unreal Engine\<version>\InstalledDirectory` — où les
    builds source et les installations hors Launcher s'enregistrent.
+3. **Dossiers d'installation conventionnels**
+   `%ProgramFiles%/Epic Games`, `%ProgramFiles(x86)%/Epic Games`, et
+   `<lecteur>/Epic Games` / `<lecteur>/Program Files/Epic Games` sur chaque
+   volume local prêt et inscriptible. C'est le repli qui trouve un engine que
+   les métadonnées d'Epic ne listent plus — par exemple UE 5.8 quand le registre
+   s'arrête à 5.7 et que `LauncherInstalled.dat` est absent.
 
 Un candidat n'est accepté que si `RunUAT.bat` existe réellement sous son
 `enginePath`. Les versions en double gardent le premier candidat valide.
