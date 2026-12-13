@@ -212,8 +212,9 @@ The registry:
   registry rather than a crash;
 - `sortInstalls()` orders versions naturally, newest last.
 
-`UnrealDetector` reads Epic's `LauncherInstalled.dat` and the per-version
-registry keys. `versionFromPath()` derives `5.4` from `.../UE_5.4`.
+`UnrealDetector` reads Epic's `LauncherInstalled.dat`, the per-version registry
+keys, and scans the conventional install folders. `versionFromPath()` derives
+`5.4` from `.../UE_5.4`.
 
 ### `PlatformSupport`
 

@@ -222,8 +222,9 @@ Le registre :
 - `sortInstalls()` ordonne naturellement les versions, la plus récente en
   dernier.
 
-`UnrealDetector` lit `LauncherInstalled.dat` d'Epic et les clés de registre par
-version. `versionFromPath()` dérive `5.4` de `.../UE_5.4`.
+`UnrealDetector` lit `LauncherInstalled.dat` d'Epic, les clés de registre par
+version, et balaie les dossiers d'installation conventionnels.
+`versionFromPath()` dérive `5.4` de `.../UE_5.4`.
 
 ### `PlatformSupport`
 

@@ -23,10 +23,14 @@ Check that:
    `%ProgramData%\Epic\UnrealEngineLauncher\LauncherInstalled.dat`, or the
    installation registered itself under
    `HKLM\SOFTWARE\EpicGames\Unreal Engine`;
-3. the engine path is readable.
+3. the engine sits under a conventional folder: `%ProgramFiles%\Epic Games`,
+   `%ProgramFiles(x86)%\Epic Games`, or `<drive>/Epic Games` /
+   `<drive>/Program Files/Epic Games` on a local drive.
 
-A custom installation outside these sources must be added manually with
-**Browse** on Settings → Unreal Engine.
+Detection now scans those folders as a fallback, which is what finds UE 5.8
+when Epic's registry stops at 5.7 and the Launcher manifest is absent. A custom
+installation outside these sources must be added manually with **Browse** on
+Settings → Unreal Engine.
 
 ## `No engine configured for UE x.y`
 

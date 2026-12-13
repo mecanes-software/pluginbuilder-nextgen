@@ -47,7 +47,7 @@ Rien dans `PbCore` n'inclut Qt Quick ou QML.
 | `JobExecution` | core | Agrège les statuts et la progression des tâches en statut de job | `core/model/JobExecution.*` |
 | `BuildTypes` | core | Enums et types valeur ; clés stables pour le JSON | `core/model/BuildTypes.*` |
 | `UnrealInstallRegistry` | core | Liste d'installations Engine à l'exécution, persistance JSON | `core/config/UnrealInstallRegistry.*` |
-| `UnrealDetector` | core | Découverte via manifeste Epic Launcher et registre | `core/config/UnrealInstallRegistry.*` |
+| `UnrealDetector` | core | Découverte via manifeste Launcher, registre et dossiers conventionnels | `core/config/UnrealInstallRegistry.*` |
 | `PlatformSupport` | core | Vérification préalable des plateformes manifestement indisponibles | `core/config/PlatformSupport.*` |
 | `JobLogWriter` | core | Fichier journal complet par job, indépendant du modèle mémoire plafonné | `core/io/JobLogWriter.*` |
 | `PostBuildPipeline` | core | Valider, nettoyer, archiver et livrer un package UAT | `core/post/PostBuildPipeline.*` |

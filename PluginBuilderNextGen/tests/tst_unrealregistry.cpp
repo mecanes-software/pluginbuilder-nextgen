@@ -313,6 +313,38 @@ private slots:
         QCOMPARE(spy.count(), 0);
     }
 
+    // EN: A conventional install folder yields every usable engine it contains.
+    // FR: Un dossier d installation conventionnel donne chaque engine utilisable qu il contient.
+    void scansACommonInstallRoot()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+
+        makeEngineTree(tmp.path(), QStringLiteral("UE_5.4"));
+        makeEngineTree(tmp.path(), QStringLiteral("UE_5.8"));
+        QVERIFY(QDir(tmp.path()).mkdir(QStringLiteral("NotAnEngine")));
+
+        const QList<UnrealInstall> found = UnrealDetector::scanInstallRoot(tmp.path());
+        QCOMPARE(found.size(), 2);
+
+        QStringList versions;
+        for (const UnrealInstall &install : found) {
+            versions << install.version;
+            QVERIFY(install.autoDetected);
+            QVERIFY(install.isUsable());
+        }
+        QVERIFY(versions.contains(QStringLiteral("5.4")));
+        QVERIFY(versions.contains(QStringLiteral("5.8")));
+    }
+
+    // EN: A missing root is not an error; it simply yields nothing.
+    // FR: Une racine absente n est pas une erreur ; elle ne donne simplement rien.
+    void scanningAMissingRootIsHarmless()
+    {
+        QVERIFY(UnrealDetector::scanInstallRoot(
+            QStringLiteral("C:/nope/Epic Games")).isEmpty());
+    }
+
     // EN: The Epic launcher manifest yields the two engine entries and skips Fortnite.
     // FR: Le manifeste du launcher Epic donne les deux engines et ignore Fortnite.
     void parsesAnEpicLauncherManifest()

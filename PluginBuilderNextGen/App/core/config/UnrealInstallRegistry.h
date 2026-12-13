@@ -221,18 +221,24 @@ private:
  *        FR: Trouve les installations d Unreal Engine deja presentes sur la machine.
  *
  * EN: Pure discovery, kept separate from the registry so it can be tested by
- *     pointing it at fixture data instead of the real system. Two sources are
- *     consulted on Windows: the Epic Launcher's LauncherInstalled.dat, and
- *     the per-version registry keys Epic writes for engine associations.
+ *     pointing it at fixture data instead of the real system. Three sources are
+ *     consulted on Windows: the Epic Launcher's LauncherInstalled.dat, the
+ *     per-version registry keys Epic writes for engine associations, and the
+ *     conventional install folders (`Program Files/Epic Games`, `<drive>/Epic
+ *     Games`). The folder scan is the fallback that finds an engine Epic's
+ *     metadata no longer lists.
  *
  *     This is a convenience the legacy application never had -- there, every
  *     path was typed by hand.
  *
  * FR: Pure decouverte, separee du registre pour pouvoir etre testee en la
  *     pointant vers des donnees de fixture plutot que vers le systeme reel.
- *     Deux sources sont consultees sous Windows : le LauncherInstalled.dat de
- *     l Epic Launcher, et les cles de registre par version qu Epic ecrit pour
- *     les associations d engine.
+ *     Trois sources sont consultees sous Windows : le LauncherInstalled.dat de
+ *     l Epic Launcher, les cles de registre par version qu Epic ecrit pour les
+ *     associations d engine, et les dossiers d installation conventionnels
+ *     (`Program Files/Epic Games`, `<lecteur>/Epic Games`). Le balayage des
+ *     dossiers est le repli qui trouve un engine que les metadonnees d Epic ne
+ *     listent plus.
  *
  *     C est un confort que le logiciel legacy n avait pas : chaque chemin y
  *     etait saisi a la main.
@@ -244,12 +250,13 @@ public:
      * \brief EN: Everything findable on this machine, de-duplicated by version.
      *        FR: Tout ce qui est trouvable sur cette machine, dedoublonne par version.
      *
-     * EN: Consults the Launcher manifest and, on Windows, the Epic registry
-     *     keys. Only entries with a usable RunUAT.bat survive; the first source
-     *     to report a version wins.
-     * FR: Consulte le manifeste du Launcher et, sous Windows, les cles de
-     *     registre Epic. Seules les entrees avec un RunUAT.bat utilisable sont
-     *     retenues ; la premiere source a signaler une version l emporte.
+     * EN: Consults the Launcher manifest, the Epic registry keys (on Windows)
+     *     and the conventional install folders. Only entries with a usable
+     *     RunUAT.bat survive; the first source to report a version wins.
+     * FR: Consulte le manifeste du Launcher, les cles de registre Epic (sous
+     *     Windows) et les dossiers d installation conventionnels. Seules les
+     *     entrees avec un RunUAT.bat utilisable sont retenues ; la premiere
+     *     source a signaler une version l emporte.
      *
      * \return EN: Detected installations, empty when nothing usable was found.
      *         FR: Installations detectees, vide quand rien d utilisable n a ete trouve.
@@ -286,6 +293,46 @@ public:
      *         FR: Le chemin du manifeste sous Windows, une chaine vide ailleurs.
      */
     static QString defaultLauncherManifestPath();
+
+    /*!
+     * \brief EN: Scans one directory for Unreal Engine installations.
+     *        FR: Analyse un dossier pour y trouver des installations Unreal Engine.
+     *
+     * EN: Looks at the immediate subdirectories, keeps those whose name carries
+     *     an engine version (`UE_5.8`, `5.8`, ...), and accepts them only when
+     *     RunUAT.bat exists. This is what finds an engine that Epic's registry
+     *     and Launcher manifest no longer mention -- for example UE 5.8 when the
+     *     registry stops at 5.7 and LauncherInstalled.dat is absent.
+     * FR: Examine les sous-dossiers immediats, retient ceux dont le nom porte
+     *     une version d engine (`UE_5.8`, `5.8`, ...) et ne les accepte que si
+     *     RunUAT.bat existe. C est ce qui trouve un engine que le registre Epic
+     *     et le manifeste du Launcher ne mentionnent plus -- par exemple UE 5.8
+     *     quand le registre s arrete a 5.7 et que LauncherInstalled.dat est absent.
+     *
+     * \param root EN: Folder containing `UE_5.x` subdirectories.
+     *             FR: Dossier contenant les sous-dossiers `UE_5.x`.
+     * \return EN: Usable installations found directly under \a root.
+     *         FR: Installations utilisables trouvees directement sous \a root.
+     */
+    static QList<UnrealInstall> scanInstallRoot(const QString &root);
+
+    /*!
+     * \brief EN: Conventional folders that may contain Engine installations.
+     *        FR: Dossiers conventionnels pouvant contenir des installations d Engine.
+     *
+     * EN: Covers the Program Files locations and every ready, writable local
+     *     volume (`<drive>/Epic Games`, `<drive>/Program Files/Epic Games`).
+     *     Network shares are skipped because a disconnected mapping can block
+     *     directory enumeration.
+     * FR: Couvre les emplacements Program Files et chaque volume local pret et
+     *     inscriptible (`<lecteur>/Epic Games`, `<lecteur>/Program Files/Epic Games`).
+     *     Les partages reseau sont ignores car une connexion coupee peut bloquer
+     *     l enumeration des dossiers.
+     *
+     * \return EN: Normalised, de-duplicated candidate roots.
+     *         FR: Racines candidates normalisees et dedoublonnees.
+     */
+    static QStringList commonInstallRoots();
 
     /*!
      * \brief EN: Derive a version label from an install path.
