@@ -4,7 +4,20 @@
 add_subdirectory(PluginBuilderNextGen)
 add_subdirectory(PluginBuilderNextGenContent)
 add_subdirectory(App)
-add_subdirectory(Dependencies)
+
+# EN: Dependencies/ defines QtQuickDesignerComponents, the same target the root
+# EN: CMakeLists creates as an empty interface when the QDS components are
+# EN: disabled. Adding it unconditionally made a default (OFF) configure fail
+# EN: with "target QtQuickDesignerComponents already exists". Keep the two
+# EN: branches mutually exclusive.
+# FR: Dependencies/ definit QtQuickDesignerComponents, la meme cible que le
+# FR: CMakeLists racine cree comme interface vide quand les composants QDS sont
+# FR: desactives. L ajouter sans condition faisait echouer une configuration par
+# FR: defaut (OFF) sur "target QtQuickDesignerComponents already exists". Les
+# FR: deux branches doivent rester mutuellement exclusives.
+if (BUILD_QDS_COMPONENTS)
+    add_subdirectory(Dependencies)
+endif()
 
 # NOTE (Mecanes): Qt Design Studio generated a qt6_add_resources(MainResource)
 # block here listing five build artifacts -- CMake AUTOMOC bookkeeping
