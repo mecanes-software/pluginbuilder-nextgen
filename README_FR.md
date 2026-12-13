@@ -138,7 +138,7 @@ cmake -S PluginBuilderNextGen -B build -G Ninja -DCMAKE_PREFIX_PATH=/chemin/vers
 cmake --build build
 ```
 
-> **Note Windows.** Compilez dans un chemin court, du type `C:\pbng-build`. Un
+> **Note Windows.** Compilez dans un chemin court, du type `<short-build-path>`. Un
 > répertoire de build profond pousse les chemins des fichiers générés au-delà
 > de la limite de 260 caractères, et MSVC échoue avec
 > `C1041: cannot open program database` — une erreur qui ressemble à un
