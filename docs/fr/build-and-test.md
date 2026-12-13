@@ -146,40 +146,47 @@ ctest --test-dir .\PluginBuilderNextGenApp-Debug -R tst_taskscheduler --output-o
 Une release Windows portable est un build Release accompagné du runtime Qt, des
 modules QML et des DLL MinGW déployés à côté de l'exécutable.
 
-### 7.1 Compiler et déployer
+### 7.1 Depuis Qt Creator (recommandé)
 
-```powershell
-$env:PATH = "C:\Qt\Tools\mingw1310_64\bin;$env:PATH"
+Qt Creator configure et compile déjà le projet : il ne reste que le déploiement.
 
-cmake -S .\PluginBuilderNextGen -B .\build-release `
-      -G "MinGW Makefiles" `
-      -DCMAKE_BUILD_TYPE=Release `
-      -DCMAKE_PREFIX_PATH=C:/Qt/6.11.1/mingw_64 `
-      -DCMAKE_C_COMPILER=C:/Qt/Tools/mingw1310_64/bin/gcc.exe `
-      -DCMAKE_CXX_COMPILER=C:/Qt/Tools/mingw1310_64/bin/g++.exe `
-      -DBUILD_PB_TESTS=OFF
+1. Ouvrir `PluginBuilderNextGen/CMakeLists.txt` dans Qt Creator.
+2. Sélectionner un kit **Release** (référence : Qt 6.11.1 MinGW 64-bit).
+3. Compiler le projet.
+4. Copier l'exécutable produit dans un dossier vide :
 
-cmake --build .\build-release --target PluginBuilderNextGenApp --parallel
-cmake --install .\build-release --prefix .\dist
+   ```powershell
+   New-Item -ItemType Directory -Force .\dist | Out-Null
+   Copy-Item "<Qt-Creator-build-dir>\PluginBuilderNextGenApp.exe" .\dist
+   ```
 
-C:\Qt\6.11.1\mingw_64\bin\windeployqt.exe `
-  --release --compiler-runtime `
-  --qmldir .\PluginBuilderNextGen\PluginBuilderNextGenContent `
-  .\dist\bin\PluginBuilderNextGenApp.exe
-```
+5. Déployer Qt à côté :
+
+   ```powershell
+   $QtDir = "<Qt-kit-dir>"   # ex. C:\Qt\6.11.1\mingw_64
+   & "$QtDir\bin\windeployqt.exe" `
+     --release --compiler-runtime `
+     --qmldir .\PluginBuilderNextGen\PluginBuilderNextGenContent `
+     .\dist\PluginBuilderNextGenApp.exe
+   ```
+
+6. Copier la licence et les README :
+
+   ```powershell
+   Copy-Item LICENSE, README.md, README_FR.md .\dist
+   ```
 
 `--qmldir` est indispensable : sans lui, `windeployqt` ne sait pas quels modules
 Qt Quick l'application importe et le build déployé échoue au démarrage.
-`--compiler-runtime` ajoute les DLL MinGW.
-
-L'exécutable est `dist\bin\PluginBuilderNextGenApp.exe`. Copier `LICENSE`,
-`README.md` et `README_FR.md` dans `dist\` si le dossier est distribué.
+`--compiler-runtime` ajoute les DLL MinGW. Le dossier de build de Qt Creator est
+indiqué dans le panneau **Compile Output** ; l'exécutable se trouve normalement
+à sa racine.
 
 ### 7.2 Vérifier
 
 ```powershell
 $env:PATH = "C:\Windows\System32;C:\Windows"
-.\dist\bin\PluginBuilderNextGenApp.exe
+.\dist\PluginBuilderNextGenApp.exe
 ```
 
 S'il démarre sans installation Qt dans le `PATH`, le paquet est autonome.
@@ -193,6 +200,35 @@ Compress-Archive -Path .\dist\* `
 
 Le résultat est un dossier et un ZIP portables, pas un installateur signé. La
 signature de code et la création d'un installateur sont des étapes séparées.
+
+### 7.4 Équivalent en ligne de commande (CI)
+
+Pour un build reproductible sans Qt Creator :
+
+```powershell
+$QtDir    = "<Qt-kit-dir>"        # ex. C:\Qt\6.11.1\mingw_64
+$MinGwDir = "<MinGW-toolchain>"   # ex. C:\Qt\Tools\mingw1310_64
+$env:PATH = "$MinGwDir\bin;$env:PATH"
+
+cmake -S .\PluginBuilderNextGen -B .\build-release `
+      -G "MinGW Makefiles" `
+      -DCMAKE_BUILD_TYPE=Release `
+      -DCMAKE_PREFIX_PATH="$QtDir" `
+      -DCMAKE_C_COMPILER="$MinGwDir/bin/gcc.exe" `
+      -DCMAKE_CXX_COMPILER="$MinGwDir/bin/g++.exe" `
+      -DBUILD_PB_TESTS=OFF
+
+cmake --build .\build-release --target PluginBuilderNextGenApp --parallel
+cmake --install .\build-release --prefix .\dist
+
+& "$QtDir\bin\windeployqt.exe" `
+  --release --compiler-runtime `
+  --qmldir .\PluginBuilderNextGen\PluginBuilderNextGenContent `
+  .\dist\bin\PluginBuilderNextGenApp.exe
+```
+
+Ce flux installe l'exécutable sous `dist\bin` ; le flux Qt Creator ci-dessus le
+laisse à la racine de `dist`.
 
 ## 8. Dépannage
 

@@ -148,51 +148,56 @@ cmake --build build
 
 ## Construire une release Windows portable
 
-Pour obtenir un dossier autonome qui fonctionne sans Qt installé, configurez un
-build Release, déployez le runtime Qt et les modules QML, puis copiez la licence :
+### Depuis Qt Creator (recommandé)
 
-```powershell
-$env:PATH = "C:\Qt\Tools\mingw1310_64\bin;$env:PATH"
+Qt Creator configure et compile déjà le projet : il ne reste que le déploiement.
 
-cmake -S .\PluginBuilderNextGen -B .\build-release `
-      -G "MinGW Makefiles" `
-      -DCMAKE_BUILD_TYPE=Release `
-      -DCMAKE_PREFIX_PATH=C:/Qt/6.11.1/mingw_64 `
-      -DCMAKE_C_COMPILER=C:/Qt/Tools/mingw1310_64/bin/gcc.exe `
-      -DCMAKE_CXX_COMPILER=C:/Qt/Tools/mingw1310_64/bin/g++.exe `
-      -DBUILD_PB_TESTS=OFF
+1. Ouvrir `PluginBuilderNextGen/CMakeLists.txt` dans Qt Creator.
+2. Sélectionner un kit **Release** (référence : Qt 6.11.1 MinGW 64-bit).
+3. Compiler le projet.
+4. Copier l'exécutable produit dans un dossier vide, par exemple `.\dist` :
 
-cmake --build .\build-release --target PluginBuilderNextGenApp --parallel
-cmake --install .\build-release --prefix .\dist
+   ```powershell
+   New-Item -ItemType Directory -Force .\dist | Out-Null
+   Copy-Item "<Qt-Creator-build-dir>\PluginBuilderNextGenApp.exe" .\dist
+   ```
 
-C:\Qt\6.11.1\mingw_64\bin\windeployqt.exe `
-  --release --compiler-runtime `
-  --qmldir .\PluginBuilderNextGen\PluginBuilderNextGenContent `
-  .\dist\bin\PluginBuilderNextGenApp.exe
+5. Déployer Qt à côté :
 
-Copy-Item LICENSE, README.md, README_FR.md .\dist
-```
+   ```powershell
+   $QtDir = "<Qt-kit-dir>"   # ex. C:\Qt\6.11.1\mingw_64
+   & "$QtDir\bin\windeployqt.exe" `
+     --release --compiler-runtime `
+     --qmldir .\PluginBuilderNextGen\PluginBuilderNextGenContent `
+     .\dist\PluginBuilderNextGenApp.exe
+   ```
 
-Le résultat est `dist\bin\PluginBuilderNextGenApp.exe` avec ses DLL et modules
-QML. Vérifiez-le sans Qt dans le `PATH` :
+6. Copier la licence et les README :
 
-```powershell
-$env:PATH = "C:\Windows\System32;C:\Windows"
-.\dist\bin\PluginBuilderNextGenApp.exe
-```
+   ```powershell
+   Copy-Item LICENSE, README.md, README_FR.md .\dist
+   ```
 
-Pour créer une archive distribuable :
+7. Vérifier le paquet sans Qt dans le `PATH` :
 
-```powershell
-Compress-Archive -Path .\dist\* `
-  -DestinationPath .\PluginBuilderNextGen-0.3.0-win64.zip
-```
+   ```powershell
+   $env:PATH = "C:\Windows\System32;C:\Windows"
+   .\dist\PluginBuilderNextGenApp.exe
+   ```
+
+8. Créer l'archive distribuable :
+
+   ```powershell
+   Compress-Archive -Path .\dist\* `
+     -DestinationPath .\PluginBuilderNextGen-0.3.0-win64.zip
+   ```
 
 `--qmldir` et `--compiler-runtime` sont indispensables : sans eux, le build
 déployé manque de modules QML ou du runtime MinGW. Le résultat est un dossier et
-un ZIP portables, pas un installateur signé. Les mêmes commandes, avec toutes
-les explications, sont dans
-[docs/fr/build-and-test.md](docs/fr/build-and-test.md).
+un ZIP portables, pas un installateur signé.
+
+Pour un build en ligne de commande reproductible (CI ou automatisation de
+release), voir [docs/fr/build-and-test.md](docs/fr/build-and-test.md).
 
 ---
 
