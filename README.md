@@ -150,56 +150,116 @@ cmake --build build
 
 ### From Qt Creator (recommended)
 
-Qt Creator already configures and builds the project, so only the deployment
-step remains:
+This assumes Qt Creator already configures and builds the project.
+
+#### 1. Build in Release
 
 1. Open `PluginBuilderNextGen/CMakeLists.txt` in Qt Creator.
-2. Select a **Release** kit (reference: Qt 6.11.1 MinGW 64-bit).
-3. Build the project.
-4. Copy the produced `PluginBuilderNextGenApp.exe` into an empty folder, for
-   example `.\dist`:
+2. At the bottom left, click the selected kit and choose a **Release** kit
+   (for example `Desktop Qt 6.11.1 MinGW 64-bit`). Do not stay in Debug.
+3. Click the **Build** hammer and wait for compilation to finish.
+
+#### 2. Find the executable
+
+1. Open the **Compile Output** pane in Qt Creator.
+2. Note the build directory printed at the start of the build. It looks like
+   `build-PluginBuilderNextGenApp-Desktop_Qt_6_11_1_MinGW_64_bit-Release`.
+3. Open that directory in Windows Explorer.
+4. Find `PluginBuilderNextGenApp.exe`:
+   - with MinGW or Ninja it is usually at the root of the build directory;
+   - with MSVC it may be in a `Release\` subdirectory.
+5. Copy **only the executable**, not the whole build directory.
+
+#### 3. Create `dist` and copy the executable
+
+1. At the repository root (the folder containing `README.md`), create an empty
+   folder named `dist`.
+2. Copy `PluginBuilderNextGenApp.exe` into `dist`.
+3. Check that the path is `dist\PluginBuilderNextGenApp.exe`.
+
+#### 4. Open PowerShell inside `dist`
+
+1. Open the `dist` folder in Windows Explorer.
+2. Click the **address bar** (the one showing the path, not the search box).
+3. Clear the path, type `powershell`, and press **Enter**.
+4. A PowerShell window opens, already positioned in `dist`.
+5. Check:
 
    ```powershell
-   New-Item -ItemType Directory -Force .\dist | Out-Null
-   Copy-Item "<Qt-Creator-build-dir>\PluginBuilderNextGenApp.exe" .\dist
+   Get-Location
+   Get-ChildItem
    ```
 
-5. Deploy Qt next to it:
+   `Get-Location` must show the `dist` folder, and `Get-ChildItem` must list
+   `PluginBuilderNextGenApp.exe`.
+
+#### 5. Deploy Qt
+
+1. Set the Qt kit directory used for the build:
 
    ```powershell
-   $QtDir = "<Qt-kit-dir>"   # e.g. C:\Qt\6.11.1\mingw_64
+   $QtDir = "C:\Qt\6.11.1\mingw_64"
+   ```
+
+   Replace this value with the path to **your** Qt kit. The folder must contain
+   `bin\windeployqt.exe`.
+
+2. Check that the tool exists:
+
+   ```powershell
+   Test-Path "$QtDir\bin\windeployqt.exe"
+   ```
+
+   The result must be `True`. If it is `False`, fix `$QtDir`.
+
+3. Run the deployment:
+
+   ```powershell
    & "$QtDir\bin\windeployqt.exe" `
      --release --compiler-runtime `
-     --qmldir .\PluginBuilderNextGen\PluginBuilderNextGenContent `
-     .\dist\PluginBuilderNextGenApp.exe
+     --qmldir "..\PluginBuilderNextGen\PluginBuilderNextGenContent" `
+     ".\PluginBuilderNextGenApp.exe"
    ```
 
-6. Copy the licence and README files:
+   `--qmldir` points at the source QML folder; this assumes `dist` is at the
+   repository root. `--compiler-runtime` adds the MinGW DLLs.
 
-   ```powershell
-   Copy-Item LICENSE, README.md, README_FR.md .\dist
-   ```
+4. Wait for completion. `dist` must now contain `Qt6Core.dll`, `Qt6Gui.dll`,
+   `Qt6Qml.dll`, a `platforms` folder, a `qml` folder, and so on.
 
-7. Verify the package without Qt in `PATH`:
+#### 6. Copy the licence and README files
 
-   ```powershell
-   $env:PATH = "C:\Windows\System32;C:\Windows"
-   .\dist\PluginBuilderNextGenApp.exe
-   ```
+Still in PowerShell, from `dist`:
 
-8. Create the distributable archive:
+```powershell
+Copy-Item ..\LICENSE, ..\README.md, ..\README_FR.md .
+```
 
-   ```powershell
-   Compress-Archive -Path .\dist\* `
-     -DestinationPath .\PluginBuilderNextGen-0.3.0-win64.zip
-   ```
+#### 7. Test the package
 
-`--qmldir` and `--compiler-runtime` are required: without them, the deployed
-build is missing QML modules or the MinGW runtime. The result is a portable
-folder and ZIP, not a signed installer.
+Still in `dist`:
 
-For a reproducible command-line build (CI or release automation), see
-[docs/en/build-and-test.md](docs/en/build-and-test.md).
+```powershell
+$env:PATH = "C:\Windows\System32;C:\Windows"
+.\PluginBuilderNextGenApp.exe
+```
+
+The application must open. If it starts while Qt is not on `PATH`, the package
+is self-contained.
+
+#### 8. Create the ZIP
+
+Still in `dist`:
+
+```powershell
+Compress-Archive -Path * `
+  -DestinationPath ..\PluginBuilderNextGen-0.3.0-win64.zip
+```
+
+The result is a portable folder and ZIP, not a signed installer.
+
+The same procedure, with more detail and a command-line alternative for CI, is
+in [docs/en/build-and-test.md](docs/en/build-and-test.md).
 
 ---
 
