@@ -41,7 +41,8 @@ private:
         QDir().mkpath(engine + QStringLiteral("/Engine/Build/BatchFiles"));
 
         QFile bat(engine + QStringLiteral("/Engine/Build/BatchFiles/RunUAT.bat"));
-        bat.open(QIODevice::WriteOnly);
+        if (!bat.open(QIODevice::WriteOnly))
+            return {};
         bat.write("@echo off\n");
         bat.close();
         return engine;
