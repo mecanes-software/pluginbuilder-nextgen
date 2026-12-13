@@ -245,8 +245,20 @@ void DiagnosticModel::setFilter(const QString &jobId)
 {
     if (m_jobFilter == jobId)
         return;
+
+    // EN: Qt 6.9 replaced invalidateFilter() with the begin/end pair, which
+    //     lets views receive a coherent change instead of a full reset.
+    // FR: Qt 6.9 a remplacé invalidateFilter() par la paire begin/end, qui
+    //     permet aux vues de recevoir un changement cohérent au lieu d'un
+    //     reset complet.
+#if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
+    beginFilterChange();
+    m_jobFilter = jobId;
+    endFilterChange(QSortFilterProxyModel::Direction::Rows);
+#else
     m_jobFilter = jobId;
     invalidateFilter();
+#endif
     emit countChanged();
 }
 
