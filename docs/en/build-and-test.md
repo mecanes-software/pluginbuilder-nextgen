@@ -141,41 +141,14 @@ ctest --test-dir .\PluginBuilderNextGenApp-Debug -R tst_taskscheduler --output-o
 
 ## 7. Installation, deployment and release package
 
-### 7.1 Portable Windows release (recommended)
+A portable Windows release is a Release build plus the Qt runtime, QML modules
+and MinGW DLLs deployed next to the executable.
 
-The repository ships a script that performs the whole release build:
-
-```powershell
-.\scripts\build-release.ps1
-```
-
-It configures a Release build in `build-release/`, compiles
-`PluginBuilderNextGenApp`, installs it into `dist/`, deploys the Qt runtime and
-QML modules with `windeployqt`, copies the licence and README files, verifies
-that the deployed executable starts, and creates:
-
-```text
-dist\bin\PluginBuilderNextGenApp.exe   portable application and its DLLs
-release\PluginBuilderNextGen-<version>-win64.zip
-```
-
-Override the kit paths when they differ:
+### 7.1 Build and deploy
 
 ```powershell
-.\scripts\build-release.ps1 `
-  -QtDir C:\Qt\6.9.3\mingw_64 `
-  -MinGwDir C:\Qt\Tools\mingw1310_64
-```
+$env:PATH = "C:\Qt\Tools\mingw1310_64\bin;$env:PATH"
 
-Use `-SkipZip` to keep the deployed folder without creating the archive. The
-result is a portable folder and ZIP, not a signed installer; code signing and
-installer creation are not part of the script.
-
-### 7.2 Manual deployment
-
-If you prefer to run the steps yourself:
-
-```powershell
 cmake -S .\PluginBuilderNextGen -B .\build-release `
       -G "MinGW Makefiles" `
       -DCMAKE_BUILD_TYPE=Release `
@@ -197,15 +170,27 @@ C:\Qt\6.11.1\mingw_64\bin\windeployqt.exe `
 modules the application imports and the deployed build fails at startup.
 `--compiler-runtime` adds the MinGW DLLs.
 
-Verify the result without Qt in `PATH`:
+The executable is `dist\bin\PluginBuilderNextGenApp.exe`. Copy `LICENSE`,
+`README.md` and `README_FR.md` into `dist\` if you distribute the folder.
+
+### 7.2 Verify
 
 ```powershell
 $env:PATH = "C:\Windows\System32;C:\Windows"
 .\dist\bin\PluginBuilderNextGenApp.exe
 ```
 
-A complete portable package also contains `LICENSE`, `README.md` and
-`README_FR.md`; the release script copies them for you.
+If it starts with no Qt installation on `PATH`, the package is self-contained.
+
+### 7.3 Create the ZIP
+
+```powershell
+Compress-Archive -Path .\dist\* `
+  -DestinationPath .\PluginBuilderNextGen-0.3.0-win64.zip
+```
+
+The result is a portable folder and ZIP, not a signed installer. Code signing
+and installer creation are separate steps.
 
 ## 8. Troubleshooting
 

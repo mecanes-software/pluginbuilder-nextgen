@@ -148,29 +148,50 @@ cmake --build build
 
 ## Construire une release Windows portable
 
-Pour obtenir un dossier autonome qui fonctionne sans Qt installé :
+Pour obtenir un dossier autonome qui fonctionne sans Qt installé, configurez un
+build Release, déployez le runtime Qt et les modules QML, puis copiez la licence :
 
 ```powershell
-.\scripts\build-release.ps1
+$env:PATH = "C:\Qt\Tools\mingw1310_64\bin;$env:PATH"
+
+cmake -S .\PluginBuilderNextGen -B .\build-release `
+      -G "MinGW Makefiles" `
+      -DCMAKE_BUILD_TYPE=Release `
+      -DCMAKE_PREFIX_PATH=C:/Qt/6.11.1/mingw_64 `
+      -DCMAKE_C_COMPILER=C:/Qt/Tools/mingw1310_64/bin/gcc.exe `
+      -DCMAKE_CXX_COMPILER=C:/Qt/Tools/mingw1310_64/bin/g++.exe `
+      -DBUILD_PB_TESTS=OFF
+
+cmake --build .\build-release --target PluginBuilderNextGenApp --parallel
+cmake --install .\build-release --prefix .\dist
+
+C:\Qt\6.11.1\mingw_64\bin\windeployqt.exe `
+  --release --compiler-runtime `
+  --qmldir .\PluginBuilderNextGen\PluginBuilderNextGenContent `
+  .\dist\bin\PluginBuilderNextGenApp.exe
+
+Copy-Item LICENSE, README.md, README_FR.md .\dist
 ```
 
-Le script configure un build Release avec MinGW, compile l'application, déploie
-le runtime Qt et les modules QML avec `windeployqt`, copie la licence et les
-README, vérifie que l'exécutable déployé démarre, puis produit :
-
-- `dist\bin\PluginBuilderNextGenApp.exe` avec ses DLL et modules QML ;
-- `release\PluginBuilderNextGen-<version>-win64.zip`.
-
-Surchargez les chemins du kit s'ils diffèrent :
+Le résultat est `dist\bin\PluginBuilderNextGenApp.exe` avec ses DLL et modules
+QML. Vérifiez-le sans Qt dans le `PATH` :
 
 ```powershell
-.\scripts\build-release.ps1 `
-  -QtDir C:\Qt\6.9.3\mingw_64 `
-  -MinGwDir C:\Qt\Tools\mingw1310_64
+$env:PATH = "C:\Windows\System32;C:\Windows"
+.\dist\bin\PluginBuilderNextGenApp.exe
 ```
 
-Le résultat est un dossier et un ZIP portables, pas un installateur signé. La
-procédure manuelle et les prérequis de déploiement sont documentés dans
+Pour créer une archive distribuable :
+
+```powershell
+Compress-Archive -Path .\dist\* `
+  -DestinationPath .\PluginBuilderNextGen-0.3.0-win64.zip
+```
+
+`--qmldir` et `--compiler-runtime` sont indispensables : sans eux, le build
+déployé manque de modules QML ou du runtime MinGW. Le résultat est un dossier et
+un ZIP portables, pas un installateur signé. Les mêmes commandes, avec toutes
+les explications, sont dans
 [docs/fr/build-and-test.md](docs/fr/build-and-test.md).
 
 ---
