@@ -139,7 +139,7 @@ cmake -S PluginBuilderNextGen -B build -G Ninja -DCMAKE_PREFIX_PATH=/path/to/Qt/
 cmake --build build
 ```
 
-> **Windows note.** Build in a short path such as `C:\pbng-build`. A deep build
+> **Windows note.** Build in a short path such as `<short-build-path>`. A deep build
 > directory pushes generated file paths past the 260-character limit, and MSVC
 > fails with `C1041: cannot open program database` — an error that looks like a
 > code problem but is not.
