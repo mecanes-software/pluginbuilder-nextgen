@@ -5,7 +5,7 @@ build-*/
 *-Release/
 PluginBuilderNextGenApp-*/
 
-# Portable release output produced by scripts/build-release.ps1
+# Portable release output (dist/ and ZIP built by hand)
 dist/
 release/
 
