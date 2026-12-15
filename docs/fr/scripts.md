@@ -170,8 +170,18 @@ Le workflow peut aussi être lancé manuellement via **Actions → Release → R
 workflow**. Laisser la version vide pour utiliser le `PB_VERSION` courant, ou
 saisir une nouvelle version pour que le workflow mette à jour et committe
 d'abord les fichiers de version. Pousser un tag `vX.Y.Z` lance les mêmes étapes.
-Les notes de release viennent de `.github/release-notes-template.md` : une
-version anglaise courte suivie de sa traduction française.
+
+Chaque release exige deux fichiers de news :
+
+```text
+.github\release-notes\<version>.en.md
+.github\release-notes\<version>.fr.md
+```
+
+Le fichier anglais contient les nouveautés de cette version ; le fichier
+français est sa traduction. `.github/release-notes-template.md` les insère dans
+les sections téléchargements, prérequis et remarques. Le workflow échoue avant
+le build si l'un des deux fichiers manque ou est vide.
 
 Le déroulement numéroté et les commandes exactes pour publier une nouvelle
 version sont dans [Build & tests §7.5](build-and-test.md#75-release-github-actions).
