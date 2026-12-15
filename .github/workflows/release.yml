@@ -143,6 +143,7 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
           "tag=$tag" >> $env:GITHUB_OUTPUT
           "should_release=$($shouldRelease.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          exit 0
 
       - name: Install Qt
         if: steps.version.outputs.should_release == 'true'
@@ -258,6 +259,7 @@ jobs:
               throw "Could not push tag $tag."
             }
           }
+          exit 0
 
       - name: Write release notes
         if: steps.version.outputs.should_release == 'true'
@@ -305,3 +307,4 @@ jobs:
             }
             if ($LASTEXITCODE -ne 0) { throw "gh release create failed." }
           }
+          exit 0
