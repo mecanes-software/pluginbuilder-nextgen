@@ -258,7 +258,7 @@ Toujours dans `dist` :
 
 ```powershell
 Compress-Archive -Path * `
-  -DestinationPath ..\PluginBuilderNextGen-0.3.0-win64.zip
+  -DestinationPath ..\PluginBuilderNextGen-1.0.0-win64.zip
 ```
 
 Ou : sélectionner tout le contenu de `dist`, clic droit → **Envoyer vers** →
@@ -301,7 +301,42 @@ directement :
 .\scripts\make-release.ps1 -ExePath "<Qt-Creator-build-dir>\PluginBuilderNextGenApp.exe" -Zip
 ```
 
-### 7.3 Alternative en ligne de commande (CI)
+### 7.3 Installateur Inno Setup et signature
+
+Le dépôt contient `installer\PluginBuilderNextGen.iss` : installation pour
+l'utilisateur courant, anglais et français, éditeur Mecanes, site `mecanes.fr`,
+icône de l'application et page de licence. Avec Inno Setup 6 ou 7 installé,
+compiler l'installateur avec :
+
+```powershell
+.\scripts\make-installer.cmd -ExePath "<Qt-Creator-build-dir>" -Zip
+```
+
+Le helper reconstruit `dist/` et le ZIP via `make-release.ps1`, vérifie que
+`MyAppVersion` dans le `.iss` correspond à `PB_VERSION`, puis compile :
+
+```text
+release\PluginBuilderNextGen-<version>-win64-setup.exe
+```
+
+Options :
+
+- `-UseExistingDist` compile depuis le `dist/` courant sans relancer
+  `windeployqt`.
+- `-Iscc "<chemin-vers-ISCC.exe>"` remplace la détection automatique d'Inno
+  Setup.
+- `-Zip` reconstruit aussi le ZIP portable.
+
+L'installateur reste non signé tant qu'aucun certificat n'est configuré. Pour
+une option gratuite sur un projet open source éligible à une licence OSI,
+postuler à [SignPath Foundation](https://signpath.org/apply) : le certificat est
+délivré à la fondation et la signature s'effectue en CI (GitHub Actions) avec
+un HSM. Certum Open Source est un certificat individuel moins cher mais payant
+(à partir d'environ 49 EUR par an) ; Azure Trusted Signing est un abonnement
+payant. Un certificat auto-signé ne sert qu'aux tests locaux et ne supprime pas
+l'avertissement Windows sur l'éditeur inconnu.
+
+### 7.4 Alternative en ligne de commande (CI)
 
 Pour un build reproductible sans Qt Creator :
 

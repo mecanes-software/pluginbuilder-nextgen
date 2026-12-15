@@ -80,8 +80,19 @@ du dépôt :
 
 Il recrée `dist/`, copie l'exécutable, lance `windeployqt`, puis copie la
 licence, les README et `docs/images`. Ajoutez `-Zip` pour créer aussi
-`release\PluginBuilderNextGen-0.3.0-win64.zip`. Utilisez `-QtDir "<Qt-kit-dir>"`
+`release\PluginBuilderNextGen-1.0.0-win64.zip`. Utilisez `-QtDir "<Qt-kit-dir>"`
 si Qt n'est pas à l'emplacement par défaut.
+
+Pour compiler aussi l'installateur Inno Setup, avec Inno Setup 6 ou 7 installé :
+
+```powershell
+.\scripts\make-installer.cmd -ExePath "<Qt-Creator-build-dir>" -Zip
+```
+
+Cela produit `release\PluginBuilderNextGen-1.0.0-win64-setup.exe` en plus du
+ZIP. L'installateur reste non signé tant que la signature n'est pas configurée ;
+une signature gratuite pour les projets open source éligibles est proposée par
+SignPath Foundation (voir [docs/fr/build-and-test.md](docs/fr/build-and-test.md)).
 
 Les étapes manuelles équivalentes sont dans
 [docs/fr/build-and-test.md](docs/fr/build-and-test.md).

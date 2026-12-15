@@ -56,7 +56,7 @@ project(PluginBuilderNextGenApp LANGUAGES CXX)
 # modules -- y compris ceux de Qt Design Studio dans Dependencies/ -- en
 # version 0.3, et les imports attendant la 1.0 echouaient au demarrage avec
 # "StudioApplication is not a type".
-set(PB_VERSION "0.3.0")
+set(PB_VERSION "1.0.0")
 
 # EN: Build setup: make qds.cmake and cmake/insight.cmake findable, run AUTOMOC,
 # EN: and place generated QML modules under <build>/qml. QML_IMPORT_PATH is a

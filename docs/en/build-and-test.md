@@ -255,7 +255,7 @@ Still in `dist`:
 
 ```powershell
 Compress-Archive -Path * `
-  -DestinationPath ..\PluginBuilderNextGen-0.3.0-win64.zip
+  -DestinationPath ..\PluginBuilderNextGen-1.0.0-win64.zip
 ```
 
 Or select everything inside `dist`, right-click → **Send to** → **Compressed
@@ -296,7 +296,40 @@ calls it with execution policy bypassed. If you run the `.ps1` directly, use:
 .\scripts\make-release.ps1 -ExePath "<Qt-Creator-build-dir>\PluginBuilderNextGenApp.exe" -Zip
 ```
 
-### 7.3 Command-line equivalent (CI)
+### 7.3 Inno Setup installer and signing
+
+The repository includes `installer\PluginBuilderNextGen.iss`: per-user install,
+English and French, publisher Mecanes, site `mecanes.fr`, application icon and
+license page. With Inno Setup 6 or 7 installed, build the installer with:
+
+```powershell
+.\scripts\make-installer.cmd -ExePath "<Qt-Creator-build-dir>" -Zip
+```
+
+The helper rebuilds `dist/` and the ZIP through `make-release.ps1`, verifies
+that `MyAppVersion` in the `.iss` matches `PB_VERSION`, then compiles:
+
+```text
+release\PluginBuilderNextGen-<version>-win64-setup.exe
+```
+
+Options:
+
+- `-UseExistingDist` compiles from the current `dist/` without running
+  `windeployqt` again.
+- `-Iscc "<path-to-ISCC.exe>"` overrides automatic detection of Inno Setup.
+- `-Zip` also rebuilds the portable ZIP.
+
+The installer is unsigned until a certificate is configured. For a
+zero-cost option on an eligible OSI open-source project, apply to
+[SignPath Foundation](https://signpath.org/apply): the certificate is issued to
+the foundation and signing runs in CI (GitHub Actions) with an HSM. Certum Open
+Source is a cheaper individual certificate but not free (from about EUR 49 per
+year); Azure Trusted Signing is a paid subscription. A self-signed certificate
+is only for local tests and does not remove the Windows unknown-publisher
+warning.
+
+### 7.4 Command-line equivalent (CI)
 
 For a reproducible build without Qt Creator:
 
