@@ -2,13 +2,19 @@ name: Release
 
 on:
   push:
+    branches:
+      - main
+    paths:
+      - "PluginBuilderNextGen/CMakeLists.txt"
+      - "installer/PluginBuilderNextGen.iss"
     tags:
       - "v*"
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to release (X.Y.Z, without leading v)"
-        required: true
+        description: "Version to release (X.Y.Z). Leave empty to use PB_VERSION from main."
+        required: false
+        default: ""
         type: string
       prerelease:
         description: "Mark this release as a pre-release"
@@ -20,7 +26,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.event_name }}-${{ github.ref }}
+  group: release
   cancel-in-progress: false
 
 jobs:
@@ -38,37 +44,91 @@ jobs:
       - name: Prepare version and tag
         id: version
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          $ErrorActionPreference = "Stop"
+          $ErrorActionPreference = "Continue"
           $isDispatch = "${{ github.event_name }}" -eq "workflow_dispatch"
-          if ($isDispatch) {
-            $version = "${{ inputs.version }}".Trim()
-          } else {
+          $isTagPush = "${{ github.ref_type }}" -eq "tag"
+          $cmakePath = "PluginBuilderNextGen\CMakeLists.txt"
+
+          if ($isTagPush) {
             $version = "${{ github.ref_name }}".Trim()
             if ($version.StartsWith("v")) {
               $version = $version.Substring(1)
             }
+          } elseif ($isDispatch) {
+            $inputVersion = "${{ inputs.version }}".Trim()
+            if ([string]::IsNullOrWhiteSpace($inputVersion)) {
+              $cmakeText = Get-Content -LiteralPath $cmakePath -Raw
+              if ($cmakeText -notmatch 'set\(PB_VERSION\s+"([^"]+)"\)') {
+                throw "Could not read PB_VERSION from $cmakePath."
+              }
+              $version = $Matches[1]
+            } else {
+              $version = $inputVersion
+            }
+          } else {
+            $cmakeText = Get-Content -LiteralPath $cmakePath -Raw
+            if ($cmakeText -notmatch 'set\(PB_VERSION\s+"([^"]+)"\)') {
+              throw "Could not read PB_VERSION from $cmakePath."
+            }
+            $version = $Matches[1]
           }
 
           if ($version -notmatch '^\d+\.\d+\.\d+$') {
             throw "Invalid version '$version'. Use X.Y.Z without leading v."
           }
           $tag = "v$version"
+          $shouldRelease = $true
+
+          $verifyVersionFiles = {
+            param([string]$Expected)
+            $cmakeText = Get-Content -LiteralPath $cmakePath -Raw
+            if ($cmakeText -notmatch 'set\(PB_VERSION\s+"([^"]+)"\)') {
+              throw "Could not read PB_VERSION from $cmakePath."
+            }
+            $pbVersion = $Matches[1]
+            $issText = Get-Content -LiteralPath "installer\PluginBuilderNextGen.iss" -Raw
+            if ($issText -notmatch '#define\s+MyAppVersion\s+"([^"]+)"') {
+              throw "Could not read MyAppVersion from installer\PluginBuilderNextGen.iss."
+            }
+            $issVersion = $Matches[1]
+            if ($pbVersion -ne $Expected -or $issVersion -ne $Expected) {
+              throw "Version mismatch for ${Expected}: PB_VERSION=$pbVersion, MyAppVersion=$issVersion."
+            }
+          }
 
           if ($isDispatch) {
             & .\scripts\bump-version.ps1 -Version $version
+            & $verifyVersionFiles $version
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
             if (git status --porcelain) {
               git add PluginBuilderNextGen/CMakeLists.txt installer/PluginBuilderNextGen.iss README.md README_FR.md docs/en/build-and-test.md docs/fr/build-and-test.md
               git commit -m "chore(release): prepare version $version"
+              if ($LASTEXITCODE -ne 0) {
+                throw "Could not commit the version files."
+              }
               git push origin HEAD:main
               if ($LASTEXITCODE -ne 0) {
                 throw "Could not push the version commit to main."
               }
             }
+          } else {
+            & $verifyVersionFiles $version
+          }
 
+          if ($isDispatch -eq $false -and $isTagPush -eq $false) {
+            gh release view $tag 2>$null | Out-Null
+            if ($LASTEXITCODE -eq 0) {
+              $shouldRelease = $false
+              Write-Host "Release $tag already exists; skipping the build."
+            }
+          }
+
+          if ($shouldRelease -and ($isDispatch -or ($isTagPush -eq $false))) {
             git fetch --tags --force | Out-Null
             git rev-parse -q --verify "refs/tags/$tag" | Out-Null
             if ($LASTEXITCODE -eq 0) {
@@ -77,33 +137,15 @@ jobs:
               if ($tagCommit -ne $headCommit) {
                 throw "Tag $tag already exists on another commit. Choose a different version or delete the tag."
               }
-            } else {
-              git tag -a $tag -m "Plugin Builder Next Gen $version"
-              git push origin $tag
-              if ($LASTEXITCODE -ne 0) {
-                throw "Could not push tag $tag."
-              }
-            }
-          } else {
-            $cmakeText = Get-Content PluginBuilderNextGen/CMakeLists.txt -Raw
-            if ($cmakeText -notmatch 'set\(PB_VERSION\s+"([^"]+)"\)') {
-              throw "Could not read PB_VERSION from CMakeLists.txt."
-            }
-            $pbVersion = $Matches[1]
-            $issText = Get-Content installer/PluginBuilderNextGen.iss -Raw
-            if ($issText -notmatch '#define\s+MyAppVersion\s+"([^"]+)"') {
-              throw "Could not read MyAppVersion from the installer script."
-            }
-            $issVersion = $Matches[1]
-            if ($pbVersion -ne $version -or $issVersion -ne $version) {
-              throw "Tag $tag does not match PB_VERSION=$pbVersion and MyAppVersion=$issVersion."
             }
           }
 
           "version=$version" >> $env:GITHUB_OUTPUT
           "tag=$tag" >> $env:GITHUB_OUTPUT
+          "should_release=$($shouldRelease.ToString().ToLower())" >> $env:GITHUB_OUTPUT
 
       - name: Install Qt
+        if: steps.version.outputs.should_release == 'true'
         uses: jurplel/install-qt-action@v4
         with:
           version: "6.11.1"
@@ -115,10 +157,12 @@ jobs:
           cache: true
 
       - name: Install Inno Setup
+        if: steps.version.outputs.should_release == 'true'
         shell: pwsh
         run: choco install innosetup -y --no-progress
 
       - name: Configure and build Release
+        if: steps.version.outputs.should_release == 'true'
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -154,6 +198,7 @@ jobs:
           }
 
       - name: Run tests
+        if: steps.version.outputs.should_release == 'true'
         shell: pwsh
         env:
           QT_QPA_PLATFORM: offscreen
@@ -164,6 +209,7 @@ jobs:
           }
 
       - name: Build portable ZIP and installer
+        if: steps.version.outputs.should_release == 'true'
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -176,14 +222,45 @@ jobs:
 
           $qtDir = $env:QT_ROOT_DIR
           & .\scripts\make-installer.ps1 -ExePath ".\build-release" -QtDir $qtDir -Zip
-          if (-not (Test-Path (Join-Path "release" "PluginBuilderNextGen-${{ steps.version.outputs.version }}-win64.zip"))) {
+          $version = "${{ steps.version.outputs.version }}"
+          if (-not (Test-Path -LiteralPath "release\PluginBuilderNextGen-$version-win64.zip")) {
             throw "Portable ZIP was not produced."
           }
-          if (-not (Test-Path (Join-Path "release" "PluginBuilderNextGen-${{ steps.version.outputs.version }}-win64-setup.exe"))) {
+          if (-not (Test-Path -LiteralPath "release\PluginBuilderNextGen-$version-win64-setup.exe")) {
             throw "Installer was not produced."
           }
 
+      - name: Ensure tag exists
+        if: steps.version.outputs.should_release == 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          if ("${{ github.ref_type }}" -eq "tag") {
+            Write-Host "Tag already exists from the tag push event."
+            exit 0
+          }
+          $version = "${{ steps.version.outputs.version }}"
+          $tag = "${{ steps.version.outputs.tag }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --tags --force | Out-Null
+          git rev-parse -q --verify "refs/tags/$tag" | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            $tagCommit = (git rev-list -n 1 $tag).Trim()
+            $headCommit = (git rev-parse HEAD).Trim()
+            if ($tagCommit -ne $headCommit) {
+              throw "Tag $tag already exists on another commit."
+            }
+          } else {
+            git tag -a $tag -m "Plugin Builder Next Gen $version"
+            git push origin $tag
+            if ($LASTEXITCODE -ne 0) {
+              throw "Could not push tag $tag."
+            }
+          }
+
       - name: Write release notes
+        if: steps.version.outputs.should_release == 'true'
         shell: pwsh
         run: |
           $version = "${{ steps.version.outputs.version }}"
@@ -192,6 +269,7 @@ jobs:
           Set-Content -LiteralPath "release-notes.md" -Value $notes -Encoding utf8
 
       - name: Publish GitHub Release
+        if: steps.version.outputs.should_release == 'true'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}

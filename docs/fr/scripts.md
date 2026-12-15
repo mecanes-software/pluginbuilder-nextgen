@@ -159,14 +159,19 @@ Il modifie uniquement les fichiers. Il ne committe, ne tague et ne pousse rien.
 .\scripts\bump-version.ps1 -Version 1.0.1
 ```
 
-`.github/workflows/release.yml` l'utilise lorsque le workflow est lancé
-manuellement via **Actions → Release → Run workflow**. Le workflow met à jour la
-version, la committe sur `main`, crée le tag `vX.Y.Z`, compile en Release, lance
-les tests, crée le ZIP et l'installateur, puis publie la GitHub Release.
-Pousser un tag `vX.Y.Z` lance les mêmes étapes de build et de release sans
-modifier les fichiers. Les notes de release viennent de
-`.github/release-notes-template.md` : une version anglaise courte suivie de sa
-traduction française.
+Quand un commit sur `main` modifie `PluginBuilderNextGen\CMakeLists.txt` ou
+`installer\PluginBuilderNextGen.iss`, `.github/workflows/release.yml` lit
+`PB_VERSION`, vérifie `MyAppVersion`, compile en Release, lance les tests, crée
+le tag `vX.Y.Z` et publie la GitHub Release. Si la release existe déjà, il
+ignore le build. Préparer une nouvelle version en local avec
+`bump-version.ps1`, committer et pousser `main`.
+
+Le workflow peut aussi être lancé manuellement via **Actions → Release → Run
+workflow**. Laisser la version vide pour utiliser le `PB_VERSION` courant, ou
+saisir une nouvelle version pour que le workflow mette à jour et committe
+d'abord les fichiers de version. Pousser un tag `vX.Y.Z` lance les mêmes étapes.
+Les notes de release viennent de `.github/release-notes-template.md` : une
+version anglaise courte suivie de sa traduction française.
 
 ## Script d'installation
 
