@@ -95,7 +95,9 @@ une signature gratuite pour les projets open source éligibles est proposée par
 SignPath Foundation (voir [docs/fr/build-and-test.md](docs/fr/build-and-test.md)).
 
 Les étapes manuelles équivalentes sont dans
-[docs/fr/build-and-test.md](docs/fr/build-and-test.md).
+[docs/fr/build-and-test.md](docs/fr/build-and-test.md). La référence complète
+des scripts, avec chaque paramètre et les erreurs courantes, est dans
+[docs/fr/scripts.md](docs/fr/scripts.md).
 
 ## Tests
 

@@ -296,6 +296,9 @@ calls it with execution policy bypassed. If you run the `.ps1` directly, use:
 .\scripts\make-release.ps1 -ExePath "<Qt-Creator-build-dir>\PluginBuilderNextGenApp.exe" -Zip
 ```
 
+The [Scripts](scripts.md) page lists every option and the common errors for both
+release helpers.
+
 ### 7.3 Inno Setup installer and signing
 
 The repository includes `installer\PluginBuilderNextGen.iss`: per-user install,

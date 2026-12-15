@@ -89,7 +89,9 @@ signing for eligible open-source projects is available through SignPath
 Foundation (see [docs/en/build-and-test.md](docs/en/build-and-test.md)).
 
 The equivalent manual steps are documented in
-[docs/en/build-and-test.md](docs/en/build-and-test.md).
+[docs/en/build-and-test.md](docs/en/build-and-test.md). The full script
+reference, with every parameter and common error, is in
+[docs/en/scripts.md](docs/en/scripts.md).
 
 ## Tests
 

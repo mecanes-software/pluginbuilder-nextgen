@@ -301,6 +301,9 @@ directement :
 .\scripts\make-release.ps1 -ExePath "<Qt-Creator-build-dir>\PluginBuilderNextGenApp.exe" -Zip
 ```
 
+La page [Scripts](scripts.md) détaille toutes les options et les erreurs
+courantes des deux helpers.
+
 ### 7.3 Installateur Inno Setup et signature
 
 Le dépôt contient `installer\PluginBuilderNextGen.iss` : installation pour
