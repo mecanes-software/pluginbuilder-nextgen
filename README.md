@@ -11,6 +11,7 @@
 ## Table of Contents
 
 - [What it does](#what-it-does)
+- [Screenshots](#screenshots)
 - [Building several plugins at once](#building-several-plugins-at-once)
 - [Requirements](#requirements)
 - [Building from source](#building-from-source)
@@ -40,6 +41,20 @@ zipped and named the way FAB expects.
 | **FAB packaging** | Strips `Intermediate/` and `Binaries/`, archives the package, and names it `Plugin_UE5.4_v1.0.zip`. |
 | **Pre-flight validation** | The `.uplugin` is checked before a build starts, so a typo costs a second instead of ten minutes. |
 | **Crash recovery** | A build interrupted by a crash comes back as queued, ready to run again. |
+
+---
+
+## Screenshots
+
+![Main screen with a queued job selected](docs/images/main-screen.png)
+
+**Settings — Unreal Engine**
+
+![Unreal Engine settings](docs/images/settings-unreal-engine.png)
+
+**Settings — Build**
+
+![Build settings](docs/images/settings-build.png)
 
 ---
 

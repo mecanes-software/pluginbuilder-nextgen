@@ -37,6 +37,12 @@ techniques ont été prises.
 | Tests | Qt Test / CTest — 11 suites |
 | Licence | MIT |
 
+## Captures d'écran
+
+![Écran principal avec un job en file sélectionné](../images/main-screen.png)
+
+Voir [Interface QML](ui.md#captures-décran) pour les pages de réglages.
+
 ## La version en 30 secondes
 
 Le code a **deux couches**.

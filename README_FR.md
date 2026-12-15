@@ -11,6 +11,7 @@
 ## Sommaire
 
 - [Ce que fait l'outil](#ce-que-fait-loutil)
+- [Captures d'écran](#captures-décran)
 - [Compiler plusieurs plugins à la fois](#compiler-plusieurs-plugins-à-la-fois)
 - [Prérequis](#prérequis)
 - [Compilation depuis les sources](#compilation-depuis-les-sources)
@@ -39,6 +40,20 @@ nettoyé, zippé et nommé comme FAB l'attend.
 | **Packaging FAB** | Supprime `Intermediate/` et `Binaries/`, archive le package et le nomme `Plugin_UE5.4_v1.0.zip`. |
 | **Validation préalable** | Le `.uplugin` est vérifié avant le lancement : une faute de frappe coûte une seconde au lieu de dix minutes. |
 | **Reprise après plantage** | Un build interrompu revient en file d'attente, prêt à être relancé. |
+
+---
+
+## Captures d'écran
+
+![Écran principal avec un job en file sélectionné](docs/images/main-screen.png)
+
+**Settings — Unreal Engine**
+
+![Réglages Unreal Engine](docs/images/settings-unreal-engine.png)
+
+**Settings — Build**
+
+![Réglages Build](docs/images/settings-build.png)
 
 ---
 

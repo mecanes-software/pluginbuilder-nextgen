@@ -33,6 +33,12 @@ code is organised, and **why** the main technical decisions were made.
 | Tests | Qt Test / CTest — 11 suites |
 | License | MIT |
 
+## Screenshots
+
+![Main screen with a queued job selected](../images/main-screen.png)
+
+See [QML UI](ui.md#screenshots) for the Settings pages.
+
 ## The 30-second version
 
 The codebase has **two layers**.
