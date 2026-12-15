@@ -168,20 +168,20 @@ Cette méthode part du principe que Qt Creator compile déjà le projet.
    - avec MSVC, il peut être dans un sous-dossier `Release\`.
 5. Ne copier **que l'exécutable**, pas tout le dossier de build.
 
-#### Étape 3 — Créer le dossier de distribution
+#### Étape 3 — Créer `dist\portable` et copier l'exécutable
 
 1. À la racine du dépôt (le dossier qui contient `README.md`), créer un dossier
-   vide nommé `dist`.
-2. Copier `PluginBuilderNextGenApp.exe` dans `dist`.
-3. Vérifier que le chemin est bien `dist\PluginBuilderNextGenApp.exe`.
+   nommé `dist`, puis à l'intérieur un dossier nommé `portable`.
+2. Copier `PluginBuilderNextGenApp.exe` dans `dist\portable`.
+3. Vérifier que le chemin est bien `dist\portable\PluginBuilderNextGenApp.exe`.
 
-#### Étape 4 — Ouvrir PowerShell dans `dist`
+#### Étape 4 — Ouvrir PowerShell dans `dist\portable`
 
-1. Ouvrir le dossier `dist` dans l'Explorateur Windows.
+1. Ouvrir le dossier `dist\portable` dans l'Explorateur Windows.
 2. Cliquer dans la **barre d'adresse** (celle qui affiche le chemin, pas la barre
    de recherche).
 3. Effacer le chemin, taper `powershell`, puis appuyer sur **Entrée**.
-4. Une fenêtre PowerShell s'ouvre, déjà positionnée dans `dist`.
+4. Une fenêtre PowerShell s'ouvre, déjà positionnée dans `dist\portable`.
 5. Vérifier :
 
    ```powershell
@@ -189,8 +189,8 @@ Cette méthode part du principe que Qt Creator compile déjà le projet.
    Get-ChildItem
    ```
 
-   `Get-Location` doit afficher le dossier `dist`, et `Get-ChildItem` doit
-   lister `PluginBuilderNextGenApp.exe`.
+   `Get-Location` doit afficher le dossier `dist\portable`, et `Get-ChildItem`
+   doit lister `PluginBuilderNextGenApp.exe`.
 
 #### Étape 5 — Déployer Qt
 
@@ -216,33 +216,40 @@ Cette méthode part du principe que Qt Creator compile déjà le projet.
    ```powershell
    & "$QtDir\bin\windeployqt.exe" `
      --release --compiler-runtime `
-     --qmldir "..\PluginBuilderNextGen\PluginBuilderNextGenContent" `
+     --qmldir "..\..\PluginBuilderNextGen\PluginBuilderNextGenContent" `
      ".\PluginBuilderNextGenApp.exe"
    ```
 
    - `&` exécute un programme dont le chemin est entre guillemets ;
    - `--release` déploie les DLL Qt Release ;
    - `--compiler-runtime` ajoute les DLL MinGW ;
-   - `--qmldir` indique le dossier QML source. Ici, on suppose que `dist` est à
-     la racine du dépôt, donc `..\PluginBuilderNextGen\...` est correct ;
+   - `--qmldir` indique le dossier QML source. Ici, `dist\portable` est deux
+     niveaux sous la racine du dépôt, donc `..\..\PluginBuilderNextGen\...` est
+     correct ;
    - le dernier argument est l'exécutable à déployer.
 
-4. Attendre la fin. Le dossier `dist` doit maintenant contenir `Qt6Core.dll`,
-   `Qt6Gui.dll`, `Qt6Qml.dll`, un dossier `platforms`, un dossier `qml`, etc.
+4. Attendre la fin. Le dossier `dist\portable` doit maintenant contenir
+   `Qt6Core.dll`, `Qt6Gui.dll`, `Qt6Qml.dll`, un dossier `platforms`, un dossier
+   `qml`, etc.
 
 #### Étape 6 — Copier la licence et les README
 
-Toujours dans PowerShell, depuis `dist` :
+Toujours dans PowerShell, depuis `dist\portable` :
 
 ```powershell
-Copy-Item ..\LICENSE, ..\README.md, ..\README_FR.md .
+Copy-Item ..\..\LICENSE, ..\..\README.md, ..\..\README_FR.md .
 ```
 
-Sinon, copier ces trois fichiers à la main depuis la racine du dépôt vers `dist`.
+Pour que les captures des README fonctionnent dans le paquet :
+
+```powershell
+New-Item -ItemType Directory -Force .\docs | Out-Null
+Copy-Item ..\..\docs\images .\docs -Recurse -Force
+```
 
 #### Étape 7 — Tester le paquet
 
-Toujours dans `dist` :
+Toujours dans `dist\portable` :
 
 ```powershell
 $env:PATH = "C:\Windows\System32;C:\Windows"
@@ -254,15 +261,15 @@ L'application doit s'ouvrir. Si elle démarre alors que Qt n'est pas dans le
 
 #### Étape 8 — Créer le ZIP
 
-Toujours dans `dist` :
+Toujours dans `dist\portable` :
 
 ```powershell
 Compress-Archive -Path * `
-  -DestinationPath ..\PluginBuilderNextGen-1.0.0-win64.zip
+  -DestinationPath ..\..\PluginBuilderNextGen-1.0.0-win64.zip
 ```
 
-Ou : sélectionner tout le contenu de `dist`, clic droit → **Envoyer vers** →
-**Dossier compressé**.
+Ou : sélectionner tout le contenu de `dist\portable`, clic droit → **Envoyer
+vers** → **Dossier compressé**.
 
 #### Étape 9 — Tester sur une autre machine
 
@@ -281,17 +288,21 @@ Après le build Release, le helper effectue les étapes 3 à 6 en une commande :
 .\scripts\make-release.cmd -ExePath "<Qt-Creator-build-dir>\PluginBuilderNextGenApp.exe"
 ```
 
-Il recrée `dist/`, copie `PluginBuilderNextGenApp.exe`, lance `windeployqt` avec
-`--release --compiler-runtime --qmldir`, puis copie `LICENSE`, `README.md`,
-`README_FR.md` et `docs/images/`.
+Il recrée `dist/portable/` et un dossier vide `dist/installer/`, copie
+`PluginBuilderNextGenApp.exe`, lance `windeployqt` avec
+`--release --compiler-runtime --qmldir`, copie `LICENSE`, `README.md`,
+`README_FR.md` et `docs/images/` dans `dist/portable`, et écrit un résumé dans
+`dist/README.txt`.
 
 Arguments :
 
 - `-ExePath` accepte l'exécutable ou son dossier de build. S'il est omis, le
   script cherche un dossier de build Release sous le dépôt ou son parent.
 - `-QtDir` remplace le défaut `C:\Qt\6.11.1\mingw_64`.
-- `-Zip` crée aussi `release\PluginBuilderNextGen-<version>-win64.zip`.
-- `-DistDir` change le nom du dossier de sortie. Défaut : `dist`.
+- `-Zip` crée aussi `release\PluginBuilderNextGen-<version>-win64.zip` à partir
+  du contenu de `dist\portable`.
+- `-DistDir` change le nom du dossier de distribution. Défaut : `dist`. La
+  structure devient `<nom>\portable` et `<nom>\installer`.
 
 Le script PowerShell est `scripts\make-release.ps1` ; l'enveloppe `.cmd` se
 contente de l'appeler avec l'execution policy contournée. Pour lancer le `.ps1`
@@ -315,16 +326,18 @@ compiler l'installateur avec :
 .\scripts\make-installer.cmd -ExePath "<Qt-Creator-build-dir>" -Zip
 ```
 
-Le helper reconstruit `dist/` et le ZIP via `make-release.ps1`, vérifie que
-`MyAppVersion` dans le `.iss` correspond à `PB_VERSION`, puis compile :
+Le helper reconstruit `dist/portable` et le ZIP via `make-release.ps1`, vérifie
+que `MyAppVersion` dans le `.iss` correspond à `PB_VERSION`, compile
+l'installateur, puis copie le setup dans `dist/installer` :
 
 ```text
 release\PluginBuilderNextGen-<version>-win64-setup.exe
+dist\installer\PluginBuilderNextGen-<version>-win64-setup.exe
 ```
 
 Options :
 
-- `-UseExistingDist` compile depuis le `dist/` courant sans relancer
+- `-UseExistingDist` compile depuis le `dist/portable` courant sans relancer
   `windeployqt`.
 - `-Iscc "<chemin-vers-ISCC.exe>"` remplace la détection automatique d'Inno
   Setup.
@@ -357,16 +370,16 @@ cmake -S .\PluginBuilderNextGen -B .\build-release `
       -DBUILD_PB_TESTS=OFF
 
 cmake --build .\build-release --target PluginBuilderNextGenApp --parallel
-cmake --install .\build-release --prefix .\dist
+New-Item -ItemType Directory -Force .\dist\portable | Out-Null
+Copy-Item .\build-release\PluginBuilderNextGenApp.exe .\dist\portable
 
 & "$QtDir\bin\windeployqt.exe" `
   --release --compiler-runtime `
   --qmldir .\PluginBuilderNextGen\PluginBuilderNextGenContent `
-  .\dist\bin\PluginBuilderNextGenApp.exe
+  .\dist\portable\PluginBuilderNextGenApp.exe
 ```
 
-Ce flux installe l'exécutable sous `dist\bin` ; le flux Qt Creator ci-dessus le
-laisse à la racine de `dist`.
+Ce flux produit `dist\portable` comme le flux Qt Creator.
 
 ## 8. Dépannage
 

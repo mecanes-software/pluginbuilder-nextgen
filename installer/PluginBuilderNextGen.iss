@@ -1,5 +1,6 @@
 ; Plugin Builder Next Gen - Inno Setup installer script
 ; MyAppVersion must follow PB_VERSION in PluginBuilderNextGen\CMakeLists.txt.
+; Sources are read from dist\portable, created by scripts\make-release.ps1.
 
 #define MyAppName "Plugin Builder Next Gen"
 #define MyAppVersion "1.0.0"
@@ -46,7 +47,7 @@ french.LaunchApp=Lancer %1
 Name: "desktopicon"; Description: "{cm:DesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
-Source: "..\dist\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\dist\portable\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"

@@ -4,9 +4,10 @@
     Builds the portable distribution and compiles the Inno Setup installer.
 
 .DESCRIPTION
-    Rebuilds dist/ (and optionally the ZIP) through make-release.ps1, checks
-    that installer\PluginBuilderNextGen.iss uses the same version as PB_VERSION,
-    then compiles the Windows installer with Inno Setup.
+    Rebuilds dist/portable (and optionally the ZIP) through make-release.ps1,
+    checks that installer\PluginBuilderNextGen.iss uses the same version as
+    PB_VERSION, then compiles the Windows installer with Inno Setup and copies
+    it into dist/installer.
 
     Inno Setup 6 or 7 must be installed. ISCC.exe is found automatically in the
     standard Program Files locations, the registry or PATH. Use -Iscc to point
@@ -23,7 +24,8 @@
     Explicit path to ISCC.exe. Optional.
 
 .PARAMETER UseExistingDist
-    Skip make-release.ps1 and compile the installer from the existing dist/.
+    Skip make-release.ps1 and compile the installer from the existing
+    dist/portable folder.
 
 .PARAMETER Zip
     Also create the portable ZIP through make-release.ps1.
@@ -107,14 +109,15 @@ if (-not (Test-Path -LiteralPath $installerScript -PathType Leaf)) {
     Fail "Installer script not found: $installerScript"
 }
 $distPath = Join-Path $repoRoot "dist"
+$portablePath = Join-Path $distPath "portable"
 
-# EN: Rebuild dist/ unless the caller explicitly wants to reuse it.
-# FR: Reconstruire dist/ sauf si l'appelant demande de le reutiliser.
+# EN: Rebuild dist/portable unless the caller wants to reuse it.
+# FR: Reconstruire dist/portable sauf si l'appelant demande de le reutiliser.
 if ($UseExistingDist) {
-    if (-not (Test-Path -LiteralPath (Join-Path $distPath "PluginBuilderNextGenApp.exe") -PathType Leaf)) {
-        Fail "dist\PluginBuilderNextGenApp.exe is missing. Run scripts\make-release.cmd first or omit -UseExistingDist."
+    if (-not (Test-Path -LiteralPath (Join-Path $portablePath "PluginBuilderNextGenApp.exe") -PathType Leaf)) {
+        Fail "dist\portable\PluginBuilderNextGenApp.exe is missing. Run scripts\make-release.cmd first or omit -UseExistingDist."
     }
-    Write-Host "Using existing dist folder." -ForegroundColor DarkGray
+    Write-Host "Using existing dist\portable folder." -ForegroundColor DarkGray
 } else {
     $releaseScript = Join-Path $PSScriptRoot "make-release.ps1"
     if (-not (Test-Path -LiteralPath $releaseScript -PathType Leaf)) {
@@ -167,4 +170,12 @@ if (-not (Test-Path -LiteralPath $setupPath -PathType Leaf)) {
     Fail "Installer was not produced at $setupPath"
 }
 
-Write-Host "Installer: $setupPath" -ForegroundColor Green
+# EN: Also place the installer in dist/installer for local distribution.
+# FR: Placer aussi l'installateur dans dist/installer pour la distribution locale.
+$installerPath = Join-Path $distPath "installer"
+New-Item -ItemType Directory -Path $installerPath -Force | Out-Null
+$distSetupPath = Join-Path $installerPath "PluginBuilderNextGen-$issVersion-win64-setup.exe"
+Copy-Item -LiteralPath $setupPath -Destination $distSetupPath -Force
+
+Write-Host "Installer (release): $setupPath" -ForegroundColor Green
+Write-Host "Installer (dist):    $distSetupPath" -ForegroundColor Green

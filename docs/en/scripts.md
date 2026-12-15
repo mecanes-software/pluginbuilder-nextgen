@@ -4,8 +4,8 @@ The `scripts/` folder contains two helpers:
 
 | Script | Purpose |
 |---|---|
-| `make-release.ps1` / `make-release.cmd` | Creates the portable `dist/` folder and optionally the release ZIP |
-| `make-installer.ps1` / `make-installer.cmd` | Rebuilds `dist/` and compiles the Inno Setup installer |
+| `make-release.ps1` / `make-release.cmd` | Creates `dist/portable`, reserves `dist/installer` and optionally creates the release ZIP |
+| `make-installer.ps1` / `make-installer.cmd` | Rebuilds `dist/portable` and compiles the Inno Setup installer into `dist/installer` |
 
 The `.cmd` files are thin wrappers around the `.ps1` files. They call PowerShell
 with the execution policy bypassed and pause at the end only when started
@@ -29,16 +29,21 @@ upload or sign anything.
 2. Resolves the Release executable. If `-ExePath` is omitted, it searches the
    repository and its parent for Release build directories containing
    `PluginBuilderNextGenApp.exe`, then keeps the most recently modified one.
-3. Removes any previous `dist/` and recreates it.
-4. Copies only the executable into `dist\PluginBuilderNextGenApp.exe`.
-5. Runs `windeployqt` from inside `dist` with:
+3. Removes any previous `dist/` and recreates both `dist/portable` and
+   `dist/installer`.
+4. Copies only the executable into `dist\portable\PluginBuilderNextGenApp.exe`.
+5. Runs `winddeployqt` from inside `dist\portable` with:
    - `--release`
    - `--compiler-runtime`
-   - `--qmldir ..\PluginBuilderNextGen\PluginBuilderNextGenContent`
+   - `--qmldir <repository>\PluginBuilderNextGen\PluginBuilderNextGenContent`
 6. Copies `LICENSE`, `README.md`, `README_FR.md` and `docs/images/` into
-   `dist`. The images keep the README screenshots working inside the package.
-7. With `-Zip`, reads `PB_VERSION` from `PluginBuilderNextGen\CMakeLists.txt`
-   and creates `release\PluginBuilderNextGen-<version>-win64.zip`.
+   `dist\portable`. The images keep the README screenshots working inside the
+   package.
+7. Writes `dist\README.txt` pointing to the portable executable and the expected
+   installer path.
+8. With `-Zip`, reads `PB_VERSION` from `PluginBuilderNextGen\CMakeLists.txt`
+   and creates `release\PluginBuilderNextGen-<version>-win64.zip` from the
+   contents of `dist\portable`, so the executable stays at the ZIP root.
 
 ### Parameters
 
@@ -46,7 +51,7 @@ upload or sign anything.
 |---|---|---|
 | `-ExePath` | auto-detect | Path to `PluginBuilderNextGenApp.exe` or its Release build directory |
 | `-QtDir` | `C:\Qt\6.11.1\mingw_64` | Qt kit containing `bin\windeployqt.exe` |
-| `-DistDir` | `dist` | Output folder name, relative to the repository root |
+| `-DistDir` | `dist` | Distribution folder name; creates `<name>\portable` and `<name>\installer` |
 | `-Zip` | off | Also creates the versioned ZIP under `release/` |
 
 ### Examples
@@ -61,7 +66,7 @@ upload or sign anything.
 # Let the script find a Release build under the repository or its parent
 .\scripts\make-release.cmd
 
-# Use another Qt kit and a custom output folder
+# Use another Qt kit and a custom distribution folder
 .\scripts\make-release.cmd -ExePath "<Qt-Creator-build-dir>" -QtDir "<Qt-kit-dir>" -DistDir "dist-test"
 
 # PowerShell directly
@@ -72,15 +77,19 @@ upload or sign anything.
 
 ```text
 dist\
-  PluginBuilderNextGenApp.exe
-  Qt6*.dll
-  platforms\
-  qml\
-  ...
-  LICENSE
-  README.md
-  README_FR.md
-  docs\images\
+  README.txt
+  portable\
+    PluginBuilderNextGenApp.exe
+    Qt6*.dll
+    platforms\
+    qml\
+    ...
+    LICENSE
+    README.md
+    README_FR.md
+    docs\images\
+  installer\
+    PluginBuilderNextGen-<version>-win64-setup.exe   (after make-installer)
 
 release\PluginBuilderNextGen-<version>-win64.zip   (with -Zip)
 ```
@@ -91,13 +100,14 @@ release\PluginBuilderNextGen-<version>-win64.zip   (with -Zip)
 
 1. Locates `ISCC.exe` from Inno Setup 6 or 7. It checks `PATH`, the uninstall
    registry entries, standard `Program Files` locations and `LocalAppData`.
-2. Unless `-UseExistingDist` is passed, runs `make-release.ps1` first so `dist/`
-   and optionally the ZIP are fresh.
+2. Unless `-UseExistingDist` is passed, runs `make-release.ps1` first so
+   `dist/portable` and optionally the ZIP are fresh.
 3. Checks that `PB_VERSION` in `PluginBuilderNextGen\CMakeLists.txt` matches
    `MyAppVersion` in `installer\PluginBuilderNextGen.iss`. A mismatch stops the
    build with a clear error.
-4. Compiles `installer\PluginBuilderNextGen.iss` with Inno Setup.
-5. Prints and verifies the resulting setup path.
+4. Compiles `installer\PluginBuilderNextGen.iss` with Inno Setup. The installer
+   reads its files from `dist\portable`.
+5. Copies the setup from `release\` into `dist\installer\` and verifies it.
 
 ### Parameters
 
@@ -106,16 +116,16 @@ release\PluginBuilderNextGen-<version>-win64.zip   (with -Zip)
 | `-ExePath` | auto-detect | Forwarded to `make-release.ps1` |
 | `-QtDir` | `C:\Qt\6.11.1\mingw_64` | Forwarded to `make-release.ps1` |
 | `-Iscc` | auto-detect | Explicit path to `ISCC.exe` |
-| `-UseExistingDist` | off | Skip `make-release.ps1` and use the current `dist/` |
+| `-UseExistingDist` | off | Skip `make-release.ps1` and use the current `dist/portable` |
 | `-Zip` | off | Also create the portable ZIP through `make-release.ps1` |
 
 ### Examples
 
 ```powershell
-# Rebuild dist, create the ZIP and compile the installer
+# Rebuild dist/portable, create the ZIP and compile the installer
 .\scripts\make-installer.cmd -ExePath "<Qt-Creator-build-dir>" -Zip
 
-# Compile only the installer from an existing dist/
+# Compile only the installer from an existing dist/portable
 .\scripts\make-installer.cmd -UseExistingDist
 
 # Use a non-standard Inno Setup installation
@@ -129,6 +139,7 @@ release\PluginBuilderNextGen-<version>-win64.zip   (with -Zip)
 
 ```text
 release\PluginBuilderNextGen-<version>-win64-setup.exe
+dist\installer\PluginBuilderNextGen-<version>-win64-setup.exe
 ```
 
 ## Installer script
@@ -143,7 +154,8 @@ release\PluginBuilderNextGen-<version>-win64-setup.exe
 - Start Menu shortcut and optional desktop shortcut;
 - stable `AppId`, uninstaller and optional post-install launch.
 
-To install for all users in `Program Files`, change:
+Its source files come from `dist\portable`. To install for all users in
+`Program Files`, change:
 
 ```ini
 PrivilegesRequired=admin
@@ -154,8 +166,8 @@ Then rebuild the installer.
 
 ## Signing
 
-The scripts produce an unsigned executable and installer by default. For a
-free option on an eligible OSI open-source project, apply to
+The scripts produce an unsigned executable and installer by default. For a free
+option on an eligible OSI open-source project, apply to
 [SignPath Foundation](https://signpath.org/apply). The certificate is issued to
 the foundation and signing runs in CI with an HSM. Certum Open Source is a paid
 individual certificate (from about EUR 49 per year); Azure Trusted Signing is a
@@ -170,4 +182,4 @@ paid subscription; a self-signed certificate is only for local tests.
 | `Expected PluginBuilderNextGenApp.exe` | Point `-ExePath` at `PluginBuilderNextGenApp.exe` or its directory |
 | `ISCC.exe not found` | Install Inno Setup 6/7 or pass `-Iscc "<path-to-ISCC.exe>"` |
 | `Version mismatch` | Update `MyAppVersion` in `installer\PluginBuilderNextGen.iss` to match `PB_VERSION` |
-| `dist\PluginBuilderNextGenApp.exe is missing` | Run `make-release.cmd` first or omit `-UseExistingDist` |
+| `dist\portable\PluginBuilderNextGenApp.exe is missing` | Run `make-release.cmd` first or omit `-UseExistingDist` |

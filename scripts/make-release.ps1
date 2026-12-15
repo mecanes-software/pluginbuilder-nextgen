@@ -4,16 +4,19 @@
     Creates a portable Windows distribution folder from a Release build.
 
 .DESCRIPTION
-    Recreates dist/ at the repository root, copies PluginBuilderNextGenApp.exe
-    into it, runs windeployqt next to the executable, then copies LICENSE,
-    README.md, README_FR.md and docs/images/.
+    Recreates dist/ at the repository root with two subfolders:
+    - dist/portable: the standalone application, Qt runtime, QML modules,
+      licence, README files and docs/images;
+    - dist/installer: reserved for the Inno Setup installer produced by
+      make-installer.ps1.
 
     The Release executable must already exist. Pass -ExePath explicitly, or let
     the script look for PluginBuilderNextGenApp.exe in a Release build directory
     under the repository or its parent.
 
     Use -Zip to also create release/PluginBuilderNextGen-<version>-win64.zip,
-    ready to attach to a GitHub Release.
+    ready to attach to a GitHub Release. The ZIP root contains the contents of
+    dist/portable.
 
 .PARAMETER ExePath
     Path to the Release executable, or to its build directory. Optional when a
@@ -107,19 +110,31 @@ if ([System.IO.Path]::GetFileName($ExePath) -ne "PluginBuilderNextGenApp.exe") {
     Fail "Expected PluginBuilderNextGenApp.exe, got '$ExePath'."
 }
 
-# EN: Recreate the distribution folder and copy only the executable.
-# FR: Recreer le dossier de distribution et copier uniquement l'executable.
+# EN: Read PB_VERSION for the dist README and ZIP name.
+# FR: Lire PB_VERSION pour le README de dist et le nom du ZIP.
+$cmakeLists = Join-Path $repoRoot "PluginBuilderNextGen\CMakeLists.txt"
+$cmakeText = Get-Content -LiteralPath $cmakeLists -Raw
+if ($cmakeText -notmatch 'set\(PB_VERSION\s+"([^"]+)"\)') {
+    Fail "Could not read PB_VERSION from $cmakeLists"
+}
+$version = $Matches[1]
+
+# EN: Recreate dist/ with separate portable and installer folders.
+# FR: Recreer dist/ avec des dossiers distincts portable et installer.
 $distPath = Join-Path $repoRoot $DistDir
 if (Test-Path -LiteralPath $distPath) {
     Remove-Item -LiteralPath $distPath -Recurse -Force
 }
-New-Item -ItemType Directory -Path $distPath -Force | Out-Null
-Copy-Item -LiteralPath $ExePath -Destination (Join-Path $distPath "PluginBuilderNextGenApp.exe") -Force
+$portablePath = Join-Path $distPath "portable"
+$installerPath = Join-Path $distPath "installer"
+New-Item -ItemType Directory -Path $portablePath -Force | Out-Null
+New-Item -ItemType Directory -Path $installerPath -Force | Out-Null
+Copy-Item -LiteralPath $ExePath -Destination (Join-Path $portablePath "PluginBuilderNextGenApp.exe") -Force
 
 # EN: Deploy Qt runtime, plugins and QML modules next to the executable.
 # FR: Deployer le runtime Qt, les plugins et les modules QML a cote de l'executable.
 $qmldir = Join-Path $repoRoot "PluginBuilderNextGen\PluginBuilderNextGenContent"
-Push-Location $distPath
+Push-Location $portablePath
 try {
     Invoke-Checked $windeployqt @(
         "--release",
@@ -131,35 +146,42 @@ try {
     Pop-Location
 }
 
-# EN: Copy the licence, README files and screenshot assets.
-# FR: Copier la licence, les README et les images de capture.
+# EN: Copy the licence, README files and screenshot assets into portable/.
+# FR: Copier la licence, les README et les images de capture dans portable/.
 foreach ($name in @("LICENSE", "README.md", "README_FR.md")) {
     $sourceFile = Join-Path $repoRoot $name
     if (Test-Path -LiteralPath $sourceFile -PathType Leaf) {
-        Copy-Item -LiteralPath $sourceFile -Destination $distPath -Force
+        Copy-Item -LiteralPath $sourceFile -Destination $portablePath -Force
     }
 }
 
 $imagesDir = Join-Path $repoRoot "docs\images"
 if (Test-Path -LiteralPath $imagesDir -PathType Container) {
-    $docsTarget = Join-Path $distPath "docs"
+    $docsTarget = Join-Path $portablePath "docs"
     New-Item -ItemType Directory -Path $docsTarget -Force | Out-Null
     Copy-Item -LiteralPath $imagesDir -Destination $docsTarget -Recurse -Force
 }
 
-Write-Host "Release folder: $distPath" -ForegroundColor Green
-Write-Host "Executable:     $(Join-Path $distPath 'PluginBuilderNextGenApp.exe')" -ForegroundColor Green
+$distReadme = @"
+Plugin Builder Next Gen $version
+
+Portable version: portable\PluginBuilderNextGenApp.exe
+Windows installer: installer\PluginBuilderNextGen-$version-win64-setup.exe
+"@
+[System.IO.File]::WriteAllText(
+    (Join-Path $distPath "README.txt"),
+    $distReadme,
+    (New-Object System.Text.UTF8Encoding($false))
+)
+
+Write-Host "Distribution folder: $distPath" -ForegroundColor Green
+Write-Host "Portable folder:     $portablePath" -ForegroundColor Green
+Write-Host "Installer folder:    $installerPath" -ForegroundColor Green
+Write-Host "Executable:          $(Join-Path $portablePath 'PluginBuilderNextGenApp.exe')" -ForegroundColor Green
 
 # EN: Optionally create the versioned ZIP used by GitHub Releases.
 # FR: Creer optionnellement le ZIP versionne utilise par GitHub Releases.
 if ($Zip) {
-    $cmakeLists = Join-Path $repoRoot "PluginBuilderNextGen\CMakeLists.txt"
-    $cmakeText = Get-Content -LiteralPath $cmakeLists -Raw
-    if ($cmakeText -notmatch 'set\(PB_VERSION\s+"([^"]+)"\)') {
-        Fail "Could not read PB_VERSION from $cmakeLists"
-    }
-    $version = $Matches[1]
-
     $releaseDir = Join-Path $repoRoot "release"
     New-Item -ItemType Directory -Path $releaseDir -Force | Out-Null
     $zipPath = Join-Path $releaseDir "PluginBuilderNextGen-$version-win64.zip"
@@ -167,8 +189,8 @@ if ($Zip) {
         Remove-Item -LiteralPath $zipPath -Force
     }
 
-    Compress-Archive -Path (Join-Path $distPath "*") -DestinationPath $zipPath -CompressionLevel Optimal
-    Write-Host "ZIP:           $zipPath" -ForegroundColor Green
+    Compress-Archive -Path (Join-Path $portablePath "*") -DestinationPath $zipPath -CompressionLevel Optimal
+    Write-Host "ZIP:                 $zipPath" -ForegroundColor Green
 } else {
     Write-Host "Add -Zip to also create release\PluginBuilderNextGen-<version>-win64.zip." -ForegroundColor DarkGray
 }
