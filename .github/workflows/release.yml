@@ -154,7 +154,7 @@ jobs:
           target: "desktop"
           arch: "win64_mingw"
           tools: "tools_mingw1310"
-          modules: "qtquicktimeline"
+          modules: "qtquicktimeline qtshadertools"
           dir: 'C:\'
           cache: true
 
