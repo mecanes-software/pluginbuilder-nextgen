@@ -273,7 +273,35 @@ prête.
 Le résultat est un dossier et un ZIP portables, pas un installateur signé. La
 signature de code et la création d'un installateur sont des étapes séparées.
 
-### 7.2 Alternative en ligne de commande (CI)
+### 7.2 Helper de packaging automatique
+
+Après le build Release, le helper effectue les étapes 3 à 6 en une commande :
+
+```powershell
+.\scripts\make-release.cmd -ExePath "<Qt-Creator-build-dir>\PluginBuilderNextGenApp.exe"
+```
+
+Il recrée `dist/`, copie `PluginBuilderNextGenApp.exe`, lance `windeployqt` avec
+`--release --compiler-runtime --qmldir`, puis copie `LICENSE`, `README.md`,
+`README_FR.md` et `docs/images/`.
+
+Arguments :
+
+- `-ExePath` accepte l'exécutable ou son dossier de build. S'il est omis, le
+  script cherche un dossier de build Release sous le dépôt ou son parent.
+- `-QtDir` remplace le défaut `C:\Qt\6.11.1\mingw_64`.
+- `-Zip` crée aussi `release\PluginBuilderNextGen-<version>-win64.zip`.
+- `-DistDir` change le nom du dossier de sortie. Défaut : `dist`.
+
+Le script PowerShell est `scripts\make-release.ps1` ; l'enveloppe `.cmd` se
+contente de l'appeler avec l'execution policy contournée. Pour lancer le `.ps1`
+directement :
+
+```powershell
+.\scripts\make-release.ps1 -ExePath "<Qt-Creator-build-dir>\PluginBuilderNextGenApp.exe" -Zip
+```
+
+### 7.3 Alternative en ligne de commande (CI)
 
 Pour un build reproductible sans Qt Creator :
 
