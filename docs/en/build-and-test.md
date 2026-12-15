@@ -378,15 +378,20 @@ This produces `dist\portable` like the Qt Creator flow.
 `.github/workflows/release.yml` automates the version, tag, build, tests, ZIP,
 installer and GitHub Release publication.
 
-Two triggers:
+Triggers:
 
-- **Manual:** open **Actions → Release → Run workflow**, enter the version in
-  `X.Y.Z` format and optionally mark it as a pre-release. The workflow checks
-  out `main`, updates `PB_VERSION`, `MyAppVersion` and the versioned file names
-  in the documentation with `scripts/bump-version.ps1`, commits the change,
-  creates and pushes the tag `vX.Y.Z`.
-- **Tag push:** push an existing tag `vX.Y.Z` whose commit already has the
-  matching `PB_VERSION` and `MyAppVersion`.
+- **Push to `main` changing the version files:** when
+  `PluginBuilderNextGen/CMakeLists.txt` or `installer/PluginBuilderNextGen.iss`
+  changes on `main`, the workflow reads `PB_VERSION` and verifies
+  `MyAppVersion`. If the release `vX.Y.Z` already exists it stops without
+  rebuilding; otherwise it builds, tests, creates the tag `vX.Y.Z` and publishes
+  the release. To prepare a new version locally, run
+  `.\scripts\bump-version.ps1 -Version X.Y.Z`, commit and push `main`.
+- **Tag push:** pushing a tag `vX.Y.Z` whose commit already has the matching
+  `PB_VERSION` and `MyAppVersion` rebuilds and publishes or updates the release.
+- **Manual:** open **Actions → Release → Run workflow**. Leave the version empty
+  to use the current `PB_VERSION`, or enter `X.Y.Z` to update and commit the
+  version files to `main` first. The pre-release checkbox is optional.
 
 The job runs on `windows-latest`, installs Qt 6.11.1 MinGW and Inno Setup,
 builds Release, runs the CTest suites, calls

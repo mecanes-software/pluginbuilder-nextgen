@@ -95,9 +95,12 @@ The equivalent manual steps are documented in
 reference, with every parameter and common error, is in
 [docs/en/scripts.md](docs/en/scripts.md).
 
-GitHub Actions can handle the full release: version bump, tag, tests, ZIP,
-installer and bilingual release notes. Run **Actions → Release → Run workflow**
-with the version number, or push a tag `vX.Y.Z`.
+GitHub Actions handles the full release. Push a commit to `main` that changes
+`PB_VERSION` and `MyAppVersion` (for example with
+`scripts/bump-version.ps1 -Version X.Y.Z`) and the workflow runs the tests,
+builds the ZIP and installer, creates the tag `vX.Y.Z` and publishes the release
+with bilingual notes. Pushing a `vX.Y.Z` tag or running **Actions → Release →
+Run workflow** is also supported.
 
 ## Tests
 

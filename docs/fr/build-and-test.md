@@ -386,15 +386,22 @@ Ce flux produit `dist\portable` comme le flux Qt Creator.
 `.github/workflows/release.yml` automatise la version, le tag, le build, les
 tests, le ZIP, l'installateur et la publication de la GitHub Release.
 
-Deux déclencheurs :
+Déclencheurs :
 
-- **Manuel :** ouvrir **Actions → Release → Run workflow**, saisir la version au
-  format `X.Y.Z` et éventuellement la marquer comme pré-release. Le workflow
-  récupère `main`, met à jour `PB_VERSION`, `MyAppVersion` et les noms de
-  fichiers versionnés dans la documentation avec `scripts/bump-version.ps1`,
-  committe la modification, crée et pousse le tag `vX.Y.Z`.
-- **Push de tag :** pousser un tag existant `vX.Y.Z` dont le commit contient
-  déjà les `PB_VERSION` et `MyAppVersion` correspondants.
+- **Push sur `main` modifiant les fichiers de version :** quand
+  `PluginBuilderNextGen/CMakeLists.txt` ou `installer/PluginBuilderNextGen.iss`
+  change sur `main`, le workflow lit `PB_VERSION` et vérifie `MyAppVersion`. Si
+  la release `vX.Y.Z` existe déjà, il s'arrête sans recompiler ; sinon il
+  compile, teste, crée le tag `vX.Y.Z` et publie la release. Pour préparer une
+  nouvelle version en local, lancer `.\scripts\bump-version.ps1 -Version X.Y.Z`,
+  committer et pousser `main`.
+- **Push de tag :** pousser un tag `vX.Y.Z` dont le commit contient déjà les
+  `PB_VERSION` et `MyAppVersion` correspondants recompile et publie ou met à
+  jour la release.
+- **Manuel :** ouvrir **Actions → Release → Run workflow**. Laisser la version
+  vide pour utiliser le `PB_VERSION` courant, ou saisir `X.Y.Z` pour mettre à
+  jour et committer d'abord les fichiers de version sur `main`. La case
+  pré-release est optionnelle.
 
 Le job s'exécute sur `windows-latest`, installe Qt 6.11.1 MinGW et Inno Setup,
 compile en Release, lance les suites CTest, appelle
