@@ -389,15 +389,25 @@ When a push to `main` changes `PluginBuilderNextGen/CMakeLists.txt` or
 5. Build Release and run the CTest suites.
 6. Create the portable ZIP and the installer.
 7. Create and push the tag `v<version>` only if the build and tests succeeded.
-8. Publish the GitHub Release with the ZIP, the installer and the English and
-   French notes.
+8. Publish the GitHub Release with the ZIP, the installer, the required news
+   files for that version and the English and French notes.
 
-To publish a new version:
+Each release must have two news files:
+
+```text
+.github\release-notes\<version>.en.md
+.github\release-notes\<version>.fr.md
+```
+
+The French file is the translation of the English file. The workflow fails
+before building if either file is missing or empty.
+
+To publish a new version, first create both news files for the version, then:
 
 ```powershell
 .\scripts\bump-version.ps1 -Version 1.0.1
 
-git add PluginBuilderNextGen/CMakeLists.txt installer/PluginBuilderNextGen.iss README.md README_FR.md docs/en/build-and-test.md docs/fr/build-and-test.md
+git add PluginBuilderNextGen/CMakeLists.txt installer/PluginBuilderNextGen.iss README.md README_FR.md docs/en/build-and-test.md docs/fr/build-and-test.md .github/release-notes/1.0.1.en.md .github/release-notes/1.0.1.fr.md
 git commit -m "chore(release): prepare version 1.0.1"
 git push origin main
 ```
@@ -427,8 +437,10 @@ PluginBuilderNextGen-<version>-win64.zip
 PluginBuilderNextGen-<version>-win64-setup.exe
 ```
 
-The release description comes from `.github/release-notes-template.md`: a
-short English section followed by its French translation. The workflow needs
+The release description comes from `.github/release-notes-template.md` plus
+the required version news files `.github/release-notes/<version>.en.md` and
+`.github/release-notes/<version>.fr.md`: a short English section followed by
+its French translation. The workflow needs
 `contents: write` permission; the manual trigger pushes the version commit and
 tag to `main`. Binaries remain unsigned until a signing provider such as
 SignPath Foundation is configured separately.

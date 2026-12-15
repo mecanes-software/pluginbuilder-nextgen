@@ -1,5 +1,7 @@
 ## English
 
+{{NEWS_EN}}
+
 ### Downloads
 
 - **Windows installer (recommended):** `PluginBuilderNextGen-{{VERSION}}-win64-setup.exe`
@@ -20,6 +22,8 @@ Plugin Builder Next Gen {{VERSION}} for Windows x64.
 - The portable ZIP works without installing Qt or the application.
 
 ## Français
+
+{{NEWS_FR}}
 
 ### Téléchargements
 

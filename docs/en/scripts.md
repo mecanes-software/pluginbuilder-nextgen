@@ -168,9 +168,19 @@ exists, it skips the build. Prepare a new version locally with
 The workflow can also be started manually through **Actions → Release → Run
 workflow**. Leave the version empty to use the current `PB_VERSION`, or enter a
 new version to let the workflow update and commit the version files first.
-Pushing a tag `vX.Y.Z` runs the same build and release steps. Release notes come
-from `.github/release-notes-template.md`: a short English version followed by
-its French translation.
+Pushing a tag `vX.Y.Z` runs the same build and release steps.
+
+Each release requires two news files:
+
+```text
+.github\release-notes\<version>.en.md
+.github\release-notes\<version>.fr.md
+```
+
+The English file contains the news for that version; the French file is its
+translation. `.github/release-notes-template.md` wraps them in the download,
+requirements and notes sections. The workflow fails before building if either
+file is missing or empty.
 
 The numbered workflow and the exact commands to publish a new version are in
 [Build & test §7.5](build-and-test.md#75-github-actions-release).
