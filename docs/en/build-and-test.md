@@ -389,20 +389,23 @@ When a push to `main` changes `PluginBuilderNextGen/CMakeLists.txt` or
 5. Build Release and run the CTest suites.
 6. Create the portable ZIP and the installer.
 7. Create and push the tag `v<version>` only if the build and tests succeeded.
-8. Publish the GitHub Release with the ZIP, the installer, the required news
+8. Publish the GitHub Release with the ZIP, the installer, the required note
    files for that version and the English and French notes.
 
-Each release must have two news files:
+Each release must have two release note files:
 
 ```text
 .github\release-notes\<version>.en.md
 .github\release-notes\<version>.fr.md
 ```
 
-The French file is the translation of the English file. The workflow fails
-before building if either file is missing or empty.
+The French file is the translation of the English file. Each file can contain
+several sections, for example `### News`, `### Changes and improvements` and
+`### Fixes and reliability`. The workflow fails before building if either file
+is missing or empty.
 
-To publish a new version, first create both news files for the version, then:
+To publish a new version, first create both release note files for the version,
+then:
 
 ```powershell
 .\scripts\bump-version.ps1 -Version 1.0.1
@@ -438,7 +441,7 @@ PluginBuilderNextGen-<version>-win64-setup.exe
 ```
 
 The release description comes from `.github/release-notes-template.md` plus
-the required version news files `.github/release-notes/<version>.en.md` and
+the required version note files `.github/release-notes/<version>.en.md` and
 `.github/release-notes/<version>.fr.md`: a short English section followed by
 its French translation. The workflow needs
 `contents: write` permission; the manual trigger pushes the version commit and
