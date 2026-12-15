@@ -149,7 +149,7 @@ jobs:
         if: steps.version.outputs.should_release == 'true'
         uses: jurplel/install-qt-action@v4
         with:
-          version: "6.11.1"
+          version: "6.8.3"
           host: "windows"
           target: "desktop"
           arch: "win64_mingw"

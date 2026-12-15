@@ -392,7 +392,8 @@ Quand un push sur `main` modifie `PluginBuilderNextGen/CMakeLists.txt` ou
 1. Lecture de `PB_VERSION`.
 2. Vérification que `MyAppVersion` correspond.
 3. Si la release `v<version>` existe déjà, le workflow s'arrête sans reconstruire.
-4. Sinon, installation de Qt 6.11.1 MinGW et Inno Setup.
+4. Sinon, installation de Qt 6.8.3 MinGW (la version minimale supportée) et
+   Inno Setup.
 5. Build Release et tests CTest.
 6. Création du ZIP portable et de l'installateur.
 7. Création et push du tag `v<version>` seulement si le build et les tests réussissent.
@@ -427,7 +428,7 @@ Autres déclencheurs :
   jour et committer d'abord les fichiers de version sur `main`. La case
   pré-release est optionnelle.
 
-Le job s'exécute sur `windows-latest`, installe Qt 6.11.1 MinGW et Inno Setup,
+Le job s'exécute sur `windows-latest`, installe Qt 6.8.3 MinGW et Inno Setup,
 compile en Release, lance les suites CTest, appelle
 `scripts/make-installer.ps1 -Zip`, puis publie une GitHub Release avec :
 

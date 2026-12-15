@@ -384,7 +384,8 @@ When a push to `main` changes `PluginBuilderNextGen/CMakeLists.txt` or
 1. Read `PB_VERSION`.
 2. Check that `MyAppVersion` matches.
 3. If release `v<version>` already exists, stop without rebuilding.
-4. Otherwise install Qt 6.11.1 MinGW and Inno Setup.
+4. Otherwise install Qt 6.8.3 MinGW (the minimum supported version) and Inno
+   Setup.
 5. Build Release and run the CTest suites.
 6. Create the portable ZIP and the installer.
 7. Create and push the tag `v<version>` only if the build and tests succeeded.
@@ -417,7 +418,7 @@ Other triggers:
   to use the current `PB_VERSION`, or enter `X.Y.Z` to update and commit the
   version files to `main` first. The pre-release checkbox is optional.
 
-The job runs on `windows-latest`, installs Qt 6.11.1 MinGW and Inno Setup,
+The job runs on `windows-latest`, installs Qt 6.8.3 MinGW and Inno Setup,
 builds Release, runs the CTest suites, calls
 `scripts/make-installer.ps1 -Zip`, then publishes a GitHub Release with:
 
