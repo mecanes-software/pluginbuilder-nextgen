@@ -373,6 +373,36 @@ Copy-Item .\build-release\PluginBuilderNextGenApp.exe .\dist\portable
 
 This produces `dist\portable` like the Qt Creator flow.
 
+### 7.5 GitHub Actions release
+
+`.github/workflows/release.yml` automates the version, tag, build, tests, ZIP,
+installer and GitHub Release publication.
+
+Two triggers:
+
+- **Manual:** open **Actions → Release → Run workflow**, enter the version in
+  `X.Y.Z` format and optionally mark it as a pre-release. The workflow checks
+  out `main`, updates `PB_VERSION`, `MyAppVersion` and the versioned file names
+  in the documentation with `scripts/bump-version.ps1`, commits the change,
+  creates and pushes the tag `vX.Y.Z`.
+- **Tag push:** push an existing tag `vX.Y.Z` whose commit already has the
+  matching `PB_VERSION` and `MyAppVersion`.
+
+The job runs on `windows-latest`, installs Qt 6.11.1 MinGW and Inno Setup,
+builds Release, runs the CTest suites, calls
+`scripts/make-installer.ps1 -Zip`, then publishes a GitHub Release with:
+
+```text
+PluginBuilderNextGen-<version>-win64.zip
+PluginBuilderNextGen-<version>-win64-setup.exe
+```
+
+The release description comes from `.github/release-notes-template.md`: a
+short English section followed by its French translation. The workflow needs
+`contents: write` permission; the manual trigger pushes the version commit and
+tag to `main`. Binaries remain unsigned until a signing provider such as
+SignPath Foundation is configured separately.
+
 ## 8. Troubleshooting
 
 ### `CMakeCache.txt directory ... is different`

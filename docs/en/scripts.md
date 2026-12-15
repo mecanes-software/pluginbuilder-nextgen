@@ -6,6 +6,7 @@ The `scripts/` folder contains two helpers:
 |---|---|
 | `make-release.ps1` / `make-release.cmd` | Creates `dist/portable`, reserves `dist/installer` and optionally creates the release ZIP |
 | `make-installer.ps1` / `make-installer.cmd` | Rebuilds `dist/portable` and compiles the Inno Setup installer into `dist/installer` |
+| `bump-version.ps1` | Updates `PB_VERSION`, `MyAppVersion` and versioned documentation examples; used by the GitHub Actions release workflow |
 
 The `.cmd` files are thin wrappers around the `.ps1` files. They call PowerShell
 with the execution policy bypassed and pause at the end only when started
@@ -141,6 +142,29 @@ release\PluginBuilderNextGen-<version>-win64.zip   (with -Zip)
 release\PluginBuilderNextGen-<version>-win64-setup.exe
 dist\installer\PluginBuilderNextGen-<version>-win64-setup.exe
 ```
+
+## `bump-version` and GitHub Actions
+
+`bump-version.ps1` updates:
+
+- `PB_VERSION` in `PluginBuilderNextGen\CMakeLists.txt`;
+- `MyAppVersion` in `installer\PluginBuilderNextGen.iss`;
+- versioned release file names in `README.md`, `README_FR.md`,
+  `docs/en/build-and-test.md` and `docs/fr/build-and-test.md`.
+
+It only edits files. It never commits, tags or pushes.
+
+```powershell
+.\scripts\bump-version.ps1 -Version 1.0.1
+```
+
+`.github/workflows/release.yml` uses it when the workflow is started manually
+through **Actions → Release → Run workflow**. The workflow updates the version,
+commits it to `main`, creates the tag `vX.Y.Z`, builds Release, runs the tests,
+creates the ZIP and installer, and publishes the GitHub Release. Pushing a tag
+`vX.Y.Z` runs the same build and release steps without editing files. Release
+notes come from `.github/release-notes-template.md`: a short English version
+followed by its French translation.
 
 ## Installer script
 

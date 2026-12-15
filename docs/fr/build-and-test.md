@@ -381,6 +381,37 @@ Copy-Item .\build-release\PluginBuilderNextGenApp.exe .\dist\portable
 
 Ce flux produit `dist\portable` comme le flux Qt Creator.
 
+### 7.5 Release GitHub Actions
+
+`.github/workflows/release.yml` automatise la version, le tag, le build, les
+tests, le ZIP, l'installateur et la publication de la GitHub Release.
+
+Deux déclencheurs :
+
+- **Manuel :** ouvrir **Actions → Release → Run workflow**, saisir la version au
+  format `X.Y.Z` et éventuellement la marquer comme pré-release. Le workflow
+  récupère `main`, met à jour `PB_VERSION`, `MyAppVersion` et les noms de
+  fichiers versionnés dans la documentation avec `scripts/bump-version.ps1`,
+  committe la modification, crée et pousse le tag `vX.Y.Z`.
+- **Push de tag :** pousser un tag existant `vX.Y.Z` dont le commit contient
+  déjà les `PB_VERSION` et `MyAppVersion` correspondants.
+
+Le job s'exécute sur `windows-latest`, installe Qt 6.11.1 MinGW et Inno Setup,
+compile en Release, lance les suites CTest, appelle
+`scripts/make-installer.ps1 -Zip`, puis publie une GitHub Release avec :
+
+```text
+PluginBuilderNextGen-<version>-win64.zip
+PluginBuilderNextGen-<version>-win64-setup.exe
+```
+
+La description de la release vient de `.github/release-notes-template.md` : une
+courte section en anglais suivie de sa traduction française. Le workflow a
+besoin de la permission `contents: write` ; le déclenchement manuel pousse le
+commit de version et le tag sur `main`. Les binaires restent non signés tant
+qu'un fournisseur de signature comme SignPath Foundation n'est pas configuré
+séparément.
+
 ## 8. Dépannage
 
 ### `CMakeCache.txt directory ... is different`

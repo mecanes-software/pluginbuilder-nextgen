@@ -95,6 +95,10 @@ The equivalent manual steps are documented in
 reference, with every parameter and common error, is in
 [docs/en/scripts.md](docs/en/scripts.md).
 
+GitHub Actions can handle the full release: version bump, tag, tests, ZIP,
+installer and bilingual release notes. Run **Actions → Release → Run workflow**
+with the version number, or push a tag `vX.Y.Z`.
+
 ## Tests
 
 ```bash

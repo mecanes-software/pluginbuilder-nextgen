@@ -101,6 +101,10 @@ Les étapes manuelles équivalentes sont dans
 des scripts, avec chaque paramètre et les erreurs courantes, est dans
 [docs/fr/scripts.md](docs/fr/scripts.md).
 
+GitHub Actions peut gérer toute la release : version, tag, tests, ZIP,
+installateur et notes de version bilingues. Lancer **Actions → Release → Run
+workflow** avec le numéro de version, ou pousser un tag `vX.Y.Z`.
+
 ## Tests
 
 ```bash
