@@ -8,6 +8,7 @@ PluginBuilderNextGenApp-*/
 # Portable release output (dist/ and ZIP built by hand)
 dist/
 release/
+PluginBuilderNextGen-*-win64.zip
 
 # ─── CMake ─────────────────────────────────────────────────────────────────
 CMakeCache.txt

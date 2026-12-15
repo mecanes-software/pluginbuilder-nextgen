@@ -1,5 +1,22 @@
 # Interface QML
 
+## Captures d'écran
+
+Ces captures utilisent des données de démonstration (`C:/Demo/...`) ; aucun
+chemin utilisateur n'est affiché.
+
+### Écran principal
+
+![Écran principal avec un job en file sélectionné](../images/main-screen.png)
+
+### Settings — Unreal Engine
+
+![Réglages Unreal Engine](../images/settings-unreal-engine.png)
+
+### Settings — Build
+
+![Réglages Build](../images/settings-build.png)
+
 ## 1. Modules et fichiers
 
 L'interface est séparée en deux modules QML :

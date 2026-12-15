@@ -1,5 +1,21 @@
 # QML UI
 
+## Screenshots
+
+These captures use demo data (`C:/Demo/...`); no user path is shown.
+
+### Main screen
+
+![Main screen with a queued job selected](../images/main-screen.png)
+
+### Settings — Unreal Engine
+
+![Unreal Engine settings](../images/settings-unreal-engine.png)
+
+### Settings — Build
+
+![Build settings](../images/settings-build.png)
+
 ## 1. Modules and files
 
 The UI is split into two QML modules:
