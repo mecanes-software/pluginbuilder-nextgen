@@ -398,19 +398,21 @@ Quand un push sur `main` modifie `PluginBuilderNextGen/CMakeLists.txt` ou
 6. Création du ZIP portable et de l'installateur.
 7. Création et push du tag `v<version>` seulement si le build et les tests réussissent.
 8. Publication de la GitHub Release avec le ZIP, l'installateur, les fichiers de
-   news obligatoires pour cette version et les notes EN/FR.
+   notes obligatoires pour cette version et les notes EN/FR.
 
-Chaque release doit avoir deux fichiers de news :
+Chaque release doit avoir deux fichiers de notes de version :
 
 ```text
 .github\release-notes\<version>.en.md
 .github\release-notes\<version>.fr.md
 ```
 
-Le fichier français est la traduction du fichier anglais. Le workflow échoue
-avant le build si l'un des deux fichiers manque ou est vide.
+Le fichier français est la traduction du fichier anglais. Chaque fichier peut
+contenir plusieurs sections, par exemple `### Nouveautés`,
+`### Modifications et améliorations` et `### Corrections et fiabilité`. Le
+workflow échoue avant le build si l'un des deux fichiers manque ou est vide.
 
-Pour publier une nouvelle version, créer d'abord les deux fichiers de news pour
+Pour publier une nouvelle version, créer d'abord les deux fichiers de notes pour
 cette version, puis :
 
 ```powershell
@@ -450,7 +452,7 @@ PluginBuilderNextGen-<version>-win64-setup.exe
 ```
 
 La description de la release vient de `.github/release-notes-template.md` et
-des fichiers de news obligatoires `.github/release-notes/<version>.en.md` et
+des fichiers de notes obligatoires `.github/release-notes/<version>.en.md` et
 `.github/release-notes/<version>.fr.md` : une
 courte section en anglais suivie de sa traduction française. Le workflow a
 besoin de la permission `contents: write` ; le déclenchement manuel pousse le

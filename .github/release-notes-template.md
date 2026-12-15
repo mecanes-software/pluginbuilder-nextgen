@@ -1,6 +1,6 @@
 ## English
 
-{{NEWS_EN}}
+{{VERSION_NOTES_EN}}
 
 ### Downloads
 
@@ -23,7 +23,7 @@ Plugin Builder Next Gen {{VERSION}} for Windows x64.
 
 ## Français
 
-{{NEWS_FR}}
+{{VERSION_NOTES_FR}}
 
 ### Téléchargements
 
