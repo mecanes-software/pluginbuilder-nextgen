@@ -14,16 +14,16 @@ techniques ont été prises.
 
 ## Ordre de lecture
 
-1. [Architecture](architecture.md) — couches, modèle job/tâche, ordonnancement,
+1. [Architecture](architecture.md) : couches, modèle job/tâche, ordonnancement,
    flux de données.
-2. [Backend](backend.md) — classes PbCore, adaptateurs QML, persistance, logs.
-3. [Interface QML](ui.md) — écrans, composants, thème, bindings et dialogues.
-4. [Build & tests](build-and-test.md) — chaîne d'outils, CMake, tests,
+2. [Backend](backend.md) : classes PbCore, adaptateurs QML, persistance, logs.
+3. [Interface QML](ui.md) : écrans, composants, thème, bindings et dialogues.
+4. [Build & tests](build-and-test.md) : chaîne d'outils, CMake, tests,
    déploiement.
-5. [Configuration](configuration.md) — clés QSettings, détection UE, schéma JSON.
-6. [Sécurité & limites](security.md) — frontières de confiance et non-objectifs.
-7. [FAQ](faq.md) — questions courantes et dépannage.
-8. [Contribuer](contributing.md) — style, commentaires, tests et relecture.
+5. [Configuration](configuration.md) : clés QSettings, détection UE, schéma JSON.
+6. [Sécurité & limites](security.md) : frontières de confiance et non-objectifs.
+7. [FAQ](faq.md) : questions courantes et dépannage.
+8. [Contribuer](contributing.md) : style, commentaires, tests et relecture.
 
 ## En bref
 
@@ -34,7 +34,7 @@ techniques ont été prises.
 | Build | CMake 3.21.1+, kit de référence MinGW 13.1 |
 | Qt de référence | 6.11.1 MinGW 64 bits |
 | Persistance | JSON (`jobs.json`) + `QSettings` |
-| Tests | Qt Test / CTest — 11 suites |
+| Tests | Qt Test / CTest : 11 suites |
 | Licence | MIT |
 
 ## Captures d'écran
@@ -72,13 +72,13 @@ réussi.
 ```text
 PluginBuilderNextGen/
 ├─ App/
-│  ├─ core/                  PbCore — logique métier, Qt Core uniquement
+│  ├─ core/                  PbCore : logique métier, Qt Core uniquement
 │  │  ├─ model/              types job/tâche, agrégation des statuts
 │  │  ├─ exec/               ordonnanceur, runner, commande UAT, parseur
 │  │  ├─ config/             registre et détection Unreal Engine
 │  │  ├─ io/                 journal par job
 │  │  └─ post/               pipeline de packaging et archivage
-│  ├─ *.cpp                  adaptateurs QML (modèles, contrôleurs)
+│  ├─ *.cpp                  adaptateurs pour le QML (modèles, contrôleurs)
 │  └─ main.cpp               graphe d'objets et propriétés de contexte QML
 ├─ PluginBuilderNextGen/     module singleton QML
 ├─ PluginBuilderNextGenContent/  écrans et composants QML
@@ -88,7 +88,7 @@ PluginBuilderNextGen/
 libs/QApi/                   bibliothèque HTTP (sous-module), vérification de mise à jour
 ```
 
-`PbCore` dépend volontairement de Qt Core seul — pas de Quick, pas de Widgets,
+`PbCore` dépend volontairement de Qt Core seul : pas de Quick, pas de Widgets,
 pas de QML. C'est ce qui permet aux tests de la lier directement et d'exercer
 l'ordonnanceur sans lancer d'interface graphique.
 
