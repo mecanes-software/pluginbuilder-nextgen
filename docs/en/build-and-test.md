@@ -378,15 +378,39 @@ This produces `dist\portable` like the Qt Creator flow.
 `.github/workflows/release.yml` automates the version, tag, build, tests, ZIP,
 installer and GitHub Release publication.
 
-Triggers:
+When a push to `main` changes `PluginBuilderNextGen/CMakeLists.txt` or
+`installer/PluginBuilderNextGen.iss`, the workflow runs:
 
-- **Push to `main` changing the version files:** when
-  `PluginBuilderNextGen/CMakeLists.txt` or `installer/PluginBuilderNextGen.iss`
-  changes on `main`, the workflow reads `PB_VERSION` and verifies
-  `MyAppVersion`. If the release `vX.Y.Z` already exists it stops without
-  rebuilding; otherwise it builds, tests, creates the tag `vX.Y.Z` and publishes
-  the release. To prepare a new version locally, run
-  `.\scripts\bump-version.ps1 -Version X.Y.Z`, commit and push `main`.
+1. Read `PB_VERSION`.
+2. Check that `MyAppVersion` matches.
+3. If release `v<version>` already exists, stop without rebuilding.
+4. Otherwise install Qt 6.11.1 MinGW and Inno Setup.
+5. Build Release and run the CTest suites.
+6. Create the portable ZIP and the installer.
+7. Create and push the tag `v<version>` only if the build and tests succeeded.
+8. Publish the GitHub Release with the ZIP, the installer and the English and
+   French notes.
+
+To publish a new version:
+
+```powershell
+.\scripts\bump-version.ps1 -Version 1.0.1
+
+git add PluginBuilderNextGen/CMakeLists.txt installer/PluginBuilderNextGen.iss README.md README_FR.md docs/en/build-and-test.md docs/fr/build-and-test.md
+git commit -m "chore(release): prepare version 1.0.1"
+git push origin main
+```
+
+The workflow does the rest without any click in GitHub. Replace `1.0.1` with
+the version you want to publish.
+
+For the current `1.0.0` version, push the tag `v1.0.0` or run the workflow
+manually with an empty version input, since the version files already contain
+`1.0.0`.
+
+Other triggers:
+
+- **Push to `main` changing the version files:** automatic flow described above.
 - **Tag push:** pushing a tag `vX.Y.Z` whose commit already has the matching
   `PB_VERSION` and `MyAppVersion` rebuilds and publishes or updates the release.
 - **Manual:** open **Actions → Release → Run workflow**. Leave the version empty

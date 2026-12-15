@@ -386,15 +386,39 @@ Ce flux produit `dist\portable` comme le flux Qt Creator.
 `.github/workflows/release.yml` automatise la version, le tag, le build, les
 tests, le ZIP, l'installateur et la publication de la GitHub Release.
 
-Déclencheurs :
+Quand un push sur `main` modifie `PluginBuilderNextGen/CMakeLists.txt` ou
+`installer/PluginBuilderNextGen.iss`, le workflow s'exécute :
 
-- **Push sur `main` modifiant les fichiers de version :** quand
-  `PluginBuilderNextGen/CMakeLists.txt` ou `installer/PluginBuilderNextGen.iss`
-  change sur `main`, le workflow lit `PB_VERSION` et vérifie `MyAppVersion`. Si
-  la release `vX.Y.Z` existe déjà, il s'arrête sans recompiler ; sinon il
-  compile, teste, crée le tag `vX.Y.Z` et publie la release. Pour préparer une
-  nouvelle version en local, lancer `.\scripts\bump-version.ps1 -Version X.Y.Z`,
-  committer et pousser `main`.
+1. Lecture de `PB_VERSION`.
+2. Vérification que `MyAppVersion` correspond.
+3. Si la release `v<version>` existe déjà, le workflow s'arrête sans reconstruire.
+4. Sinon, installation de Qt 6.11.1 MinGW et Inno Setup.
+5. Build Release et tests CTest.
+6. Création du ZIP portable et de l'installateur.
+7. Création et push du tag `v<version>` seulement si le build et les tests réussissent.
+8. Publication de la GitHub Release avec le ZIP, l'installateur et les notes EN/FR.
+
+Pour publier une nouvelle version :
+
+```powershell
+.\scripts\bump-version.ps1 -Version 1.0.1
+
+git add PluginBuilderNextGen/CMakeLists.txt installer/PluginBuilderNextGen.iss README.md README_FR.md docs/en/build-and-test.md docs/fr/build-and-test.md
+git commit -m "chore(release): prepare version 1.0.1"
+git push origin main
+```
+
+Le workflow fait le reste, sans clic dans GitHub. Remplacer `1.0.1` par la
+version à publier.
+
+Pour la version courante `1.0.0`, pousser le tag `v1.0.0` ou lancer le workflow
+manuellement avec une version vide, puisque les fichiers de version contiennent
+déjà `1.0.0`.
+
+Autres déclencheurs :
+
+- **Push sur `main` modifiant les fichiers de version :** flux automatique
+  décrit ci-dessus.
 - **Push de tag :** pousser un tag `vX.Y.Z` dont le commit contient déjà les
   `PB_VERSION` et `MyAppVersion` correspondants recompile et publie ou met à
   jour la release.

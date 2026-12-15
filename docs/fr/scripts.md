@@ -173,6 +173,9 @@ d'abord les fichiers de version. Pousser un tag `vX.Y.Z` lance les mêmes étape
 Les notes de release viennent de `.github/release-notes-template.md` : une
 version anglaise courte suivie de sa traduction française.
 
+Le déroulement numéroté et les commandes exactes pour publier une nouvelle
+version sont dans [Build & tests §7.5](build-and-test.md#75-release-github-actions).
+
 ## Script d'installation
 
 `installer\PluginBuilderNextGen.iss` configure :

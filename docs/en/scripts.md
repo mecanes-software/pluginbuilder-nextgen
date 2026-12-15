@@ -172,6 +172,9 @@ Pushing a tag `vX.Y.Z` runs the same build and release steps. Release notes come
 from `.github/release-notes-template.md`: a short English version followed by
 its French translation.
 
+The numbered workflow and the exact commands to publish a new version are in
+[Build & test §7.5](build-and-test.md#75-github-actions-release).
+
 ## Installer script
 
 `installer\PluginBuilderNextGen.iss` configures:
