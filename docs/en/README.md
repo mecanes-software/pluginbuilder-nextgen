@@ -16,10 +16,11 @@ code is organised, and **why** the main technical decisions were made.
 2. [Backend](backend.md): PbCore classes, QML adapters, persistence, logs.
 3. [QML UI](ui.md): screens, components, theme, bindings and dialogs.
 4. [Build & test](build-and-test.md): toolchain, CMake, tests, deployment.
-5. [Configuration](configuration.md): QSettings keys, UE detection, JSON schema.
-6. [Security & limitations](security.md): trust boundaries and non-goals.
-7. [FAQ](faq.md): common questions and troubleshooting.
-8. [Contributing](contributing.md): style, comments, tests and review checklist.
+5. [Scripts](scripts.md): release and installer helpers, parameters and errors.
+6. [Configuration](configuration.md): QSettings keys, UE detection, JSON schema.
+7. [Security & limitations](security.md): trust boundaries and non-goals.
+8. [FAQ](faq.md): common questions and troubleshooting.
+9. [Contributing](contributing.md): style, comments, tests and review checklist.
 
 ## Quick facts
 

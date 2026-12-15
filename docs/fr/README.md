@@ -20,10 +20,12 @@ techniques ont été prises.
 3. [Interface QML](ui.md) : écrans, composants, thème, bindings et dialogues.
 4. [Build & tests](build-and-test.md) : chaîne d'outils, CMake, tests,
    déploiement.
-5. [Configuration](configuration.md) : clés QSettings, détection UE, schéma JSON.
-6. [Sécurité & limites](security.md) : frontières de confiance et non-objectifs.
-7. [FAQ](faq.md) : questions courantes et dépannage.
-8. [Contribuer](contributing.md) : style, commentaires, tests et relecture.
+5. [Scripts](scripts.md) : helpers de release et d'installateur, paramètres et
+   erreurs.
+6. [Configuration](configuration.md) : clés QSettings, détection UE, schéma JSON.
+7. [Sécurité & limites](security.md) : frontières de confiance et non-objectifs.
+8. [FAQ](faq.md) : questions courantes et dépannage.
+9. [Contribuer](contributing.md) : style, commentaires, tests et relecture.
 
 ## En bref
 

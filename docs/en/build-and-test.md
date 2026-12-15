@@ -166,19 +166,19 @@ This assumes Qt Creator already compiles the project.
    - with MSVC it may be in a `Release\` subdirectory.
 5. Copy **only the executable**, not the whole build directory.
 
-#### Step 3 — Create the distribution folder
+#### Step 3 — Create `dist\portable` and copy the executable
 
-1. At the repository root (the folder containing `README.md`), create an empty
-   folder named `dist`.
-2. Copy `PluginBuilderNextGenApp.exe` into `dist`.
-3. Check that the path is `dist\PluginBuilderNextGenApp.exe`.
+1. At the repository root (the folder containing `README.md`), create a folder
+   named `dist`, and inside it a folder named `portable`.
+2. Copy `PluginBuilderNextGenApp.exe` into `dist\portable`.
+3. Check that the path is `dist\portable\PluginBuilderNextGenApp.exe`.
 
-#### Step 4 — Open PowerShell inside `dist`
+#### Step 4 — Open PowerShell inside `dist\portable`
 
-1. Open the `dist` folder in Windows Explorer.
+1. Open the `dist\portable` folder in Windows Explorer.
 2. Click the **address bar** (the one showing the path, not the search box).
 3. Clear the path, type `powershell`, and press **Enter**.
-4. A PowerShell window opens, already positioned in `dist`.
+4. A PowerShell window opens, already positioned in `dist\portable`.
 5. Check:
 
    ```powershell
@@ -186,8 +186,8 @@ This assumes Qt Creator already compiles the project.
    Get-ChildItem
    ```
 
-   `Get-Location` must show the `dist` folder, and `Get-ChildItem` must list
-   `PluginBuilderNextGenApp.exe`.
+   `Get-Location` must show the `dist\portable` folder, and `Get-ChildItem` must
+   list `PluginBuilderNextGenApp.exe`.
 
 #### Step 5 — Deploy Qt
 
@@ -213,33 +213,39 @@ This assumes Qt Creator already compiles the project.
    ```powershell
    & "$QtDir\bin\windeployqt.exe" `
      --release --compiler-runtime `
-     --qmldir "..\PluginBuilderNextGen\PluginBuilderNextGenContent" `
+     --qmldir "..\..\PluginBuilderNextGen\PluginBuilderNextGenContent" `
      ".\PluginBuilderNextGenApp.exe"
    ```
 
    - `&` runs a program whose path is quoted;
    - `--release` deploys the Release Qt DLLs;
    - `--compiler-runtime` adds the MinGW DLLs;
-   - `--qmldir` points at the source QML folder. This assumes `dist` is at the
-     repository root, so `..\PluginBuilderNextGen\...` is correct;
+   - `--qmldir` points at the source QML folder. This assumes `dist\portable` is
+     two levels below the repository root, so `..\..\PluginBuilderNextGen\...`
+     is correct;
    - the last argument is the executable to deploy.
 
-4. Wait for completion. `dist` must now contain `Qt6Core.dll`, `Qt6Gui.dll`,
-   `Qt6Qml.dll`, a `platforms` folder, a `qml` folder, and so on.
+4. Wait for completion. `dist\portable` must now contain `Qt6Core.dll`,
+   `Qt6Gui.dll`, `Qt6Qml.dll`, a `platforms` folder, a `qml` folder, and so on.
 
 #### Step 6 — Copy the licence and README files
 
-Still in PowerShell, from `dist`:
+Still in PowerShell, from `dist\portable`:
 
 ```powershell
-Copy-Item ..\LICENSE, ..\README.md, ..\README_FR.md .
+Copy-Item ..\..\LICENSE, ..\..\README.md, ..\..\README_FR.md .
 ```
 
-Otherwise, copy those three files manually from the repository root into `dist`.
+To keep the README screenshots working in the package:
+
+```powershell
+New-Item -ItemType Directory -Force .\docs | Out-Null
+Copy-Item ..\..\docs\images .\docs -Recurse -Force
+```
 
 #### Step 7 — Test the package
 
-Still in `dist`:
+Still in `dist\portable`:
 
 ```powershell
 $env:PATH = "C:\Windows\System32;C:\Windows"
@@ -251,15 +257,15 @@ is self-contained. Close the application.
 
 #### Step 8 — Create the ZIP
 
-Still in `dist`:
+Still in `dist\portable`:
 
 ```powershell
 Compress-Archive -Path * `
-  -DestinationPath ..\PluginBuilderNextGen-0.3.0-win64.zip
+  -DestinationPath ..\..\PluginBuilderNextGen-1.0.0-win64.zip
 ```
 
-Or select everything inside `dist`, right-click → **Send to** → **Compressed
-(zipped) folder**.
+Or select everything inside `dist\portable`, right-click → **Send to** →
+**Compressed (zipped) folder**.
 
 #### Step 9 — Test on another machine
 
@@ -277,17 +283,21 @@ After the Release build, the helper performs steps 3 to 6 in one command:
 .\scripts\make-release.cmd -ExePath "<Qt-Creator-build-dir>\PluginBuilderNextGenApp.exe"
 ```
 
-It recreates `dist/`, copies `PluginBuilderNextGenApp.exe`, runs `windeployqt`
-with `--release --compiler-runtime --qmldir`, then copies `LICENSE`, `README.md`,
-`README_FR.md` and `docs/images/`.
+It recreates `dist/portable/` and an empty `dist/installer/`, copies
+`PluginBuilderNextGenApp.exe`, runs `windeployqt` with
+`--release --compiler-runtime --qmldir`, copies `LICENSE`, `README.md`,
+`README_FR.md` and `docs/images/` into `dist/portable`, and writes a
+`dist/README.md` summary.
 
 Arguments:
 
 - `-ExePath` accepts the executable or its build directory. If omitted, the
   script looks for a Release build directory under the repository or its parent.
 - `-QtDir` overrides the default `C:\Qt\6.11.1\mingw_64`.
-- `-Zip` also creates `release\PluginBuilderNextGen-<version>-win64.zip`.
-- `-DistDir` changes the output folder name. Default: `dist`.
+- `-Zip` also creates `release\PluginBuilderNextGen-<version>-win64.zip` from the
+  contents of `dist\portable`.
+- `-DistDir` changes the distribution folder name. Default: `dist`. The layout
+  becomes `<name>\portable` and `<name>\installer`.
 
 The PowerShell script is `scripts\make-release.ps1`; the `.cmd` wrapper only
 calls it with execution policy bypassed. If you run the `.ps1` directly, use:
@@ -296,7 +306,45 @@ calls it with execution policy bypassed. If you run the `.ps1` directly, use:
 .\scripts\make-release.ps1 -ExePath "<Qt-Creator-build-dir>\PluginBuilderNextGenApp.exe" -Zip
 ```
 
-### 7.3 Command-line equivalent (CI)
+The [Scripts](scripts.md) page lists every option and the common errors for both
+release helpers.
+
+### 7.3 Inno Setup installer and signing
+
+The repository includes `installer\PluginBuilderNextGen.iss`: per-user install,
+English and French, publisher Mecanes, site `mecanes.fr`, application icon and
+license page. With Inno Setup 6 or 7 installed, build the installer with:
+
+```powershell
+.\scripts\make-installer.cmd -ExePath "<Qt-Creator-build-dir>" -Zip
+```
+
+The helper rebuilds `dist/portable` and the ZIP through `make-release.ps1`,
+verifies that `MyAppVersion` in the `.iss` matches `PB_VERSION`, compiles the
+installer, and copies the setup into `dist/installer`:
+
+```text
+release\PluginBuilderNextGen-<version>-win64-setup.exe
+dist\installer\PluginBuilderNextGen-<version>-win64-setup.exe
+```
+
+Options:
+
+- `-UseExistingDist` compiles from the current `dist/portable` without running
+  `windeployqt` again.
+- `-Iscc "<path-to-ISCC.exe>"` overrides automatic detection of Inno Setup.
+- `-Zip` also rebuilds the portable ZIP.
+
+The installer is unsigned until a certificate is configured. For a
+zero-cost option on an eligible OSI open-source project, apply to
+[SignPath Foundation](https://signpath.org/apply): the certificate is issued to
+the foundation and signing runs in CI (GitHub Actions) with an HSM. Certum Open
+Source is a cheaper individual certificate but not free (from about EUR 49 per
+year); Azure Trusted Signing is a paid subscription. A self-signed certificate
+is only for local tests and does not remove the Windows unknown-publisher
+warning.
+
+### 7.4 Command-line equivalent (CI)
 
 For a reproducible build without Qt Creator:
 
@@ -314,16 +362,46 @@ cmake -S .\PluginBuilderNextGen -B .\build-release `
       -DBUILD_PB_TESTS=OFF
 
 cmake --build .\build-release --target PluginBuilderNextGenApp --parallel
-cmake --install .\build-release --prefix .\dist
+New-Item -ItemType Directory -Force .\dist\portable | Out-Null
+Copy-Item .\build-release\PluginBuilderNextGenApp.exe .\dist\portable
 
 & "$QtDir\bin\windeployqt.exe" `
   --release --compiler-runtime `
   --qmldir .\PluginBuilderNextGen\PluginBuilderNextGenContent `
-  .\dist\bin\PluginBuilderNextGenApp.exe
+  .\dist\portable\PluginBuilderNextGenApp.exe
 ```
 
-This flow installs the executable under `dist\bin`; the Qt Creator flow above
-keeps it at the root of `dist`.
+This produces `dist\portable` like the Qt Creator flow.
+
+### 7.5 GitHub Actions release
+
+`.github/workflows/release.yml` automates the version, tag, build, tests, ZIP,
+installer and GitHub Release publication.
+
+Two triggers:
+
+- **Manual:** open **Actions → Release → Run workflow**, enter the version in
+  `X.Y.Z` format and optionally mark it as a pre-release. The workflow checks
+  out `main`, updates `PB_VERSION`, `MyAppVersion` and the versioned file names
+  in the documentation with `scripts/bump-version.ps1`, commits the change,
+  creates and pushes the tag `vX.Y.Z`.
+- **Tag push:** push an existing tag `vX.Y.Z` whose commit already has the
+  matching `PB_VERSION` and `MyAppVersion`.
+
+The job runs on `windows-latest`, installs Qt 6.11.1 MinGW and Inno Setup,
+builds Release, runs the CTest suites, calls
+`scripts/make-installer.ps1 -Zip`, then publishes a GitHub Release with:
+
+```text
+PluginBuilderNextGen-<version>-win64.zip
+PluginBuilderNextGen-<version>-win64-setup.exe
+```
+
+The release description comes from `.github/release-notes-template.md`: a
+short English section followed by its French translation. The workflow needs
+`contents: write` permission; the manual trigger pushes the version commit and
+tag to `main`. Binaries remain unsigned until a signing provider such as
+SignPath Foundation is configured separately.
 
 ## 8. Troubleshooting
 

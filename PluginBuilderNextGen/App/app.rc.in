@@ -1,0 +1,34 @@
+// EN: Windows executable icon and VERSIONINFO for Plugin Builder Next Gen.
+// FR: Icone de l'executable Windows et VERSIONINFO pour Plugin Builder Next Gen.
+#include <windows.h>
+
+IDI_ICON1 ICON "@APP_ICON_PATH@"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION @PB_VERSION_MAJOR@,@PB_VERSION_MINOR@,@PB_VERSION_PATCH@,0
+ PRODUCTVERSION @PB_VERSION_MAJOR@,@PB_VERSION_MINOR@,@PB_VERSION_PATCH@,0
+ FILEFLAGSMASK 0x3fL
+ FILEFLAGS 0x0L
+ FILEOS 0x40004L
+ FILETYPE 0x1L
+ FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "CompanyName", "Mecanes"
+            VALUE "FileDescription", "Plugin Builder Next Gen"
+            VALUE "FileVersion", "@PB_VERSION@"
+            VALUE "InternalName", "PluginBuilderNextGen"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Mecanes"
+            VALUE "OriginalFilename", "PluginBuilderNextGenApp.exe"
+            VALUE "ProductName", "Plugin Builder Next Gen"
+            VALUE "ProductVersion", "@PB_VERSION@"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

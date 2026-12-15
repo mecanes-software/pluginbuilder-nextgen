@@ -72,13 +72,32 @@ root:
 .\scripts\make-release.cmd -ExePath "<Qt-Creator-build-dir>\PluginBuilderNextGenApp.exe"
 ```
 
-It recreates `dist/`, copies the executable, runs `windeployqt`, and copies the
-licence, README files and `docs/images`. Add `-Zip` to also create
-`release\PluginBuilderNextGen-0.3.0-win64.zip`. Pass `-QtDir "<Qt-kit-dir>"` if
-Qt is not in the default location.
+It recreates `dist/portable/` and `dist/installer/`, copies the executable into
+`dist/portable/`, runs `windeployqt`, and copies the licence, README files and
+`docs/images`. Add `-Zip` to also create
+`release\PluginBuilderNextGen-1.0.0-win64.zip` from `dist/portable/`. Pass
+`-QtDir "<Qt-kit-dir>"` if Qt is not in the default location.
+
+To also compile the Inno Setup installer, with Inno Setup 6 or 7 installed:
+
+```powershell
+.\scripts\make-installer.cmd -ExePath "<Qt-Creator-build-dir>" -Zip
+```
+
+This produces `release\PluginBuilderNextGen-1.0.0-win64-setup.exe` and copies it
+to `dist\installer\PluginBuilderNextGen-1.0.0-win64-setup.exe` alongside the
+ZIP. The installer is unsigned until code signing is configured; free signing
+for eligible open-source projects is available through SignPath Foundation (see
+[docs/en/build-and-test.md](docs/en/build-and-test.md)).
 
 The equivalent manual steps are documented in
-[docs/en/build-and-test.md](docs/en/build-and-test.md).
+[docs/en/build-and-test.md](docs/en/build-and-test.md). The full script
+reference, with every parameter and common error, is in
+[docs/en/scripts.md](docs/en/scripts.md).
+
+GitHub Actions can handle the full release: version bump, tag, tests, ZIP,
+installer and bilingual release notes. Run **Actions → Release → Run workflow**
+with the version number, or push a tag `vX.Y.Z`.
 
 ## Tests
 
