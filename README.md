@@ -65,22 +65,19 @@ limit and break generated files.
 
 ### Portable Windows release
 
-Build a **Release** kit in Qt Creator, copy `PluginBuilderNextGenApp.exe` into
-`dist/`, then open PowerShell in `dist/` and run:
+Build a **Release** kit in Qt Creator, then run the helper from the repository
+root:
 
 ```powershell
-$QtDir = "C:\Qt\6.11.1\mingw_64"
-Test-Path "$QtDir\bin\windeployqt.exe"
-
-& "$QtDir\bin\windeployqt.exe" `
-  --release --compiler-runtime `
-  --qmldir "..\PluginBuilderNextGen\PluginBuilderNextGenContent" `
-  ".\PluginBuilderNextGenApp.exe"
+.\scripts\make-release.cmd -ExePath "<Qt-Creator-build-dir>\PluginBuilderNextGenApp.exe"
 ```
 
-Test `dist\PluginBuilderNextGenApp.exe` with Qt removed from `PATH`, then zip
-`dist/`. The full procedure, including where to find the executable, how to
-open PowerShell in `dist/` and the CI alternative, is in
+It recreates `dist/`, copies the executable, runs `windeployqt`, and copies the
+licence, README files and `docs/images`. Add `-Zip` to also create
+`release\PluginBuilderNextGen-0.3.0-win64.zip`. Pass `-QtDir "<Qt-kit-dir>"` if
+Qt is not in the default location.
+
+The equivalent manual steps are documented in
 [docs/en/build-and-test.md](docs/en/build-and-test.md).
 
 ## Tests

@@ -71,22 +71,19 @@ peuvent dépasser la limite de 260 caractères et casser les fichiers générés
 
 ### Release Windows portable
 
-Créez un kit **Release** dans Qt Creator, copiez `PluginBuilderNextGenApp.exe`
-dans `dist/`, puis ouvrez PowerShell dans `dist/` et lancez :
+Créez un kit **Release** dans Qt Creator, puis lancez le helper depuis la racine
+du dépôt :
 
 ```powershell
-$QtDir = "C:\Qt\6.11.1\mingw_64"
-Test-Path "$QtDir\bin\windeployqt.exe"
-
-& "$QtDir\bin\windeployqt.exe" `
-  --release --compiler-runtime `
-  --qmldir "..\PluginBuilderNextGen\PluginBuilderNextGenContent" `
-  ".\PluginBuilderNextGenApp.exe"
+.\scripts\make-release.cmd -ExePath "<Qt-Creator-build-dir>\PluginBuilderNextGenApp.exe"
 ```
 
-Testez `dist\PluginBuilderNextGenApp.exe` sans Qt dans le `PATH`, puis zippez
-`dist/`. La procédure complète, avec l'emplacement de l'exécutable, l'ouverture
-de PowerShell dans `dist/` et l'alternative CI, est dans
+Il recrée `dist/`, copie l'exécutable, lance `windeployqt`, puis copie la
+licence, les README et `docs/images`. Ajoutez `-Zip` pour créer aussi
+`release\PluginBuilderNextGen-0.3.0-win64.zip`. Utilisez `-QtDir "<Qt-kit-dir>"`
+si Qt n'est pas à l'emplacement par défaut.
+
+Les étapes manuelles équivalentes sont dans
 [docs/fr/build-and-test.md](docs/fr/build-and-test.md).
 
 ## Tests
