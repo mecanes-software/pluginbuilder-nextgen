@@ -163,13 +163,15 @@ if (Test-Path -LiteralPath $imagesDir -PathType Container) {
 }
 
 $distReadme = @"
-Plugin Builder Next Gen $version
+# Plugin Builder Next Gen $version
 
-Portable version: portable\PluginBuilderNextGenApp.exe
-Windows installer: installer\PluginBuilderNextGen-$version-win64-setup.exe
+## Distributions
+
+- **Portable**: ``portable/PluginBuilderNextGenApp.exe`` (run directly / lancer directement)
+- **Windows installer / Installateur Windows**: ``installer/PluginBuilderNextGen-$version-win64-setup.exe``
 "@
 [System.IO.File]::WriteAllText(
-    (Join-Path $distPath "README.txt"),
+    (Join-Path $distPath "README.md"),
     $distReadme,
     (New-Object System.Text.UTF8Encoding($false))
 )

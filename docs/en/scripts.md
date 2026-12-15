@@ -39,7 +39,7 @@ upload or sign anything.
 6. Copies `LICENSE`, `README.md`, `README_FR.md` and `docs/images/` into
    `dist\portable`. The images keep the README screenshots working inside the
    package.
-7. Writes `dist\README.txt` pointing to the portable executable and the expected
+7. Writes `dist\README.md` pointing to the portable executable and the expected
    installer path.
 8. With `-Zip`, reads `PB_VERSION` from `PluginBuilderNextGen\CMakeLists.txt`
    and creates `release\PluginBuilderNextGen-<version>-win64.zip` from the
@@ -77,7 +77,7 @@ upload or sign anything.
 
 ```text
 dist\
-  README.txt
+  README.md
   portable\
     PluginBuilderNextGenApp.exe
     Qt6*.dll

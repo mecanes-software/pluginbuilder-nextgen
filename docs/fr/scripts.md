@@ -38,7 +38,7 @@ double-clic. Ils ne poussent, ne téléversent et ne signent rien.
 6. Copie `LICENSE`, `README.md`, `README_FR.md` et `docs/images/` dans
    `dist\portable`. Les images permettent aux captures des README de fonctionner
    dans le paquet.
-7. Écrit `dist\README.txt` indiquant l'exécutable portable et le chemin attendu
+7. Écrit `dist\README.md` indiquant l'exécutable portable et le chemin attendu
    de l'installateur.
 8. Avec `-Zip`, lit `PB_VERSION` dans
    `PluginBuilderNextGen\CMakeLists.txt` et crée
@@ -77,7 +77,7 @@ double-clic. Ils ne poussent, ne téléversent et ne signent rien.
 
 ```text
 dist\
-  README.txt
+  README.md
   portable\
     PluginBuilderNextGenApp.exe
     Qt6*.dll

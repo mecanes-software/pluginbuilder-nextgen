@@ -292,7 +292,7 @@ Il recrée `dist/portable/` et un dossier vide `dist/installer/`, copie
 `PluginBuilderNextGenApp.exe`, lance `windeployqt` avec
 `--release --compiler-runtime --qmldir`, copie `LICENSE`, `README.md`,
 `README_FR.md` et `docs/images/` dans `dist/portable`, et écrit un résumé dans
-`dist/README.txt`.
+`dist/README.md`.
 
 Arguments :
 

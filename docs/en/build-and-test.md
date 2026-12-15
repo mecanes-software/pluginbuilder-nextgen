@@ -287,7 +287,7 @@ It recreates `dist/portable/` and an empty `dist/installer/`, copies
 `PluginBuilderNextGenApp.exe`, runs `windeployqt` with
 `--release --compiler-runtime --qmldir`, copies `LICENSE`, `README.md`,
 `README_FR.md` and `docs/images/` into `dist/portable`, and writes a
-`dist/README.txt` summary.
+`dist/README.md` summary.
 
 Arguments:
 
